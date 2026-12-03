@@ -112,3 +112,18 @@ def test_joiner_follows_the_hub(client, monkeypatch):
 
     unreachable = Joiner("http://nowhere.invalid:8090", TOKEN)
     assert asyncio.run(unreachable.announce()) == "error" and "not reachable" in unreachable.state["message"]
+
+
+def test_join_with_a_non_ascii_token_is_refused_not_a_crash(client):
+    # compare_digest raises TypeError on non-ASCII str: once something is on file to compare with,
+    # the unauthenticated endpoint used to answer 500.
+    client.post("/api/join", json=body())
+    res = client.post("/api/join", json=body(name="evil", token="é" * 40))
+    assert res.status_code == 200 and res.json()["state"] == "pending"
+
+
+def test_joiner_survives_a_hub_answering_with_html():
+    page = httpx.MockTransport(lambda req: httpx.Response(200, text="<html>login</html>"))
+    joiner = Joiner("http://hub:8090", TOKEN, transport=page)
+    assert asyncio.run(joiner.announce()) == "error"
+    assert "<html>login</html>" in joiner.state["message"]

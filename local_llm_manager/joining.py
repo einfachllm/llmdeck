@@ -64,11 +64,15 @@ class Joiner:
         except httpx.HTTPError as e:
             self.state.update(status="error", message=f"hub not reachable: {e}")
             return "error"
-        if r.status_code != 200:
-            detail = r.json().get("detail", r.text) if r.headers.get("content-type", "").startswith("application/json") else r.text
+        try:
+            data = r.json()
+        except ValueError:  # not JSON - e.g. a proxy's login page, or not a hub at this address
+            data = None
+        if r.status_code != 200 or not isinstance(data, dict):
+            detail = data.get("detail", r.text) if isinstance(data, dict) else r.text
             self.state.update(status="error", message=f"hub answered {r.status_code}: {str(detail)[:200]}")
             return "error"
-        status = r.json().get("state", "pending")
+        status = data.get("state", "pending")
         if status != self.state["status"]:
             if status == "pending":
                 log.warning("Asked the hub %s to add this machine as '%s' (%s). Approve it under Hosts there "
@@ -83,7 +87,12 @@ class Joiner:
 
     async def run(self) -> None:
         while True:
-            status = await self.announce()
+            try:
+                status = await self.announce()
+            except Exception as e:  # noqa: BLE001 - the loop must survive, or the agent stops asking
+                log.exception("Asking the hub %s to add this machine failed", self.hub)
+                self.state.update(status="error", message=f"{type(e).__name__}: {e}")
+                status = "error"
             if status == "rejected":
                 return
             await asyncio.sleep({"approved": APPROVED_REFRESH, "error": ERROR_RETRY}.get(status, PENDING_RETRY))

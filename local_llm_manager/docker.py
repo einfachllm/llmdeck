@@ -8,6 +8,9 @@ from typing import Any, AsyncIterator, Optional
 
 from . import config
 
+# Longest output line read in one piece from `docker logs -f` / `docker pull` (asyncio's default is 64 KiB).
+LINE_LIMIT = 1024 * 1024
+
 
 @dataclass
 class CommandResult:
@@ -139,14 +142,20 @@ class Docker:
         """`docker pull`, passing each output line to on_line (progress) as it comes."""
         try:
             proc = await asyncio.create_subprocess_exec(self.binary, "pull", image, stdout=asyncio.subprocess.PIPE,
-                                                        stderr=asyncio.subprocess.STDOUT)
+                                                        stderr=asyncio.subprocess.STDOUT, limit=LINE_LIMIT)
         except FileNotFoundError:
             return CommandResult(127, "", f"command not found: {self.binary}")
         lines: list[str] = []
 
         async def read() -> None:
             assert proc.stdout is not None
-            while line := await proc.stdout.readline():
+            while True:
+                try:
+                    line = await proc.stdout.readline()
+                except ValueError:  # an overlong line: dropped by readline, the pull goes on
+                    continue
+                if not line:
+                    break
                 text = line.decode(errors="replace").rstrip()
                 lines[:] = (lines + [text])[-20:]
                 if on_line:
@@ -174,12 +183,18 @@ class Docker:
     async def follow_logs(self, name: str, tail: int = 200) -> AsyncIterator[str]:
         proc = await asyncio.create_subprocess_exec(
             self.binary, "logs", "--timestamps", "-f", "--tail", str(tail), name,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, limit=LINE_LIMIT,
         )
         try:
             assert proc.stdout is not None
             while True:
-                line = await proc.stdout.readline()
+                try:
+                    line = await proc.stdout.readline()
+                except ValueError:
+                    # One line longer than LINE_LIMIT (e.g. a progress bar redrawn with \r for minutes,
+                    # never a \n): readline drops it and raises. Say so and keep following.
+                    yield "[manager] skipped an overlong log line"
+                    continue
                 if not line:
                     break
                 yield line.decode(errors="replace").rstrip("\n")

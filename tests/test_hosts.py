@@ -277,3 +277,27 @@ def test_copy_to_an_old_agent_serves_links_as_files(setup, monkeypatch, tmp_path
     monkeypatch.setattr(executor_mod.RemoteExecutor, "info", old_info)
     seen = _copy_spy(client, monkeypatch, tmp_path, mac)
     assert seen["links_as_files"] is True
+
+
+def test_host_with_schedules_cannot_be_removed(setup):
+    client, _, _, _, mac = setup
+    s = client.post("/api/schedules", json={"name": "night", "action": "stop_all", "cron": "0 1 * * *",
+                                             "host_id": mac["id"]}).json()
+    res = client.delete(f"/api/hosts/{mac['id']}")
+    assert res.status_code == 409 and "schedule" in res.json()["detail"]
+    client.delete(f"/api/schedules/{s['id']}")
+    assert client.delete(f"/api/hosts/{mac['id']}").status_code == 204
+
+
+def test_agent_refuses_container_names_with_a_path(monkeypatch, tmp_path):
+    # The name also names the agent's state files (<name>.json/.log/.stopped): no path may sneak in.
+    monkeypatch.setattr(config, "AGENT_TOKEN", TOKEN)
+    agent = TestClient(create_agent_app(LocalExecutor(FakeDocker(), ProcessRunner(tmp_path / "procs"))))
+    auth = {"Authorization": f"Bearer {TOKEN}"}
+    bad = {**recipe_body(), "id": 1, "container_name": "../../escape", "runtime": "process"}
+    for path, body in (("/agent/v1/stop", {"recipe": bad}), ("/agent/v1/logs", {"recipe": bad}),
+                       ("/agent/v1/statuses", {"recipes": [bad]})):
+        res = agent.post(path, json=body, headers=auth)
+        assert res.status_code == 422, path
+    ok = {**bad, "container_name": "fine-name.1"}
+    assert agent.post("/agent/v1/statuses", json={"recipes": [ok]}, headers=auth).status_code == 200

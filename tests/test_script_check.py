@@ -168,3 +168,56 @@ def test_sandbox_escape_payload_requires_trust(client):
     check = client.post("/api/recipes/import/check", json={"text": script}).json()
     assert any(not f["skipped"] for f in check["findings"])
     assert client.post("/api/recipes/import", json={"text": script}).status_code == 422
+
+
+# Ways to run a program on the hub that the PATH restriction cannot stop. Each one must be a
+# blocking finding, so the import asks for "I trust this script" instead of running it silently.
+BYPASSES = {
+    "quoted absolute path": '"/usr/bin/touch" /tmp/x',
+    "nested bash -c": "bash -c '/usr/bin/touch /tmp/x'",
+    "bash -p skips the prelude": "bash -p -c 'PATH=/usr/bin touch /tmp/x'",
+    "bash runs a written file": "echo '/usr/bin/touch /tmp/x' > a.sh; bash a.sh",
+    "variable as the program": "T=/usr/bin/touch\n$T /tmp/x",
+    "quoted variable as the program": 'T=/usr/bin/touch\n"$T" /tmp/x',
+    "command substitution as the program": "$(echo /usr/bin/touch) /tmp/x",
+    "array built from a variable": 'A=("$T" /tmp/x)\n"${A[@]}"',
+    "quoted redirect target": 'echo x >> "$HOME/.bashrc"',
+    "sort compress program": "sort --compress-program=/bin/sh big.txt",
+}
+
+
+def test_ways_around_the_path_restriction_are_blocking():
+    for what, text in BYPASSES.items():
+        assert blocking(text), what
+
+
+def test_the_hardened_rules_raise_no_false_alarms():
+    for line in [
+        '"${CMD[@]}"',
+        'exec "${CMD[@]}"',
+        "ARGS+=($EXTRA_ARGS)",
+        'ARGS+=("$@")',
+        "AVAIL=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)",
+        'docker run --name "$NAME" img',
+        'PORT="${PORT:-8000}"',
+        "X=$(hostname -s)",
+        "ssh-keygen -l -f key",  # skipped (unknown tool), not a nested shell
+    ]:
+        assert blocking(line) == [], line
+
+
+def test_real_starter_scripts_need_no_trust():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    scripts = sorted((root / "tests/fixtures").glob("*.sh")) + sorted((root / "examples").rglob("*.sh"))
+    assert scripts
+    for path in scripts:
+        assert blocking(path.read_text()) == [], path.name
+
+
+def test_import_refuses_a_bypass_without_trust(client, tmp_path):
+    marker = tmp_path / "ran"
+    text = f'"/usr/bin/touch" {marker}\ndocker run -p 8000:8000 img vllm serve m\n'
+    res = client.post("/api/recipes/import", json={"text": text})
+    assert res.status_code == 422 and "trust" in res.json()["detail"]
+    assert not marker.exists()

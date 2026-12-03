@@ -14,6 +14,11 @@ from typing import Any
 
 # Command position: start of line or after ; & | ( ` $( and common prefixes (then, do, exec, ...).
 _CMD = r"(?:^|[;&|(`]|\$\(|\b(?:then|do|else|exec|command|nohup|time|env|xargs|sudo)\s)\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
+# The same for rules on the raw line, where quoted text is visible: the `(` of an array literal
+# (`ARGS+=(...)`) is not a command position, and a `VAR=value` prefix only counts with a plain value -
+# otherwise `X=$(awk '/re/ ...')` would read the quoted awk program as a command.
+_CMD_RAW = (r"(?:^|[;&|`]|(?<!=)\(|\$\(|\b(?:then|do|else|exec|command|nohup|time|env|xargs|sudo)\s)\s*"
+            r"(?:[A-Za-z_][A-Za-z0-9_]*=[^\s$`'\"(]*\s+)*")
 
 # Each rule: (pattern, message, view). "code" sees the line with quoted text blanked out (except
 # $(...) inside double quotes), so messages like `echo "run: sudo ..."` don't trigger; "raw" sees
@@ -47,6 +52,23 @@ NOT_BLOCKED = [
     (r"(?:^|[;&|\s])(?:source|\.)\s+(?!-)\S", "Sources another script (its content is not checked)", "code"),
     (r"\bdate\b[^\n|;]*\s(?:-s|--set)\b", "date -s sets the system clock", "code"),
     (r"\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b", "Downloads and runs a script (curl | sh)", "code"),
+    # The "code" view blanks quoted text, so the rules above do not see a quoted program path
+    # (`"/usr/bin/x" ...`) or a quoted redirect target (`> "$HOME/.bashrc"`): check the raw line too.
+    (_CMD_RAW + r"[\"']+(/(?!dev/null)[^\s;|&)`'\"]+)", "Runs a program by absolute path ({0})", "raw"),
+    (r"(?<![<0-9&])>>?\s*[\"']((?:/|~|\$)(?!dev/(?:null|stdout|stderr)\b)[^\s;|&)\"']*)", "Writes to a file ({0})", "raw"),
+    # A variable or command substitution as the program name runs whatever path it holds - the
+    # PATH restriction does not apply to it. Arrays (`"${CMD[@]}"`) are left to the next rule: their
+    # program is the array's first element, set where the array is built.
+    (_CMD_RAW + r"[\"']?(\$\{?[A-Za-z_][A-Za-z0-9_]*(?![A-Za-z0-9_\[])\}?|\$\(|`)",
+     "Runs a program named by a variable or command substitution ({0})", "raw"),
+    (r"(?:^|[;&|\s])[A-Za-z_][A-Za-z0-9_]*=\(\s*[\"']?\$",
+     "Builds a command array whose program comes from a variable", "raw"),
+    # A nested bash: `bash -c '...'` hides its code in quotes, `bash file` runs a file the script may
+    # have written, and `bash -p` skips the prelude that records and blocks commands. (Other shells
+    # are not among the importer's tools: they are skipped, unless called by absolute path - see above.)
+    (_CMD + r"(?:\S*/)?bash\b", "Runs a nested bash (its code is not checked)", "code"),
+    (r"\bsort\b[^\n|;]*--compress-program", "sort --compress-program runs a program", "code"),
+    (r"(?:^|[;&|(]\s*|\$\(\s*)hostname\s+(?!-)[A-Za-z0-9]", "hostname NAME renames the machine", "code"),
 ]
 
 # Commands the restricted import run records and skips.

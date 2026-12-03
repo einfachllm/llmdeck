@@ -246,3 +246,27 @@ def test_status_triggers_rotation_of_a_running_log(tmp_path, monkeypatch):
     assert runner.status(name)["state"] == "running"
     assert log_file.with_suffix(".log.1").read_bytes() == b"q" * 200
     assert log_file.stat().st_size == 0
+
+
+def test_follow_logs_continues_after_rotation(tmp_path):
+    import asyncio
+    runner = ProcessRunner(tmp_path / "proc")
+    _, log_file, _ = runner._paths("m")
+    log_file.write_text("old 1\nold 2\n")
+    # A "running" process for the follower to wait on: the state of this very interpreter.
+    (runner.dir / "m.json").write_text(json.dumps({"name": "m", "pid": os.getpid(),
+                                                   "create_time": psutil.Process().create_time()}))
+
+    async def follow():
+        seen = []
+        gen = runner.follow_logs("m", tail=1)
+        seen.append(await gen.__anext__())
+        with open(log_file, "r+b") as f:  # copytruncate, then the process writes on
+            f.truncate(0)
+        with open(log_file, "ab") as f:
+            f.write(b"new 1\n")
+        seen.append(await asyncio.wait_for(gen.__anext__(), 5))
+        await gen.aclose()
+        return seen
+
+    assert asyncio.run(follow()) == ["old 2", "new 1"]

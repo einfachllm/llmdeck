@@ -34,15 +34,15 @@ class ProcessError(Exception):
     pass
 
 
-def _tail_lines(path: Path, tail: int) -> list[str]:
+def _tail_lines(path: Path, tail: int, end: Optional[int] = None) -> list[str]:
     """The last `tail` lines of a file without reading it all: seek backwards from the end in chunks
     until enough newlines are found. Matches read().splitlines()[-tail:], including files with or without
-    a trailing newline, so a multi-GB log does not have to fit in memory."""
+    a trailing newline, so a multi-GB log does not have to fit in memory. `end` reads the file as if it
+    ended at that offset (a follower that continues from there)."""
     if tail <= 0:
         return []
     with open(path, "rb") as f:
-        f.seek(0, os.SEEK_END)
-        remaining = f.tell()
+        remaining = f.seek(0, os.SEEK_END) if end is None else min(end, f.seek(0, os.SEEK_END))
         if remaining == 0:
             return []
         blocks: list[bytes] = []
@@ -235,7 +235,10 @@ class ProcessRunner:
         if not log_file.exists():
             return
         with open(log_file, "rb") as f:
-            for line in f.read().decode(errors="replace").splitlines()[-tail:] if tail else []:
+            # The tail up to the current end without reading the whole log (it may be up to
+            # LOG_MAX_BYTES), then follow from that same offset: nothing written meanwhile is lost.
+            end = f.seek(0, os.SEEK_END)
+            for line in _tail_lines(log_file, tail, end):
                 yield line
             buf = b""
             idle = 0
@@ -247,6 +250,9 @@ class ProcessRunner:
                     *lines, buf = buf.split(b"\n")
                     for line in lines:
                         yield line.decode(errors="replace")
+                    continue
+                if os.fstat(f.fileno()).st_size < f.tell():
+                    f.seek(0)  # the log was rotated (copytruncate): follow it from its new start
                     continue
                 state = self._read_state(name)
                 if state is None or not self._alive(state):

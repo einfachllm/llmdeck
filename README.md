@@ -350,6 +350,7 @@ native-process and `--network host` recipes.
   cannot block need an explicit "I trust this script". It also accepts a **compact JSON/YAML recipe
   file** (the editor's fields; missing settings come from the framework preset), and **Recipe file…** in
   the editor exports the current recipe that way - volumes, environment and extra Docker flags included.
+  A recipe file is only parsed, never run: prefer it for recipes from sources you don't fully trust.
 - **Moving recipes:** change a recipe's **Host** to run it elsewhere (with `{weights}` the model folder
   follows), **⇉ Copy to hosts** to copy it to several hosts, or **Recipe file…** → paste into **＋ Add recipe** to take it
   to another manager. See [Recipes](https://einfachllm.github.io/local-llm-manager/stable/recipes/#move-recipes-between-machines-and-managers).
@@ -464,7 +465,9 @@ Everything in the UI is also available as a JSON API; see `http://<machine>:8090
 
 `GET /healthz` answers `ok` while the manager process is up and its database is reachable (503 otherwise).
 It needs no login on hub and agent, so an external monitor (e.g. Uptime Kuma, `curl` from a watchdog)
-notices a dead machine. With `DGXM_METRICS=1` in `.env`, `GET /metrics` additionally serves the
+notices a dead machine. The Docker image's own health check (`python -m local_llm_manager.healthcheck`)
+asks it where the manager listens - `DGXM_PORT`, and `DGXM_HOST` when that is one address such as
+`tailscale`. With `DGXM_METRICS=1` in `.env`, `GET /metrics` additionally serves the
 manager's own metrics in Prometheus format (uptime, request and action counts, stored recipes/hosts) -
 again without login, and again without any recipe or host data.
 

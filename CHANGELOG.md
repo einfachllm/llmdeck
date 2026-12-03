@@ -6,6 +6,36 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+- **Script import: closed ways around the "I trust this script" check.** A program run by a *quoted*
+  absolute path (`"/usr/bin/x"`), named by a variable or `$(...)` (`$T args`), started from a command
+  array built from a variable, or run through a nested `bash` (`bash -c '…'`, `bash -p`, `bash file`)
+  ran on the hub without any warning, and a write to a quoted target (`>> "$HOME/.bashrc"`) was not
+  flagged. All of these are now blocking findings; the example and test starter scripts still import
+  without one.
+- Script import keeps only a bounded tail of the script's output (a script printing without end could
+  fill the hub's memory during the 20 s run) and reads at most 4 MB of its recorded calls.
+- `POST /api/join` (no login) answered 500 for a token with non-ASCII characters; tokens are now
+  compared as bytes.
+- The agent API refuses a `container_name` that is not a plain name: it also names the agent's state
+  and log files, so a path in it must never get that far.
+- The dashboard's early 401 / 403 / 429 answers carry the same security headers as every other response.
+
+### Fixed
+- Live logs: a line redrawn with carriage returns (progress bars) is shown as its latest state instead
+  of being cut at the first `\r`, and a line longer than 64 KB no longer ends the stream (Docker logs
+  and pulls now read lines up to 1 MB and skip longer ones with a note).
+- Live logs of native processes no longer read the whole log for the initial tail, and keep following
+  after the 50 MB log rotation (they went silent until the new log outgrew the old one).
+- The Docker image's health check probes `/healthz` at `DGXM_HOST` / `DGXM_PORT` (resolving
+  `tailscale`): with a non-default port or `DGXM_HOST=tailscale` a healthy container showed as unhealthy.
+- An agent asking to join (`DGXM_HUB_URL`) kept retrying only while the hub answered JSON: an HTML page
+  at that address (e.g. a proxy's login) ended the join loop for good. It now reports and retries.
+- A host can't be removed while stop-all / free-memory schedules still name it (they failed on every
+  run afterwards).
+- Quick recipe from a `.gguf` whose name is taken: the new weights entry is called `model 2`, not
+  `model.gguf 2`.
+
 ## [0.5.0] - 2026-11-23
 
 ### Highlights

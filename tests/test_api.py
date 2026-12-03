@@ -490,3 +490,29 @@ def test_start_refuses_port_used_by_foreign_program(client, fake_docker):
 def test_meta_reports_hub_timezone(client):
     tz = client.get("/api/meta").json()["timezone"]
     assert "(UTC" in tz and tz.endswith(")")
+
+
+def test_sse_text_keeps_one_line_per_event():
+    from local_llm_manager.main import sse_text
+    # SSE ends lines at CR too: a progress bar redrawn with \r must not split the event.
+    assert sse_text("Loading 10%\rLoading 55%\r") == "Loading 55%"
+    assert sse_text("crlf line\r") == "crlf line"
+    assert sse_text("plain") == "plain" and sse_text("") == "" and sse_text("\r\r") == ""
+
+
+def test_follow_logs_survives_an_overlong_line(tmp_path):
+    import asyncio
+    import stat
+    import sys
+    from local_llm_manager.docker import LINE_LIMIT, Docker
+    fake = tmp_path / "docker"
+    # `docker logs -f`: a progress bar that never prints \n (longer than the line limit), then more output.
+    fake.write_text(f"#!{sys.executable}\nimport sys\nsys.stdout.write('x\\r' * {LINE_LIMIT})\n"
+                    "sys.stdout.write('\\nafter\\n')\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+
+    async def collect():
+        return [line async for line in Docker(str(fake)).follow_logs("m")]
+
+    lines = asyncio.run(collect())
+    assert lines[-1] == "after" and any("overlong" in line for line in lines)
