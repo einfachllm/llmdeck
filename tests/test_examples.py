@@ -106,6 +106,49 @@ def test_an_example_does_not_set_the_same_flag_or_mount_twice():
             assert again == [], f"{name}: {field} sets {again} twice"
 
 
+def test_every_volume_and_env_line_is_a_real_docker_argument():
+    """A stray line inside a block scalar (e.g. a `color: blue` that lost its indentation) is not a
+    YAML key any more: it silently becomes part of `volumes` and the start fails with an invalid mount
+    (`-v 'color: blue'`). Every line must look like what Docker accepts."""
+    for name, recipe in recipes().items():
+        for line in lines_of(recipe, "volumes"):
+            if line.startswith("#"):
+                continue
+            # The host side may be a {weights:Name} placeholder, which contains a colon itself.
+            host, _, rest = line.partition(":/")
+            rest = "/" + rest
+            assert host and rest.startswith("/") and " " not in host, \
+                f"{name}: volumes line {line!r} is not host:container[:mode]"
+        for line in lines_of(recipe, "env"):
+            if line.startswith("#"):
+                continue
+            key = line.split("=", 1)[0]
+            assert key.replace("_", "").isalnum() and key == key.upper(), \
+                f"{name}: env line {line!r} is not NAME or NAME=value"
+
+
+def test_a_mount_target_and_the_model_path_agree():
+    """`model:` and a `--drafter`/`--speculative-config` path must sit inside the mount that carries
+    them: a leftover /models/ prefix makes the engine look for the weights in a folder that is not
+    mounted (vLLM: "Invalid repository ID or local directory specified")."""
+    for name, recipe in recipes().items():
+        targets = []
+        for line in lines_of(recipe, "volumes"):
+            # The host side may be {weights:Name} (which contains a colon itself): the container
+            # path starts at ":/".
+            rest = line[line.index(":/") + 1:] if ":/" in line else line.split(":", 1)[-1]
+            targets.append(rest.split(":")[0].rstrip("/"))
+        paths = [str(recipe.get("model") or "")]
+        for arg in tokens(recipe.get("args")):
+            if arg.startswith("/"):  # a JSON value ("model":"/x") or a bare path argument
+                paths += re.findall(r"(?:^|[\"=])(/[^\"']+)", arg)
+        for path in paths:
+            if not path.startswith("/") or path == "/":
+                continue
+            assert any(path == t or path.startswith(t + "/") for t in targets), \
+                f"{name}: {path!r} is not inside any mounted folder ({targets})"
+
+
 def test_the_family_shares_one_port_and_one_served_name():
     all_recipes = recipes()
     missing = [n for n in FAMILY if n not in all_recipes]

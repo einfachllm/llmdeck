@@ -2,8 +2,9 @@
 # Qwen3.8-27B-NVFP4 with the DFlash2 drafter in TensorFold 1.2.10's CUDA image on a DGX Spark (GB10).
 # Build the image from the release archive (see TensorFold's docs/evaluating.md#container), e.g.
 #   docker build --build-arg TENSORFOLD_VERSION=1.2.10 -t tensorfold:1.2.10-cuda .
-# The command assumes `tensorfold-native` is on the image's PATH and is not already its entrypoint;
-# otherwise use `command: serve {model} ...` or add `--entrypoint ''` to docker_args.
+# The image from TensorFold's own Dockerfile already has `tensorfold-native` as its entrypoint, so the
+# command below would be appended to it and run as `tensorfold-native tensorfold-native serve ...`.
+# --entrypoint '' clears it; drop that line only for an image without the entrypoint.
 name: qwen38-27b-tensorfold
 description: Qwen3.8-27B-NVFP4 with the DFlash2 drafter, TensorFold 1.2.10 CUDA
 framework: tensorfold
@@ -28,6 +29,7 @@ volumes: |-
   {weights:Qwen3.8-27B-NVFP4}:/models/Qwen3.8-27B-NVFP4:ro
   {weights:Qwen3.8-27B-DFlash2}:/models/Qwen3.8-27B-DFlash2:ro
 docker_args: |-
+  --entrypoint ''
   --ipc=host
   --ulimit memlock=-1
   --ulimit stack=67108864
