@@ -35,7 +35,7 @@ args: |-
   --enable-auto-tool-choice
   --tool-call-parser qwen3_coder
   --limit-mm-per-prompt '{"image":4,"video":1}'
-  --allowed-local-media-path /qwen-flash-next
+  --allowed-local-media-path /model
   --reasoning-parser qwen3
   --speculative-config '{"method":"mtp","num_speculative_tokens":4}'
 env: |-
