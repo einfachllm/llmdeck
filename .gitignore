@@ -5,6 +5,9 @@ data/
 .env
 .pytest_cache/
 
+# Redirected manager output (`./run.sh > manager-8090.log 2>&1`) is a local artefact, not a source file.
+*.log
+
 # Packaging and tooling
 build/
 dist/
