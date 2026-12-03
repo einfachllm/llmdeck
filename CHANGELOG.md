@@ -6,6 +6,20 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **A calmer dashboard with plain-language help.**
+  - **First run:** a short three-step guide (add a recipe, point it at the model files, start it and
+    copy the address) replaces the empty page, and the search/filter toolbar is hidden until there is
+    something to search.
+  - **Next-step tip:** one tip at a time above the cards, for example "8 recipes need model weights" or
+    "nothing is serving yet". Each tip can be dismissed for good with "Got it".
+  - **View options:** grouping, sorting, list view, filters and saved views moved behind a "⚙ View
+    options" button. It stays open while one of those options is in use, and a dot marks the button.
+  - **Pick weights:** a recipe that uses `{weights}` but has none selected shows **⛁ Pick weights**
+    (which opens the recipe) instead of a Start button the hub could only refuse.
+  - **Section headings:** these say what to do there ("copy an endpoint into any OpenAI-compatible
+    app", "▶ Start loads one into memory").
+
 ### Security
 - **Script import: closed ways around the "I trust this script" check.** A program run by a *quoted*
   absolute path (`"/usr/bin/x"`), named by a variable or `$(...)` (`$T args`), started from a command

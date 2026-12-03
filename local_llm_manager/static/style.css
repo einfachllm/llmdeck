@@ -922,6 +922,38 @@ span.hf { cursor: default; padding: 0 7px; }
 .dash-select:hover { border-color: var(--border-strong); }
 .filter-count { display: inline-block; margin-left: 6px; background: var(--accent); color: var(--on-accent); border-radius: 999px;
   font-size: 10.5px; padding: 0 6px; font-weight: 700; }
+/* Advanced view controls: a second row, shown on demand (⚙ View options). */
+.view-opts { flex: 1 0 100%; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
+#btn-view-opts.on { border-color: var(--accent); color: var(--text); }
+
+/* ---- help: next-step tip and first-run guide ---- */
+#dash-tip:empty { display: none; }
+.dash-tip { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 10px 14px; font-size: 13px; line-height: 1.5;
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 10px; }
+.dash-tip-ico { font-size: 18px; flex: 0 0 auto; }
+.dash-tip-text { flex: 1 1 auto; }
+.dash-tip-label { color: var(--accent); margin-right: 4px; }
+.dash-tip-act { display: flex; gap: 6px; flex: 0 0 auto; }
+.guide { max-width: 760px; margin: 16px auto; background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 28px 32px; }
+.guide h2 { margin: 0 0 8px; font-size: 20px; text-transform: none; letter-spacing: normal; color: var(--text); }
+.guide-lead { color: var(--muted); margin: 0 0 20px; line-height: 1.55; }
+.guide-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.guide-steps li { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
+.guide-steps p { margin: 4px 0 10px; color: var(--muted); line-height: 1.5; }
+.guide-steps li:last-child p { margin-bottom: 0; }
+.guide-n { flex: 0 0 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.guide-foot { margin: 18px 0 0; font-size: 12.5px; color: var(--muted); }
+.guide kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-size: 11.5px; }
+@media (max-width: 720px) {
+  .guide { padding: 20px 16px; }
+  .dash-tip { flex-wrap: wrap; }
+  .dash-tip-act { margin-left: auto; }
+  .dash-sec-head { flex-wrap: wrap; row-gap: 2px; }
+  .dash-sec-head .hint { display: none; }
+}
 .filter-pop { display: flex; gap: 22px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 12px 16px; margin-bottom: 10px; }
 .filter-pop-block { min-width: 180px; }

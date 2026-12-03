@@ -72,6 +72,9 @@
           <button type="button" data-kind="agent">🤖 Agents</button>
         </div>
         <div class="chips" id="status-filter" role="group" aria-label="Status"></div>
+        <button type="button" class="btn ghost small" id="btn-view-opts" aria-expanded="false" aria-controls="view-opts" title="Grouping, sorting, list view, filters and saved views">⚙ View options<span id="view-opts-dot" class="filter-count hidden" title="Some view options are changed from the default">•</span></button>
+        <button class="btn primary" id="btn-add-recipe" title="Paste a YAML recipe or a shell script (shortcut: i)">＋ Add recipe</button>
+        <div class="view-opts hidden" id="view-opts">
         <select id="recipe-group" class="dash-select" aria-label="Group recipes">
           <option value="">Group: none</option>
           <option value="host">Group: host</option>
@@ -94,7 +97,7 @@
         </div>
         <button type="button" class="btn ghost small" id="btn-filters" aria-expanded="false" title="Host, engine and tag filters">⚲ Filters<span id="filter-count" class="filter-count hidden"></span></button>
         <button type="button" class="btn ghost small" id="btn-save-view" title="Save the current search, filters and layout as a named view">☆ Save view</button>
-        <button class="btn primary" id="btn-add-recipe" title="Paste a YAML recipe or a shell script (shortcut: i)">＋ Add recipe</button>
+        </div>
       </div>
       <div id="filter-pop" class="filter-pop hidden">
         <div class="filter-pop-block" id="host-filter-block"><div class="rail-label">Host</div><div class="tag-filter" id="host-filter"></div></div>
@@ -104,6 +107,7 @@
       <div id="saved-views" class="saved-views"></div>
       <div id="bulk-bar" class="bulk-bar hidden"></div>
       <div class="recipes-main">
+        <div id="dash-tip"></div>
         <div class="pinned-section hidden">
           <div class="pinned-head"><span class="pinned-icon">★</span> <span>Pinned (always on top)</span></div>
           <div id="pinned-list"></div>
