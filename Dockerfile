@@ -1,5 +1,5 @@
 # Stay on a Python version the CI test matrix covers (3.10-3.13); bump base and matrix together.
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 LABEL org.opencontainers.image.title="Local LLM Manager" \
       org.opencontainers.image.description="Web dashboard to run, schedule and monitor LLM serving recipes (vLLM, SGLang, MLX, llama.cpp, ...)" \
