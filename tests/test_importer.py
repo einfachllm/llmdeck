@@ -296,3 +296,11 @@ def test_bind_mount_with_extra_options_stays_a_docker_argument():
     assert r["volumes"] == ""
     assert ("--mount type=bind,source=/models/qwen,target=/model,"
             "bind-propagation=rshared") in r["docker_args"]
+
+
+def test_endless_output_is_not_kept_in_memory():
+    import local_llm_manager.importer as imp
+    # 5 MB of output: only a bounded tail is held, and the import still finds the docker run.
+    script = "head -c 5000000 /dev/zero | tr '\\0' 'x'\necho\ndocker run -p 8000:8000 img vllm serve m\n"
+    argv, output, _ = asyncio.run(imp.capture_docker_run(script))
+    assert argv and argv[-1] == "m" and len(output) <= 4000

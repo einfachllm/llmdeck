@@ -19,6 +19,7 @@ COPY LICENSE NOTICE ./
 ENV DGXM_DB=/data/manager.db PYTHONUNBUFFERED=1
 VOLUME /data
 EXPOSE 8090
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=4)" || exit 1
+# Probes /healthz on the address and port the manager listens on (DGXM_HOST / DGXM_PORT, incl. tailscale).
+HEALTHCHECK --interval=30s --timeout=8s --retries=3 \
+  CMD ["python", "-m", "local_llm_manager.healthcheck"]
 CMD ["python", "-m", "local_llm_manager.main"]

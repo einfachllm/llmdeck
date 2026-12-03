@@ -195,3 +195,28 @@ def test_tailscale_setting_resolves_or_explains(monkeypatch):
     monkeypatch.setattr(config, "TAILSCALE_CLI", ("no-such-tailscale-binary",))
     with pytest.raises(SystemExit, match="Tailscale"):
         real_lookup()
+
+
+def test_early_auth_answers_carry_the_security_headers(password, fake_docker, tmp_path):
+    from local_llm_manager.db import Database
+    app = create_app(db=Database(str(tmp_path / "t.db")), docker=fake_docker, run_scheduler=False)
+    with TestClient(app, base_url="http://spark.lan:8090") as c:
+        for res in (c.get("/api/meta"),  # 401: the login prompt itself must not be frameable
+                    c.post("/api/recipes", json={}, headers={"Origin": "http://evil.example", **basic("admin", "s3cret")})):
+            assert res.status_code in (401, 403)
+            assert res.headers["X-Frame-Options"] == "DENY" and res.headers["X-Content-Type-Options"] == "nosniff"
+
+
+@pytest.mark.parametrize("host,port,url", [
+    ("0.0.0.0", 8090, "http://127.0.0.1:8090/healthz"),
+    ("", 9000, "http://127.0.0.1:9000/healthz"),
+    ("100.101.102.103", 8090, "http://100.101.102.103:8090/healthz"),
+    ("::", 8090, "http://[::1]:8090/healthz"),
+    ("tailscale", 8091, "http://100.64.0.9:8091/healthz"),
+])
+def test_container_healthcheck_probes_where_the_manager_listens(monkeypatch, host, port, url):
+    from local_llm_manager import healthcheck
+    monkeypatch.setattr(config, "HOST", host)
+    monkeypatch.setattr(config, "PORT", port)
+    monkeypatch.setattr(config, "tailscale_ip", lambda: "100.64.0.9")
+    assert healthcheck.probe_url() == url

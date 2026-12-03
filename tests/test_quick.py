@@ -127,3 +127,14 @@ def test_quick_recipe_rejects_bad_input(client):
     # A HF id with a base whose model is a mount: the mount goes, the model becomes the id.
     r = client.post("/api/recipes/quick", json={"base_recipe_id": base["id"], "model": "org/m"}).json()["recipe"]
     assert r["model"] == "org/m" and "Old-Model" not in r["volumes"]
+
+
+def test_quick_recipe_names_a_second_gguf_without_its_extension(client):
+    # "qwen" is registered on this host at another path already: the new entry is "qwen 2",
+    # not "qwen.gguf 2" (the first candidate already drops .gguf).
+    local = client.get("/api/hosts").json()[0]["id"]
+    client.post("/api/weights", json={"name": "qwen", "locations": {str(local): "/m/a/qwen.gguf"}})
+    res = client.post("/api/recipes/quick", json={"framework": "llamacpp-native", "path": "/m/b/qwen.gguf"})
+    assert res.status_code == 200, res.text
+    names = {w["name"] for w in client.get("/api/weights?check=false").json()["weights"]}
+    assert "qwen 2" in names and not any(n.endswith(".gguf 2") for n in names)

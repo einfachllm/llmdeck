@@ -6,6 +6,54 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **A calmer dashboard with plain-language help.**
+  - **First run:** a short three-step guide (add a recipe, point it at the model files, start it and
+    copy the address) replaces the empty page, and the search/filter toolbar is hidden until there is
+    something to search.
+  - **Next-step tip:** one tip at a time above the cards, for example "8 recipes need model weights" or
+    "nothing is serving yet". Each tip can be dismissed for good with "Got it".
+  - **View options:** grouping, sorting, list view, filters and saved views moved behind a "⚙ View
+    options" button. It stays open while one of those options is in use, and a dot marks the button.
+  - **Pick weights:** a recipe that uses `{weights}` but has none selected shows **⛁ Pick weights**
+    (which opens the recipe) instead of a Start button the hub could only refuse.
+  - **Section headings:** these say what to do there ("copy an endpoint into any OpenAI-compatible
+    app", "▶ Start loads one into memory").
+
+### Security
+- **Script import: closed ways around the "I trust this script" check.** A program run by a *quoted*
+  absolute path (`"/usr/bin/x"`), named by a variable or `$(...)` (`$T args`), started from a command
+  array built from a variable, or run through a nested `bash` (`bash -c '…'`, `bash -p`, `bash file`)
+  ran on the hub without any warning, and a write to a quoted target (`>> "$HOME/.bashrc"`) was not
+  flagged. All of these are now blocking findings; the example and test starter scripts still import
+  without one.
+- Script import keeps only a bounded tail of the script's output (a script printing without end could
+  fill the hub's memory during the 20 s run) and reads at most 4 MB of its recorded calls.
+- `POST /api/join` (no login) answered 500 for a token with non-ASCII characters; tokens are now
+  compared as bytes.
+- The agent API refuses a `container_name` that is not a plain name: it also names the agent's state
+  and log files, so a path in it must never get that far.
+- The dashboard's early 401 / 403 / 429 answers carry the same security headers as every other response.
+
+### Fixed
+- Live logs: a line redrawn with carriage returns (progress bars) is shown as its latest state instead
+  of being cut at the first `\r`, and a line longer than 64 KB no longer ends the stream (Docker logs
+  and pulls now read lines up to 1 MB and skip longer ones with a note).
+- Live logs of native processes no longer read the whole log for the initial tail, and keep following
+  after the 50 MB log rotation (they went silent until the new log outgrew the old one).
+- The Docker image's health check probes `/healthz` at `DGXM_HOST` / `DGXM_PORT` (resolving
+  `tailscale`): with a non-default port or `DGXM_HOST=tailscale` a healthy container showed as unhealthy.
+- An agent asking to join (`DGXM_HUB_URL`) kept retrying only while the hub answered JSON: an HTML page
+  at that address (e.g. a proxy's login) ended the join loop for good. It now reports and retries.
+- Stopping a native process: when the system refused the signal, the stop either failed with a server
+  error (500) or was recorded as done while the process kept running - shown as stopped, still holding
+  its memory and port. The manager now signals each process it may, records the stop only once nothing
+  is left, and otherwise says which PIDs still run.
+- A host can't be removed while stop-all / free-memory schedules still name it (they failed on every
+  run afterwards).
+- Quick recipe from a `.gguf` whose name is taken: the new weights entry is called `model 2`, not
+  `model.gguf 2`.
+
 ## [0.5.0] - 2026-11-23
 
 ### Highlights

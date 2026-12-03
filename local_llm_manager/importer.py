@@ -21,6 +21,9 @@ from typing import Any, Optional
 from .recipes import FRAMEWORKS, MANAGED_LABEL, image_serves
 
 RUN_TIMEOUT = 20
+# Script output kept in memory (only its end is shown), and bytes read of the recorded calls.
+OUTPUT_KEEP = 64 * 1024
+RECORD_LIMIT = 4 * 1024 * 1024
 
 # The only external programs the script may really run during import: read-only text tools that
 # starter scripts use to compute values. Anything else found by PATH lookup is recorded and skipped
@@ -188,24 +191,41 @@ async def capture_docker_run(script: str, lenient: bool = False) -> tuple[Option
             stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT, start_new_session=True,
         )
+        tail = bytearray()
+
+        async def read_output() -> None:
+            # Only the end of the output is used: keep a bounded tail, so a script printing without
+            # end (`cat /dev/zero`) cannot fill the manager's memory during the timeout.
+            assert proc.stdout is not None
+            while chunk := await proc.stdout.read(65536):
+                tail.extend(chunk)
+                del tail[:-OUTPUT_KEEP]
+            await proc.wait()
+
         try:
-            out, _ = await asyncio.wait_for(proc.communicate(), timeout=RUN_TIMEOUT)
+            await asyncio.wait_for(read_output(), timeout=RUN_TIMEOUT)
         except asyncio.TimeoutError:
             os.killpg(proc.pid, signal.SIGKILL)
             await proc.wait()
-            out = b""
-        output = out.decode(errors="replace")[-4000:]
+            tail.clear()
+        output = tail.decode(errors="replace")[-4000:]
         skipped: list[list[str]] = []
         if skipped_log.exists():
             # Records are separated by \x1e, arguments by NUL.
-            for record in skipped_log.read_bytes().split(b"\x1e"):
+            for record in _read_capped(skipped_log).split(b"\x1e"):
                 args = [a.decode(errors="replace") for a in record.split(b"\0")[:-1]]
                 if args:
                     skipped.append(args)
         if not capture.exists():
             return None, output, skipped
-        raw = capture.read_bytes().split(b"\0")
+        raw = _read_capped(capture).split(b"\0")
         return [a.decode(errors="replace") for a in raw[:-1]], output, skipped
+
+
+def _read_capped(path: Path) -> bytes:
+    """The first RECORD_LIMIT bytes of a file the script wrote (a loop could make it huge)."""
+    with open(path, "rb") as f:
+        return f.read(RECORD_LIMIT)
 
 
 def _tildify(path: str) -> str:

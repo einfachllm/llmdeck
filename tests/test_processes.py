@@ -246,3 +246,89 @@ def test_status_triggers_rotation_of_a_running_log(tmp_path, monkeypatch):
     assert runner.status(name)["state"] == "running"
     assert log_file.with_suffix(".log.1").read_bytes() == b"q" * 200
     assert log_file.stat().st_size == 0
+
+
+def test_follow_logs_continues_after_rotation(tmp_path):
+    import asyncio
+    runner = ProcessRunner(tmp_path / "proc")
+    _, log_file, _ = runner._paths("m")
+    log_file.write_text("old 1\nold 2\n")
+    # A "running" process for the follower to wait on: the state of this very interpreter.
+    (runner.dir / "m.json").write_text(json.dumps({"name": "m", "pid": os.getpid(),
+                                                   "create_time": psutil.Process().create_time()}))
+
+    async def follow():
+        seen = []
+        gen = runner.follow_logs("m", tail=1)
+        seen.append(await gen.__anext__())
+        with open(log_file, "r+b") as f:  # copytruncate, then the process writes on
+            f.truncate(0)
+        with open(log_file, "ab") as f:
+            f.write(b"new 1\n")
+        seen.append(await asyncio.wait_for(gen.__anext__(), 5))
+        await gen.aclose()
+        return seen
+
+    assert asyncio.run(follow()) == ["old 2", "new 1"]
+
+
+def _sleeper(tmp_path):
+    runner = ProcessRunner(tmp_path / "proc")
+    runner.start("m", [sys.executable, "-c", "import time; time.sleep(60)"], dict(os.environ))
+    return runner
+
+
+def test_stop_falls_back_to_each_process_when_the_group_signal_is_refused(tmp_path, monkeypatch):
+    import asyncio
+    runner = _sleeper(tmp_path)
+
+    def refuse(*_):
+        raise PermissionError("not permitted")
+
+    monkeypatch.setattr(processes_mod.os, "killpg", refuse)
+    assert asyncio.run(runner.stop("m", timeout=5)) is True
+    assert runner.status("m")["state"] == "exited" and runner._read_state("m")["stopped"]
+
+
+def test_stop_never_records_a_stop_that_did_not_happen(tmp_path, monkeypatch):
+    import asyncio
+    import pytest
+    runner = _sleeper(tmp_path)
+    pid = runner._read_state("m")["pid"]
+
+    def refuse(*_):
+        raise PermissionError("not permitted")
+
+    def denied(self):
+        raise psutil.AccessDenied(self.pid)
+
+    monkeypatch.setattr(processes_mod.os, "killpg", refuse)
+    monkeypatch.setattr(psutil.Process, "terminate", denied)
+    monkeypatch.setattr(psutil.Process, "kill", denied)
+    try:
+        with pytest.raises(processes_mod.ProcessError, match=f"did not stop.*{pid}"):
+            asyncio.run(runner.stop("m", timeout=1))
+        # Still running - and still shown as running, not as stopped.
+        assert not runner._read_state("m")["stopped"]
+        assert runner.status("m")["state"] == "running"
+    finally:
+        monkeypatch.undo()
+        asyncio.run(runner.stop("m", timeout=5))
+
+
+def test_a_failed_stop_is_an_api_error_not_a_crash(client, monkeypatch):
+    async def fails(name, timeout=None):
+        raise processes_mod.ProcessError("m did not stop: process 4242 still running")
+
+    r = client.post("/api/recipes", json=recipe_body(runtime="process", framework="process-custom", image="",
+                                                     command=f"{sys.executable} -c 'import time; time.sleep(60)'",
+                                                     health_path="")).json()
+    assert client.post(f"/api/recipes/{r['id']}/start").status_code == 200
+    runner = client.app.state.manager.local.procs
+    real_stop = runner.stop
+    monkeypatch.setattr(runner, "stop", fails)
+    res = client.post(f"/api/recipes/{r['id']}/stop")
+    assert res.status_code == 500 and "did not stop" in res.json()["detail"]
+    assert client.get(f"/api/recipes/{r['id']}").json()["status"] in ("ready", "loading")
+    monkeypatch.setattr(runner, "stop", real_stop)
+    assert client.post(f"/api/recipes/{r['id']}/stop").status_code == 200

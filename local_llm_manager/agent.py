@@ -7,6 +7,7 @@ LocalExecutor (Docker containers or native processes). Every request needs
 
 import asyncio
 import html
+import re
 import secrets
 from contextlib import asynccontextmanager
 from typing import Any, Literal, Optional
@@ -53,10 +54,22 @@ def require_token(request: Request) -> None:
         raise HTTPException(401, "Invalid agent token")
 
 
-def _recipe(body: AgentRequest) -> dict:
-    if not body.recipe.get("container_name"):
+# Same rule as the hub's recipe editor. The name also names this machine's state files
+# (<name>.json / .log / .stopped), so it must never carry a path.
+CONTAINER_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")
+
+
+def _checked(recipe: dict) -> dict:
+    name = recipe.get("container_name")
+    if not name:
         raise HTTPException(422, "recipe.container_name is required")
-    return body.recipe
+    if not isinstance(name, str) or not CONTAINER_NAME_RE.match(name):
+        raise HTTPException(422, "recipe.container_name may only contain letters, digits, '_', '.', '-'")
+    return recipe
+
+
+def _recipe(body: AgentRequest) -> dict:
+    return _checked(body.recipe)
 
 
 def create_agent_app(executor: Optional[LocalExecutor] = None,
@@ -131,7 +144,7 @@ def create_agent_app(executor: Optional[LocalExecutor] = None,
 
     @app.post("/agent/v1/statuses", dependencies=auth)
     async def statuses(body: AgentRequest):
-        return await ex.statuses(body.recipes)
+        return await ex.statuses([_checked(r) for r in body.recipes])
 
     @app.post("/agent/v1/start", dependencies=auth)
     async def start(body: AgentRequest):

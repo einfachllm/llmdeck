@@ -367,6 +367,17 @@ def seed_examples(db: Database) -> None:
     db.create_recipe(recipe)
 
 
+def sse_text(line: str) -> str:
+    """One log line as the payload of a single SSE `data:` field.
+
+    SSE ends a line at CR as well as LF, so a progress bar redrawn with `\\r` (tqdm, downloads) would
+    split into a `data:` line plus junk the browser drops - losing the newest state. Keep what a
+    terminal shows: the text after the last carriage return.
+    """
+    parts = [p for p in line.replace("\n", "\r").split("\r") if p]
+    return parts[-1] if parts else ""
+
+
 def hub_timezone() -> str:
     """Zone the scheduler uses, e.g. "CET (UTC+01:00)". In Docker this is UTC unless the host's is mounted."""
     now = datetime.now().astimezone()
@@ -382,6 +393,13 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "same-origin",
 }
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def secured(response: Response) -> Response:
+    """The response with SECURITY_HEADERS - also the early 401/403/429 answers of the auth middleware."""
+    response.headers.update(SECURITY_HEADERS)
+    return response
+
 
 MIN_PASSWORD_LENGTH = 12
 MIN_AGENT_TOKEN_LENGTH = 32
@@ -522,12 +540,12 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 request.url.path == "/api/join" and request.method == "POST"):
             return await call_next(request)
         if blocked := request_guard(request):
-            return blocked
+            return secured(blocked)
         if config.AUTH_PASSWORD:
             client = request.client.host if request.client else "unknown"
             if wait := throttle.retry_after(client):
-                return PlainTextResponse(f"Too many failed logins - try again in {wait} s", status_code=429,
-                                         headers={"Retry-After": str(wait)})
+                return secured(PlainTextResponse(f"Too many failed logins - try again in {wait} s", status_code=429,
+                                                 headers={"Retry-After": str(wait)}))
             ok = False
             header = request.headers.get("authorization", "")
             if header.lower().startswith("basic "):
@@ -541,10 +559,10 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 if header:  # a wrong login, not just the browser's first request without credentials
                     throttle.failed(client)
                     logging.warning("Failed dashboard login from %s", client)
-                return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Local LLM Manager"'})
+                return secured(Response(status_code=401,
+                                        headers={"WWW-Authenticate": 'Basic realm="Local LLM Manager"'}))
             throttle.succeeded(client)
-        response = await call_next(request)
-        response.headers.update(SECURITY_HEADERS)
+        response = secured(await call_next(request))
         route = request.scope.get("route")  # the matched API path, with ids already collapsed
         if route is not None and getattr(route, "path", None):
             app.state.metrics.add("dgxm_api_requests_total", "API requests, by method, route and status.",
@@ -711,14 +729,16 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     async def join(body: JoinIn, request: Request):
         """Called by agents (no login). Unknown agents land in the list under Hosts until approved there."""
         _expire_joins()
-        known = next((h for h in db.list_hosts() if h["url"] and secrets.compare_digest(h["token"], body.token)), None)
+        # Compared as bytes: compare_digest refuses str with non-ASCII characters (TypeError -> 500).
+        token = body.token.encode()
+        known = next((h for h in db.list_hosts() if h["url"] and secrets.compare_digest(h["token"].encode(), token)), None)
         if known:
             # Only the approved agent knows its token: it may tell its new address.
             if known["url"].rstrip("/") != body.url:
                 db.update_host(known["id"], known["name"], body.url, known["token"])
                 db.add_event("agent", "join", True, f"{known['name']} moved to {body.url}", target=known["name"])
             return {"state": "approved"}
-        existing = next((r for r in db.list_join_requests() if secrets.compare_digest(r["token"], body.token)), None)
+        existing = next((r for r in db.list_join_requests() if secrets.compare_digest(r["token"].encode(), token)), None)
         if existing and existing["state"] == "rejected":
             return {"state": "rejected"}
         if not existing and sum(r["state"] == "pending" for r in db.list_join_requests()) >= MAX_PENDING_JOINS:
@@ -777,6 +797,10 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         n = db.count_host_recipes(host_id)
         if n:
             raise HTTPException(409, f"Move or delete the {n} recipe(s) on this host first")
+        # Stop-all / free-memory schedules for this host would otherwise fail on every run.
+        n = sum(s["host_id"] == host_id for s in db.list_schedules())
+        if n:
+            raise HTTPException(409, f"Change or delete the {n} schedule(s) for this host first")
         db.delete_host(host_id)
         return Response(status_code=204)
 
@@ -1145,11 +1169,12 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
             return {"recipe": data, "command": command, "notes": notes}
 
         if path and not weight:
-            wname, i = re.sub(r"\.gguf$", "", folder, flags=re.I) or "model", 2
+            base_name = re.sub(r"\.gguf$", "", folder, flags=re.I) or "model"
+            wname, i = base_name, 2
             existing = {w["name"].lower(): w for w in db.list_weights()}
             # The same name without a path here is most likely the same weights on another host.
             while wname.lower() in existing and host_id in existing[wname.lower()]["locations"]:
-                wname, i = f"{folder} {i}", i + 1
+                wname, i = f"{base_name} {i}", i + 1
             if wname.lower() in existing:
                 weight = existing[wname.lower()]
                 db.set_weight_location(weight["id"], host_id, path)
@@ -1283,7 +1308,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
 
         async def events():
             async for line in manager.follow_logs(r, tail=max(0, min(tail, 20000))):
-                yield f"data: {line}\n\n"
+                yield f"data: {sse_text(line)}\n\n"
             yield "event: end\ndata: \n\n"
 
         return StreamingResponse(events(), media_type="text/event-stream",

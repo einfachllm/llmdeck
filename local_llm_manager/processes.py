@@ -34,15 +34,15 @@ class ProcessError(Exception):
     pass
 
 
-def _tail_lines(path: Path, tail: int) -> list[str]:
+def _tail_lines(path: Path, tail: int, end: Optional[int] = None) -> list[str]:
     """The last `tail` lines of a file without reading it all: seek backwards from the end in chunks
     until enough newlines are found. Matches read().splitlines()[-tail:], including files with or without
-    a trailing newline, so a multi-GB log does not have to fit in memory."""
+    a trailing newline, so a multi-GB log does not have to fit in memory. `end` reads the file as if it
+    ended at that offset (a follower that continues from there)."""
     if tail <= 0:
         return []
     with open(path, "rb") as f:
-        f.seek(0, os.SEEK_END)
-        remaining = f.tell()
+        remaining = f.seek(0, os.SEEK_END) if end is None else min(end, f.seek(0, os.SEEK_END))
         if remaining == 0:
             return []
         blocks: list[bytes] = []
@@ -167,6 +167,14 @@ class ProcessRunner:
             os.killpg(state["pid"], signal.SIGTERM)
         except ProcessLookupError:
             pass
+        except PermissionError:
+            # The group holds a process we may not signal (e.g. one that switched user): signal
+            # each process we can, and let the check below report the ones that survive.
+            for p in procs:
+                try:
+                    p.terminate()
+                except psutil.Error:
+                    pass
         _, alive = await asyncio.to_thread(psutil.wait_procs, procs, timeout)
         for p in alive:
             try:
@@ -174,10 +182,17 @@ class ProcessRunner:
             except psutil.Error:
                 pass
         if alive:
-            await asyncio.to_thread(psutil.wait_procs, alive, 5)
+            _, alive = await asyncio.to_thread(psutil.wait_procs, alive, 5)
         child = self._children.pop(name, None)
         if child is not None:
             child.poll()
+        # Only record a stop that happened: a survivor still holds its memory and port, and a state
+        # saying "stopped" would hide it from the dashboard and let a restart collide with it.
+        survivors = [p.pid for p in alive if _running(p)]
+        if survivors:
+            raise ProcessError(f"{name} did not stop: process{'es' if len(survivors) > 1 else ''} "
+                               f"{', '.join(map(str, survivors))} still running (no permission to "
+                               "signal them?)")
         state.update(stopped=True, stopped_at=time.time())
         self._paths(name)[0].write_text(json.dumps(state))
         return True
@@ -235,7 +250,10 @@ class ProcessRunner:
         if not log_file.exists():
             return
         with open(log_file, "rb") as f:
-            for line in f.read().decode(errors="replace").splitlines()[-tail:] if tail else []:
+            # The tail up to the current end without reading the whole log (it may be up to
+            # LOG_MAX_BYTES), then follow from that same offset: nothing written meanwhile is lost.
+            end = f.seek(0, os.SEEK_END)
+            for line in _tail_lines(log_file, tail, end):
                 yield line
             buf = b""
             idle = 0
@@ -248,6 +266,9 @@ class ProcessRunner:
                     for line in lines:
                         yield line.decode(errors="replace")
                     continue
+                if os.fstat(f.fileno()).st_size < f.tell():
+                    f.seek(0)  # the log was rotated (copytruncate): follow it from its new start
+                    continue
                 state = self._read_state(name)
                 if state is None or not self._alive(state):
                     idle += 1
@@ -256,6 +277,14 @@ class ProcessRunner:
                             yield buf.decode(errors="replace")
                         return
                 await asyncio.sleep(0.5)
+
+
+def _running(p: psutil.Process) -> bool:
+    """Still running (a zombie has ended; it only waits for its parent to reap it)."""
+    try:
+        return p.is_running() and p.status() != psutil.STATUS_ZOMBIE
+    except psutil.Error:
+        return False
 
 
 def _ago(ts: float) -> str:

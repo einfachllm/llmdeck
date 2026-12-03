@@ -264,3 +264,36 @@ def test_wave2_static_assets():
     import json
     manifest = json.loads((STATIC / "manifest.webmanifest").read_text())
     assert manifest["start_url"] == "/" and len(manifest["icons"]) == 2
+
+
+def test_dashboard_help_and_calm_toolbar(app_js):
+    html = INDEX_HTML.read_text()
+    # Advanced controls (group, sort, layout, filters, saved views) live behind "View options".
+    opts = html.split('id="view-opts"', 1)[1].split("</div>\n      </div>", 1)[0]
+    for el in ('id="recipe-group"', 'id="recipe-sort"', 'id="layout-seg"', 'id="btn-filters"', 'id="btn-save-view"'):
+        assert el in opts, el
+    assert 'id="btn-view-opts"' in html and 'id="dash-tip"' in html
+    # ...and the panel opens by itself while one of them is in use, so a filtered list never looks broken.
+    assert "viewOptsOpen || viewOptsChanged()" in app_js
+    # First run shows a guide instead of an empty page; tips can be dismissed for good.
+    assert "$(\"#recipes\").innerHTML = guideHtml();" in app_js and "dismissTip(" in app_js
+    # A recipe that has no weights picked offers "Pick weights" instead of a Start that can only fail.
+    assert "needsWeights(r) ? `<button class=\"btn small\" data-act=\"edit\"" in app_js
+    assert "noWeights ? `<button class=\"btn small\" data-act=\"edit\"" in app_js
+
+
+@pytest.mark.skipif(not NODE, reason="node not installed")
+def test_needs_weights_matches_hub_rule(app_js):
+    # Same rule as the hub's start check: uses {weights} (any field) and no weights selected.
+    fn = re.search(r"const usesWeightsField = .*?;\n", app_js).group(0)
+    nw = re.search(r"const needsWeights = .*?;\n", app_js).group(0)
+    script = fn + nw + """
+    const out = [
+      needsWeights({volumes: "{weights}:/model:ro"}),
+      needsWeights({args: "--draft {weights:Drafter}", weights_ids: []}),
+      needsWeights({volumes: "{weights}:/model", weights_ids: [3]}),
+      needsWeights({volumes: "{weights}:/model", weights_id: 3}),
+      needsWeights({model: "/models/x", volumes: "/data:/models"}),
+    ];
+    console.log(JSON.stringify(out));"""
+    assert run_node(script) == [True, True, False, False, False]

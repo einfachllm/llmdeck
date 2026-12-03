@@ -44,7 +44,14 @@ Local LLM Manager is built to **run arbitrary containers and processes** on the 
   Symlinks leaving the shared folder are not followed (except, in a Hugging Face cache, to the same
   model's blobs). Every file is checked against the source's SHA-256 on arrival, so damaged or swapped
   files are rejected - but over plain HTTP the weights themselves travel unencrypted.
-- *Import script* runs user-supplied shell scripts in a restricted, but **not sandboxed**, environment.
+- *Import script* runs user-supplied shell scripts in a restricted, but **not sandboxed**, environment:
+  bash with a `PATH` of a few read-only text tools, where every other command found by `PATH` is only
+  recorded. What that restriction cannot stop - a program run by path (also quoted, or named by a
+  variable or `$(...)`), a nested `bash`, writes outside the import folder, `eval`, `source`, awk/sed
+  side effects - is flagged by a static check *before* anything runs, and the import then needs an
+  explicit "I trust this script". The check is a line-based heuristic, not a shell parser, so treat a
+  script from an untrusted source as code you are about to run. To take over a recipe without running
+  anything, paste it as a **JSON/YAML recipe file**: those are parsed (`yaml.safe_load`), never executed.
 - Agents are trusted by the hub: a compromised agent can send misleading status data to the dashboard.
 
 What the hub does to protect the dashboard:

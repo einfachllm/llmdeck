@@ -844,6 +844,81 @@ if (!["cards", "list"].includes(view.layout)) view.layout = "cards";  // older "
 if (!Array.isArray(view.order)) view.order = [];
 const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* ignore */ } };
 
+/* Calm by default: grouping, sorting, list view, filters and saved views sit behind "View options".
+ * The panel opens by itself when one of them is in use, so a filtered list never looks broken. */
+const VIEW_OPTS_KEY = "dgxm.viewOpts";
+let viewOptsOpen = false;
+try { viewOptsOpen = localStorage.getItem(VIEW_OPTS_KEY) === "1"; } catch { /* storage unavailable */ }
+const viewOptsChanged = () => Boolean(view.group || (view.sort && view.sort !== "name") || view.layout === "list"
+  || view.host || view.engine || view.tags.length);
+
+/* Plain-language help: one "next step" tip at a time, each dismissible for good. */
+const TIPS_KEY = "dgxm.tipsDone";
+let tipsDone = [];
+try { tipsDone = JSON.parse(localStorage.getItem(TIPS_KEY) || "[]"); if (!Array.isArray(tipsDone)) tipsDone = []; } catch { tipsDone = []; }
+function dismissTip(key) {
+  if (!tipsDone.includes(key)) tipsDone.push(key);
+  try { localStorage.setItem(TIPS_KEY, JSON.stringify(tipsDone)); } catch { /* ignore */ }
+}
+
+// A recipe whose command/volumes use {weights} but has none picked cannot start (the hub refuses with
+// 409): show "Pick weights" instead of a Start button that can only fail.
+const needsWeights = (r) => !((r.weights_ids || []).length || r.weights_id) && usesWeightsField(r);
+
+// Every tip that applies now, most important first; the first one not dismissed is shown.
+function currentTips() {
+  const tips = [];
+  const recipes = state.recipes;
+  const models = recipes.filter((r) => kindOf(r) === "model");
+  const blocked = recipes.filter((r) => !RUNNING.includes(r.status) && needsWeights(r));
+  const ready = models.filter((r) => r.status === "ready");
+  if (blocked.length) {
+    tips.push({ key: "weights", icon: "⛁",
+      text: `${blocked.length === 1 ? "1 recipe needs model weights before it" : `${blocked.length} recipes need model weights before they`} can start.
+        ${state.weights.length ? "Click <b>Pick weights</b> on a card and choose the files to load."
+          : "First tell the manager where the model files are under <b>Weights</b>, then click <b>Pick weights</b> on a card."}`,
+      action: state.weights.length ? "" : `<button type="button" class="btn small" data-tip-tab="models">Open Weights</button>` });
+  }
+  if (models.some((r) => !needsWeights(r)) && !models.some((r) => RUNNING.includes(r.status))) {
+    tips.push({ key: "start", icon: "▶",
+      text: "Nothing is serving yet. Press <b>▶ Start</b> on a model. Loading can take a few minutes; when it is ready it moves to <b>Now serving</b> with an address to copy." });
+  }
+  if (ready.length) {
+    tips.push({ key: "endpoint", icon: "🔗",
+      text: "Your model is live. Copy its endpoint (the address ending in <code>/v1</code>) into any app that speaks the OpenAI API. To change models without running out of memory, use <b>⇄ Switch to</b> on another card: it stops the others first." });
+  }
+  return tips;
+}
+
+function renderTip() {
+  const box = $("#dash-tip");
+  const tip = state.recipes.length ? currentTips().find((t) => !tipsDone.includes(t.key)) : null;
+  if (!tip) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="dash-tip" role="note"><span class="dash-tip-ico" aria-hidden="true">${tip.icon}</span>
+    <div class="dash-tip-text"><b class="dash-tip-label">Next step</b> ${tip.text}</div>
+    <div class="dash-tip-act">${tip.action || ""}<button type="button" class="btn small ghost" data-tip-done="${tip.key}" title="Hide this tip">Got it</button></div></div>`;
+}
+
+// First run: what a recipe is and the three steps to a running model, instead of an empty page.
+function guideHtml() {
+  return `<div class="guide">
+    <h2>Welcome! Let's get your first model running</h2>
+    <p class="guide-lead">A <b>recipe</b> is a saved way to start one model server (or an agent) on a machine.
+      You start and stop recipes here, and every running model gets an address that any OpenAI-compatible app can use.</p>
+    <ol class="guide-steps">
+      <li><span class="guide-n">1</span><div><b>Add a recipe</b>
+        <p>Paste the <code>docker run</code> command or shell script you already use, or a YAML recipe. The manager reads it for you.</p>
+        <button type="button" class="btn primary small" data-guide="add">＋ Add recipe</button></div></li>
+      <li><span class="guide-n">2</span><div><b>Point it at the model files</b>
+        <p>Under <b>Weights</b>, say where the downloaded model lives on each machine, then pick it in the recipe.</p>
+        <button type="button" class="btn small" data-tip-tab="models">Open Weights</button></div></li>
+      <li><span class="guide-n">3</span><div><b>Start it and copy the address</b>
+        <p>Press <b>▶ Start</b>. When the model is ready it appears under <b>Now serving</b> with an endpoint to copy.</p></div></li>
+    </ol>
+    <p class="guide-foot">Have more than one machine? Add it under <b>Hosts</b>. Press <kbd>?</kbd> any time to see keyboard shortcuts.</p>
+  </div>`;
+}
+
 const RUNNING = ["ready", "loading", "starting"];
 const STATUS_ORDER = { ready: 0, loading: 1, starting: 2, failed: 3, stopped: 4, offline: 5 };
 state.bulk = new Set();  // list view: selected recipe ids for bulk stop / delete
@@ -968,6 +1043,13 @@ function renderToolbar() {
   renderEngineFilter();
   renderHostFilter();
   renderSavedViews();
+  // Nothing to search or filter yet: the first-run guide carries its own "Add recipe" button.
+  $(".dash-toolbar").classList.toggle("hidden", !state.recipes.length);
+  const open = viewOptsOpen || viewOptsChanged();
+  $("#view-opts").classList.toggle("hidden", !open);
+  $("#btn-view-opts").setAttribute("aria-expanded", String(open));
+  $("#btn-view-opts").classList.toggle("on", open);
+  $("#view-opts-dot").classList.toggle("hidden", !viewOptsChanged());
 }
 
 /* Named views: the current search, filters, grouping, sort and layout under one chip. */
@@ -1216,8 +1298,10 @@ function cardHtml(r) {
         + `<span class="bar eta-bar" title="Elapsed vs. typical startup time"><span class="${elapsed > med * 1.5 ? "bar-fill warn" : "bar-fill"}" style="width:${Math.min(100, Math.round(elapsed / med * 100))}%"></span></span>` : "")
       + `</div>`;
   }
+  const noWeights = !busy && !running && needsWeights(r);
   const primary = busy ? `<button class="btn small" disabled>${esc(busyLabel)}</button>`
     : running ? `<button class="btn small stop" data-act="stop">■ Stop</button>`
+    : noWeights ? `<button class="btn small" data-act="edit" title="Choose which model files this recipe loads">⛁ Pick weights</button>`
     : fit?.primary === "switch" ? `<button class="btn small primary" data-act="switch" title="Stop all other models on this host, free its memory, then start this one">⇄ Switch to</button>`
     : `<button class="btn small go" data-act="start">▶ Start</button>`;
   const facts = [
@@ -1372,9 +1456,10 @@ function kindsHtml(items, hostId = "") {
 function renderRecipes() {
   renderToolbar();
   renderBulkBar();
+  renderTip();
   const servingSec = $("#serving-sec");
   if (!state.recipes.length) {
-    $("#recipes").innerHTML = `<div class="empty">No recipes yet. Click “＋ Add recipe”.</div>`;
+    $("#recipes").innerHTML = guideHtml();
     $("#pinned-list").innerHTML = "";
     servingSec.innerHTML = "";
     const ps = $("#pinned-list").closest(".pinned-section");
@@ -1401,14 +1486,14 @@ function renderRecipes() {
   const serving = rest.filter((r) => RUNNING.includes(r.status));
   const stopped = rest.filter((r) => !RUNNING.includes(r.status));
   servingSec.innerHTML = serving.length ? `
-    <div class="dash-sec-head"><h2>Now serving</h2><span class="cnt">${serving.length} live · endpoint${serving.length > 1 ? "s" : ""} ready to copy</span></div>
+    <div class="dash-sec-head"><h2>Now serving</h2><span class="cnt">${serving.length} running · copy an endpoint into any OpenAI-compatible app</span></div>
     ${serving.map((r) => kindOf(r) === "agent" ? agentCardHtml(r) : servingCardHtml(r)).join("")}` : "";
   let html = "";
   if (!view.kind && rest.length < 3 && !rest.some((r) => kindOf(r) === "agent")) {
     html += `<div class="agent-empty">🤖 No agents yet. To add one (e.g. a Hermes gateway), use “Add recipe” with
       <code>kind: agent</code> in a YAML recipe.</div>`;
   }
-  const libHead = stopped.length ? `<div class="dash-sec-head"><h2>Model library</h2><span class="cnt">${stopped.length} not running</span>
+  const libHead = stopped.length ? `<div class="dash-sec-head"><h2>Model library</h2><span class="cnt">${stopped.length} not running · ▶ Start loads one into memory</span>
     <span class="hint">${view.sort === "manual" ? "drag cards to reorder" : "click a card for details · ⋯ for actions"}</span></div>` : "";
   $("#recipes").innerHTML = html + (stopped.length
     ? libHead + (view.group ? groupedHtml(stopped) : plainCardsHtml(stopped))
@@ -1439,6 +1524,7 @@ function listViewHtml(list) {
       const med = bootMedian(r);
       const primary = busy ? `<button class="btn small" disabled>${esc(state.busy.get(r.id))}</button>`
         : running ? `<button class="btn small stop" data-act="stop">■ Stop</button>`
+        : needsWeights(r) ? `<button class="btn small" data-act="edit" title="Choose which model files this recipe loads">⛁ Pick weights</button>`
         : fit?.primary === "switch" ? `<button class="btn small primary" data-act="switch">⇄ Switch</button>`
         : `<button class="btn small go" data-act="start">▶ Start</button>`;
       return `<tr data-id="${r.id}" class="${running ? "running" : ""}">
@@ -1562,6 +1648,24 @@ $("#layout-seg").addEventListener("click", (ev) => {
   state.bulk.clear();
   saveView();
   renderRecipes();
+});
+$("#btn-view-opts").addEventListener("click", () => {
+  // While an option is in use the panel stays open (closing it would hide why the list is filtered).
+  viewOptsOpen = !(viewOptsOpen || viewOptsChanged());
+  if (!viewOptsOpen && viewOptsChanged()) {
+    toast("View options stay open while a filter, grouping, sort or list view is in use", "");
+  }
+  try { localStorage.setItem(VIEW_OPTS_KEY, viewOptsOpen ? "1" : "0"); } catch { /* ignore */ }
+  if (!viewOptsOpen) { $("#filter-pop").classList.add("hidden"); $("#btn-filters").setAttribute("aria-expanded", "false"); }
+  renderToolbar();
+});
+// Help on the dashboard: the first-run guide and the "next step" tip.
+$("#tab-recipes").addEventListener("click", (ev) => {
+  const el = ev.target.closest("[data-guide], [data-tip-tab], [data-tip-done]");
+  if (!el) return;
+  if (el.dataset.guide === "add") openRecipeWizard();
+  else if (el.dataset.tipTab) $(`.tab[data-tab="${el.dataset.tipTab}"]`)?.click();
+  else if (el.dataset.tipDone) { dismissTip(el.dataset.tipDone); renderTip(); }
 });
 $("#btn-filters").addEventListener("click", () => {
   const pop = $("#filter-pop");

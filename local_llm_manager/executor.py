@@ -387,7 +387,10 @@ class LocalExecutor:
     async def stop(self, recipe: dict) -> str:
         name = recipe["container_name"]
         if recipe.get("runtime") == "process":
-            stopped = await self.procs.stop(name)
+            try:
+                stopped = await self.procs.stop(name)
+            except (ProcessError, OSError) as e:
+                raise ActionError(f"Could not stop process: {e}", 500)
             return f"Stopped {recipe['name']}" if stopped else f"{recipe['name']} is not running"
         cid = (await self._instances([recipe]))[recipe["id"]]
         cid = cid["id"] if cid else ""
