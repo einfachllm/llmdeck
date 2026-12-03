@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-03
+
 ### Changed
 - **A calmer dashboard with plain-language help.**
   - **First run:** a short three-step guide (add a recipe, point it at the model files, start it and
@@ -53,6 +55,20 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   run afterwards).
 - Quick recipe from a `.gguf` whose name is taken: the new weights entry is called `model 2`, not
   `model.gguf 2`.
+- **Example recipes that could not start on a real host.** Every file in `examples/recipes/` was imported
+  through the API and started for real on a DGX Spark; three needed a fix.
+  - `nemotron-3.5-super-vl.yaml`: `color: blue` had lost its indentation and became part of the `volumes`
+    block instead of a recipe key, so Docker refused the start with `invalid volume specification`. Its
+    drafter in `--speculative-config` also still said `/models/...` while the volume mounts that folder at
+    the container root (the mounts moved to `{weights:Name}`, the JSON path did not), and vLLM stopped with
+    "Invalid repository ID or local directory specified".
+  - `qwen38-tensorfold.yaml`: TensorFold's Dockerfile already sets `tensorfold-native` as its entrypoint,
+    so the recipe's command was appended to it and the container exited with
+    `tensorfold-native tensorfold-native serve ...`. `--entrypoint ''` clears it.
+  - `qwen38-flash-next-fp4-b12x.yaml`: `--allowed-local-media-path` pointed at `/qwen-flash-next`, which
+    does not exist in the container (the weights are at `/model`), so local media URLs were rejected.
+- Two regression tests cover the classes of bug behind those: every `volumes`/`env` line must be a valid
+  Docker argument, and every absolute path in `model:` or `args` must sit inside a mounted folder.
 
 ## [0.5.0] - 2026-11-23
 
@@ -560,7 +576,8 @@ First public release.
 - The database (it stores agent tokens) is readable by its owner only.
 - See [SECURITY.md](https://github.com/einfachllm/local-llm-manager/blob/main/SECURITY.md) for the threat model and how to report vulnerabilities.
 
-[Unreleased]: https://github.com/einfachllm/local-llm-manager/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/einfachllm/local-llm-manager/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/einfachllm/local-llm-manager/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/einfachllm/local-llm-manager/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/einfachllm/local-llm-manager/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/einfachllm/local-llm-manager/compare/v0.2.0...v0.3.0
