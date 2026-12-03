@@ -205,14 +205,18 @@ async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt:
 
 
 async def run(body: dict) -> AsyncIterator[str]:
-    """SSE generator: progress events while running, then a final `done` event."""
+    """SSE generator: progress events *while* running, then a final `done` event.
+
+    The requests run in a producer task; this generator yields each event as soon as it is queued,
+    so the browser sees live tok/s instead of a frozen page until the last prompt finishes.
+    """
     try:
         endpoint, model, prompts, max_tokens, concurrency = validate(body)
     except ValueError as e:
         yield f"event: error\ndata: {json.dumps({'message': str(e)})}\n\n"
         return
     states = [RunState(i, p) for i, p in enumerate(prompts)]
-    queue: asyncio.Queue[str] = asyncio.Queue()
+    queue: asyncio.Queue[Optional[str]] = asyncio.Queue()
     sem = asyncio.Semaphore(min(concurrency, len(states)))
 
     def emit(event: str, payload: dict) -> None:
@@ -237,33 +241,48 @@ async def run(body: dict) -> AsyncIterator[str]:
         async with sem:
             await _run_one(client, endpoint, model, s.prompt, max_tokens, s)
 
+    async def produce() -> None:
+        nonlocal client
+        try:
+            client = httpx.AsyncClient()
+            tasks = [asyncio.create_task(worker(s)) for s in states]
+
+            async def ticker():
+                while True:
+                    await asyncio.sleep(SAMPLE_INTERVAL)
+                    if all(s.finished for s in states):
+                        return
+                    progress()
+
+            tick = asyncio.create_task(ticker())
+            await asyncio.gather(*tasks)
+            tick.cancel()
+            await asyncio.gather(tick, return_exceptions=True)
+        except Exception as e:  # a failure must reach the browser, not hang the stream
+            emit("error", {"message": str(e)[:300]})
+        finally:
+            if client is not None:
+                await client.aclose()
+            progress()
+            done_rows = []
+            for s in states:
+                row = s.snapshot()
+                row["elapsed"] = round(s.elapsed, 1)
+                done_rows.append(row)
+            emit("done", {"prompts": done_rows,
+                          "tokens": sum(r["tokens"] for r in done_rows),
+                          "total_tps": round(sum(s.peak_tps or 0 for s in states), 1),
+                          "elapsed": round(time.monotonic() - started, 1)})
+            queue.put_nowait(None)  # end of stream
+
+    producer = asyncio.create_task(produce())
     try:
-        client = httpx.AsyncClient()
-        tasks = [asyncio.create_task(worker(s)) for s in states]
-
-        async def ticker():
-            while True:
-                await asyncio.sleep(SAMPLE_INTERVAL)
-                if all(s.finished for s in states):
-                    return
-                progress()
-
-        tick = asyncio.create_task(ticker())
-        await asyncio.gather(*tasks)
-        tick.cancel()
-        await asyncio.gather(tick, return_exceptions=True)
+        while True:
+            item = await queue.get()
+            if item is None:
+                break
+            yield item
     finally:
-        if client is not None:
-            await client.aclose()
-    progress()
-    done_rows = []
-    for s in states:
-        row = s.snapshot()
-        row["elapsed"] = round(s.elapsed, 1)
-        done_rows.append(row)
-    emit("done", {"prompts": done_rows,
-                  "tokens": sum(r["tokens"] for r in done_rows),
-                  "total_tps": round(sum(s.peak_tps or 0 for s in states), 1),
-                  "elapsed": round(time.monotonic() - started, 1)})
-    while not queue.empty():
-        yield queue.get_nowait()
+        if not producer.done():  # e.g. the browser pressed Stop
+            producer.cancel()
+            await asyncio.gather(producer, return_exceptions=True)

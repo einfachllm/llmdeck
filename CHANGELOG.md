@@ -14,6 +14,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Prompts are never stored by the manager. The hub derives the
   endpoint from the recipe id the browser sends (or accepts an explicitly local/private endpoint),
   so the feature cannot be used as an open proxy.
+- **Live playground: progress is now streamed as it happens.** The generator used to buffer every
+  event until the last prompt finished, so the page showed "Running…" with 0 tok/s until the end;
+  cards now update live while tokens arrive.
 
 ## [0.5.1] - 2026-12-03
 

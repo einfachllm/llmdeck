@@ -97,6 +97,44 @@ def sse_events(text):
     return out
 
 
+def test_progress_events_arrive_during_the_run():
+    """A buffered generator leaves the UI frozen at 0 tok/s until the last prompt finishes."""
+
+    class SlowModel(ConcurrentModel):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(n)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for word in ("one", "two", "three", "four"):
+                self.wfile.write(f'data: {{"choices":[{{"delta":{{"content":"{word} "}}}}]}}\n\n'.encode())
+                self.wfile.flush()
+                time.sleep(0.5)
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), SlowModel)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_address[1]
+
+    async def observe():
+        times = []
+        body = {"endpoint": f"http://127.0.0.1:{port}/v1", "model": "m", "prompts": ["x"]}
+        async for event in playground.run(body):
+            if event.startswith("event: progress"):
+                times.append(time.monotonic())
+        return times
+
+    try:
+        start = time.monotonic()
+        times = asyncio.run(observe())
+        assert len(times) >= 2, "no live progress was streamed"
+        assert times[0] - start < 1.5, "first progress must arrive before the run ends"
+    finally:
+        srv.shutdown()
+
+
 def test_concurrency_setting_limits_parallel_requests():
     srv = ThreadingHTTPServer(("127.0.0.1", 0), ConcurrentModel)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
