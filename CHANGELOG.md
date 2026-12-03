@@ -31,6 +31,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `tailscale`): with a non-default port or `DGXM_HOST=tailscale` a healthy container showed as unhealthy.
 - An agent asking to join (`DGXM_HUB_URL`) kept retrying only while the hub answered JSON: an HTML page
   at that address (e.g. a proxy's login) ended the join loop for good. It now reports and retries.
+- Stopping a native process: when the system refused the signal, the stop either failed with a server
+  error (500) or was recorded as done while the process kept running - shown as stopped, still holding
+  its memory and port. The manager now signals each process it may, records the stop only once nothing
+  is left, and otherwise says which PIDs still run.
 - A host can't be removed while stop-all / free-memory schedules still name it (they failed on every
   run afterwards).
 - Quick recipe from a `.gguf` whose name is taken: the new weights entry is called `model 2`, not

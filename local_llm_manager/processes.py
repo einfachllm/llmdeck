@@ -167,6 +167,14 @@ class ProcessRunner:
             os.killpg(state["pid"], signal.SIGTERM)
         except ProcessLookupError:
             pass
+        except PermissionError:
+            # The group holds a process we may not signal (e.g. one that switched user): signal
+            # each process we can, and let the check below report the ones that survive.
+            for p in procs:
+                try:
+                    p.terminate()
+                except psutil.Error:
+                    pass
         _, alive = await asyncio.to_thread(psutil.wait_procs, procs, timeout)
         for p in alive:
             try:
@@ -174,10 +182,17 @@ class ProcessRunner:
             except psutil.Error:
                 pass
         if alive:
-            await asyncio.to_thread(psutil.wait_procs, alive, 5)
+            _, alive = await asyncio.to_thread(psutil.wait_procs, alive, 5)
         child = self._children.pop(name, None)
         if child is not None:
             child.poll()
+        # Only record a stop that happened: a survivor still holds its memory and port, and a state
+        # saying "stopped" would hide it from the dashboard and let a restart collide with it.
+        survivors = [p.pid for p in alive if _running(p)]
+        if survivors:
+            raise ProcessError(f"{name} did not stop: process{'es' if len(survivors) > 1 else ''} "
+                               f"{', '.join(map(str, survivors))} still running (no permission to "
+                               "signal them?)")
         state.update(stopped=True, stopped_at=time.time())
         self._paths(name)[0].write_text(json.dumps(state))
         return True
@@ -262,6 +277,14 @@ class ProcessRunner:
                             yield buf.decode(errors="replace")
                         return
                 await asyncio.sleep(0.5)
+
+
+def _running(p: psutil.Process) -> bool:
+    """Still running (a zombie has ended; it only waits for its parent to reap it)."""
+    try:
+        return p.is_running() and p.status() != psutil.STATUS_ZOMBIE
+    except psutil.Error:
+        return False
 
 
 def _ago(ts: float) -> str:
