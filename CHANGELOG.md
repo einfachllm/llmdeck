@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Live playground tab.** Pick a running model, paste up to 16 prompts (one per line) and run
+  them against its OpenAI-compatible endpoint. A **concurrency** setting chooses how many agents
+  (1–8) run at once. Each prompt gets a card with its own live tokens/second while it streams, plus a
+  capture-style summary (total tok/s, tokens, elapsed, sparkline) and a **Stop** button.
+  Prompts are never stored by the manager. The hub derives the
+  endpoint from the recipe id the browser sends (or accepts an explicitly local/private endpoint),
+  so the feature cannot be used as an open proxy.
+
 ## [0.5.1] - 2026-12-03
 
 ### Changed

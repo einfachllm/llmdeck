@@ -53,6 +53,7 @@ nav:
   - Home: index.md
   - Quick start: quick-start.md
   - Recipes: recipes.md
+  - Live playground: live.md
   - Weights: weights.md
   - Several machines: several-machines.md
   - Health findings: health.md

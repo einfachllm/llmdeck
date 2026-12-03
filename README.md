@@ -60,6 +60,9 @@ and you can keep the same model on several engines and switch between them.
 - **Live status, logs and stats:** loading/ready/failed, tokens/s with a throughput sparkline, running
   requests, KV cache usage - and an estimate of how long a start typically takes (measured trigger → ready).
   Container logs stay bounded by default (50 MB × 3).
+- **Live playground (new tab):** send several prompts at once to a running model and watch tokens per
+  second for each prompt in real time, with a capture-style summary - no prompt is stored by the manager.
+  ![Live playground, per-prompt tok/s](docs/screenshots/live-playground-dark.png)
 - **Schedules:** start, stop or switch models at set times, with a timeline of what will run when.
 - **Images:** see which Docker images your recipes use, whether each host has them, pull them on several
   hosts at once, and switch recipes to a newer local tag (e.g. a fresh vLLM nightly) with one click.

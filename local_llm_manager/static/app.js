@@ -70,7 +70,7 @@ function fmtHub(d, opts) {
 
 /* ---------------- tabs ---------------- */
 
-const TAB_TITLES = { recipes: "Recipes", schedules: "Schedules", activity: "Activity",
+const TAB_TITLES = { recipes: "Recipes", live: "Live", schedules: "Schedules", activity: "Activity",
                      hosts: "Hosts", images: "Images", models: "Weights" };
 
 function setNav(open) {
@@ -88,6 +88,7 @@ $$(".tab").forEach((btn) => btn.addEventListener("click", () => {
   // Rack nav scrolls horizontally on narrow screens: keep the active module in view.
   btn.scrollIntoView({ block: "nearest", inline: "nearest" });
   closeNav();
+  if (state.tab === "live") { renderLiveModels(); renderLiveCards(); }
   if (state.tab === "schedules") loadSchedules();
   if (state.tab === "activity") loadEvents();
   if (state.tab === "hosts") renderHosts();
@@ -261,6 +262,156 @@ async function loadHosts() {
   renderJoinRequests();
   if (state.tab === "hosts") renderHosts();
 }
+
+/* ---------------- live playground ---------------- */
+
+const LIVE_EXAMPLES = [
+  "Explain quantum entanglement in one paragraph.",
+  "Write a haiku about a GPU.",
+  "What is the capital of France?",
+  "List three uses of a local LLM, briefly.",
+];
+const live = { rows: [], running: false, controller: null, history: [], selected: "" };
+
+const LIVE_MODELS = () => state.recipes.filter((r) => kindOf(r) === "model" && RUNNING.includes(r.status));
+
+function renderLiveModels() {
+  const sel = $("#live-model");
+  const models = LIVE_MODELS();
+  const cur = live.selected || sel.value;
+  sel.innerHTML = models.length
+    ? models.map((r) => `<option value="${r.id}">${esc(recipeTitle(r))}${engineOf(r) ? ` · ${esc(engineOf(r))}` : ""}</option>`).join("")
+    : `<option value="">No running model — start one on the Recipes tab</option>`;
+  if (cur && models.some((r) => String(r.id) === cur)) sel.value = cur;
+  live.selected = sel.value;
+  const chosen = models.find((r) => String(r.id) === sel.value);
+  $("#live-endpoint").textContent = chosen ? maskEndpoint(`${endpointUrl(chosen)}`) : "–";
+  $("#live-maxtokens").disabled = !chosen;
+  $("#live-concurrency").disabled = !chosen;
+  $("#btn-live-run").disabled = !chosen || live.running;
+}
+
+function liveRow(row) {
+  const n = row.index + 1;
+  const tps = row.tps != null ? Number(row.tps).toFixed(1) : (row.finished ? "–" : "…");
+  const state = row.error ? "error" : row.finished ? "done" : "live";
+  return `<article class="live-card ${state}" data-live-row="${row.index}">
+    <div class="live-card-head"><span class="live-card-num mono">AGENT ${String(n).padStart(2, "0")}</span>
+      <span class="live-card-speed mono">${tps}<small> tok/s</small></span></div>
+    <div class="live-prompt" title="${esc(row.prompt)}">${esc(row.prompt)}</div>
+    <pre class="live-output">${esc(row.output || (row.error ? "" : "…"))}${row.error ? `\n<span class="live-error">${esc(row.error)}</span>` : ""}</pre>
+    <div class="live-card-foot mono"><span>${row.tokens || 0} tok</span><span>${row.elapsed || 0}s</span></div>
+  </article>`;
+}
+
+function renderLiveCards() {
+  $("#live-empty").classList.toggle("hidden", live.rows.length > 0);
+  $("#live-cards").innerHTML = live.rows.map(liveRow).join("");
+}
+
+function updateLiveSummary(data) {
+  const tps = data.total_tps ?? 0;
+  $("#live-total-tps").textContent = Number(tps).toFixed(1);
+  $("#live-total-tokens").textContent = data.tokens ?? 0;
+  $("#live-elapsed").textContent = `${Number(data.elapsed || 0).toFixed(1)} s`;
+  const speeds = (data.prompts || []).map((p) => p.tps).filter((v) => v != null);
+  $("#live-per-agent").textContent = speeds.length
+    ? `${(speeds.reduce((a, b) => a + b, 0) / speeds.length).toFixed(1)} tok/s`
+    : "–";
+  $("#live-running").textContent = `${(data.prompts || []).filter((p) => !p.finished).length} / ${live.rows.length}`;
+  const hist = live.history;
+  const max = Math.max(1, ...hist);
+  $("#live-spark-line").setAttribute("points", hist.map((v, i) => `${i * 300 / Math.max(1, hist.length - 1)},${58 - (v / max) * 54}`).join(" "));
+}
+
+function setLiveRunning(on) {
+  live.running = on;
+  $("#btn-live-run").disabled = on || !LIVE_MODELS().length;
+  $("#btn-live-stop").classList.toggle("hidden", !on);
+  $("#live-capture").classList.toggle("hidden", !on);
+  $("#live-status").textContent = on ? "Running…" : "";
+}
+
+function stopLive() {
+  if (live.controller) { live.controller.abort(); live.controller = null; }
+  setLiveRunning(false);
+  $("#live-status").textContent = "Stopped";
+}
+
+async function runLive() {
+  const chosen = LIVE_MODELS().find((r) => String(r.id) === live.selected);
+  if (!chosen) { toast("Start a model first", "bad"); return; }
+  const prompts = $("#live-prompts").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  if (!prompts.length) { toast("Add at least one prompt", "bad"); return; }
+  const maxTokens = Math.max(1, Math.min(4096, Number($("#live-maxtokens").value) || 256));
+  const concurrency = Math.max(1, Math.min(8, Number($("#live-concurrency").value) || 8));
+  live.rows = prompts.map((prompt, index) => ({ index, prompt, output: "", tokens: 0, tps: null, finished: false, error: null, elapsed: 0 }));
+  live.history = [];
+  renderLiveCards();
+  updateLiveSummary({ prompts: live.rows, tokens: 0, total_tps: 0, elapsed: 0 });
+  setLiveRunning(true);
+  live.controller = new AbortController();
+  try {
+    const res = await fetch("/api/live/run", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recipe_id: chosen.id, model: servedName(chosen) || chosen.model || chosen.name,
+                             prompts, max_tokens: maxTokens, concurrency }),
+      signal: live.controller.signal,
+    });
+    if (!res.ok || !res.body) {
+      let msg = ""; try { msg = (await res.json()).detail ?? ""; } catch { /* plain */ }
+      throw new Error(msg || `HTTP ${res.status}`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let at;
+      while ((at = buf.indexOf("\n\n")) >= 0) {
+        const block = buf.slice(0, at); buf = buf.slice(at + 2);
+        let event = "message", data = "";
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event:")) event = line.slice(6).trim();
+          else if (line.startsWith("data:")) data += line.slice(5).trim();
+        }
+        if (!data) continue;
+        let payload; try { payload = JSON.parse(data); } catch { continue; }
+        if (event === "error") { toast(payload.message || "Run failed", "bad"); continue; }
+        if (event === "progress" || event === "done") {
+          live.rows = payload.prompts || live.rows;
+          renderLiveCards();
+          updateLiveSummary(payload);
+          if (event === "progress") {
+            live.history.push(payload.total_tps || 0);
+            if (live.history.length > 120) live.history.shift();
+          }
+        }
+      }
+    }
+    $("#live-status").textContent = "Finished";
+  } catch (e) {
+    if (e.name !== "AbortError") { toast(`Live run failed: ${e.message}`, "bad"); $("#live-status").textContent = "Failed"; }
+  } finally {
+    live.controller = null;
+    const finalStatus = $("#live-status").textContent;
+    setLiveRunning(false);
+    $("#live-status").textContent = finalStatus;  // keep "Finished" / "Failed" visible after the run
+  }
+}
+
+$("#live-concurrency").addEventListener("input", (ev) => {
+  const n = Math.max(1, Math.min(8, Number(ev.target.value) || 1));
+  $("#live-concurrency-hint").textContent = n === 1
+    ? "One prompt at a time — the model finishes each before starting the next"
+    : `Up to ${n} prompts worked on at the same time (1–8)`;
+});
+$("#live-model").addEventListener("change", (ev) => { live.selected = ev.target.value; renderLiveModels(); });
+$("#btn-live-run").addEventListener("click", runLive);
+$("#btn-live-stop").addEventListener("click", stopLive);
+$("#btn-live-example").addEventListener("click", () => { $("#live-prompts").value = LIVE_EXAMPLES.join("\n"); });
 
 /* Machines asking to be added (DGXM_HUB_URL on that machine): approve only if the codes match. */
 function renderJoinRequests() {
@@ -469,6 +620,7 @@ $("#btn-blur").addEventListener("click", () => {
   renderHostOptions();
   renderRecipes();
   if (state.tab === "hosts") renderHosts();
+  if (state.tab === "live") renderLiveModels();
   if (state.tab === "schedules") loadSchedules();
   if (state.tab === "activity") loadEvents();
   if (state.tab === "images") renderImages();
@@ -4139,7 +4291,7 @@ $("#images").addEventListener("click", async (ev) => {
 
 /* ---------------- keyboard shortcuts ---------------- */
 
-const TAB_KEYS = { "1": "recipes", "2": "schedules", "3": "activity", "4": "hosts", "5": "images", "6": "models" };
+const TAB_KEYS = { "1": "recipes", "2": "live", "3": "schedules", "4": "activity", "5": "hosts", "6": "images", "7": "models" };
 const CARD_KEYS = { s: "start", x: "stop", r: "restart", l: "logs", e: "edit" };
 
 document.addEventListener("keydown", (ev) => {
@@ -4167,7 +4319,7 @@ document.addEventListener("keydown", (ev) => {
   if (k === "i" && state.tab === "recipes") { $("#btn-add-recipe").click(); ev.preventDefault(); return; }
   if (k === "t") { $("#btn-theme").click(); return; }
   if (k === "b") { $("#btn-blur").click(); return; }
-  if (k === "?") { toast("Shortcuts: 1–6 tabs · / search · i add a recipe · arrows move between cards · Enter details · s start, x stop, r restart, l logs, e edit on the focused card · t theme · b blur"); return; }
+  if (k === "?") { toast("Shortcuts: 1–7 tabs · / search · i add a recipe · arrows move between cards · Enter details · s start, x stop, r restart, l logs, e edit on the focused card · t theme · b blur"); return; }
 });
 // Esc peels the top layer: overflow menu, drawer, filter popover (dialogs handle their own Esc).
 document.addEventListener("keydown", (ev) => {

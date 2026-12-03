@@ -282,6 +282,30 @@ def test_dashboard_help_and_calm_toolbar(app_js):
     assert "noWeights ? `<button class=\"btn small\" data-act=\"edit\"" in app_js
 
 
+# ---- Live tab: prompts, per-prompt tok/s, SSE progress and a summary -----------------------------
+
+def test_live_tab_contract(app_js):
+    html = INDEX_HTML.read_text()
+    assert 'data-tab="live"' in html and 'id="tab-live"' in html
+    for element in ("live-model", "live-endpoint", "live-prompts", "live-maxtokens", "live-concurrency",
+                    "live-concurrency-hint", "btn-live-run",
+                    "btn-live-stop", "btn-live-example", "live-status", "live-cards", "live-empty",
+                    "live-total-tps", "live-total-tokens", "live-elapsed", "live-per-agent",
+                    "live-running", "live-spark-line", "live-capture"):
+        assert f'id="{element}"' in html, f"live UI is missing #{element}"
+    assert 'id="tab-live" class="panel hidden"' in html  # not shown until the tab is selected
+    # The frontend must POST the playground API and consume progress / done SSE events.
+    assert 'fetch("/api/live/run"' in app_js and 'recipe_id: chosen.id' in app_js
+    assert 'concurrency }' in app_js  # the chosen number of agents is sent to the backend
+    assert 'event === "progress"' in app_js
+    assert 'event === "done"' in app_js and 'live.controller.abort()' in app_js
+    assert 'id="tab-live"' not in app_js  # markup lives in index.html, not generated in JS
+    css = STYLE_CSS.read_text()
+    assert ".live-card" in css and ".live-total-num" in css and "@media (max-width: 1000px)" in css
+    # Keyboard shortcut list stays honest about the tab count (Live is now tab 2).
+    assert '"2": "live"' in app_js
+
+
 @pytest.mark.skipif(not NODE, reason="node not installed")
 def test_needs_weights_matches_hub_rule(app_js):
     # Same rule as the hub's start check: uses {weights} (any field) and no weights selected.

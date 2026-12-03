@@ -37,6 +37,7 @@
       </div>
       <nav class="tabs" aria-label="Sections">
         <button class="tab active" data-tab="recipes">Recipes</button>
+        <button class="tab" data-tab="live" title="Run prompts against a serving model and watch live token speed">Live</button>
         <button class="tab" data-tab="schedules">Schedules</button>
         <button class="tab" data-tab="activity">Activity</button>
         <button class="tab" data-tab="hosts">Hosts<span class="tab-count hidden" id="join-count" title="Machines asking to be added"></span></button>
@@ -115,6 +116,52 @@
         <div id="serving-sec"></div>
         <div id="recipes"></div>
         <div id="dash-activity" class="dash-activity"></div>
+      </div>
+    </section>
+
+    <section id="tab-live" class="panel hidden" aria-label="Live prompt playground">
+      <div class="panel-head">
+        <div><h2>Live playground</h2><p class="hint">Send prompts to a running model and watch tokens per second as they stream in. Nothing is saved here.</p></div>
+        <span id="live-capture" class="live-capture hidden"><span class="live-dot"></span> REAL-TIME CAPTURE</span>
+      </div>
+      <div class="live-layout">
+        <div class="live-setup card">
+          <div class="live-setup-row">
+            <label class="live-field">Model endpoint
+              <select id="live-model"></select>
+              <small id="live-endpoint" class="mono"></small>
+            </label>
+            <label class="live-field live-tokens">Max output tokens
+              <input id="live-maxtokens" type="number" min="1" max="4096" value="256">
+            </label>
+          </div>
+          <label class="live-field">Agents running concurrently
+            <input id="live-concurrency" type="number" min="1" max="8" value="8">
+            <small id="live-concurrency-hint">How many prompts the model works on at once (1–8)</small>
+          </label>
+          <label class="live-field">Prompts <small>one per line — up to 16, sent at the same time</small></label>
+          <textarea id="live-prompts" class="live-prompts mono" rows="10" spellcheck="false" placeholder="Explain quantum entanglement in one paragraph.&#10;Write a haiku about a GPU.&#10;What is the capital of France?"></textarea>
+          <div class="live-controls">
+            <button type="button" class="btn primary" id="btn-live-run">▶ Run prompts</button>
+            <button type="button" class="btn stop hidden" id="btn-live-stop">■ Stop</button>
+            <button type="button" class="btn ghost" id="btn-live-example">Load examples</button>
+            <span class="live-status muted" id="live-status" role="status"></span>
+          </div>
+        </div>
+        <div class="live-results">
+          <div class="live-summary">
+            <div class="live-total"><span id="live-total-tps" class="live-total-num">0.0</span><span class="live-total-unit">tokens / second</span></div>
+            <div class="live-summary-stats">
+              <div><span id="live-total-tokens">0</span><small>tokens</small></div>
+              <div><span id="live-elapsed">0.0 s</span><small>elapsed</small></div>
+              <div><span id="live-per-agent">–</span><small>per prompt</small></div>
+              <div><span id="live-running">0 / 0</span><small>running</small></div>
+            </div>
+            <div class="live-spark"><svg id="live-spark-svg" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><polyline id="live-spark-line" points=""/></svg></div>
+          </div>
+          <div id="live-cards" class="live-cards"></div>
+          <div class="empty-note" id="live-empty">Pick a running model, add prompts and press <b>▶ Run prompts</b>. Each prompt gets a card with its own live tok/s — like the capture you see in the docs.</div>
+        </div>
       </div>
     </section>
 
