@@ -11,6 +11,20 @@ silicon, or any Linux box - from any browser on your network:
 
 📖 **Documentation:** [einfachllm.github.io/local-llm-manager](https://einfachllm.github.io/local-llm-manager/) – start with the Quick start and Several machines.
 
+### Supported engines
+
+| Engine | Runs as | Good for |
+| --- | --- | --- |
+| **vLLM** | Docker | High-throughput serving on NVIDIA GPUs (e.g. DGX Spark) |
+| **SGLang** | Docker | Fast serving with structured output and speculative decoding |
+| **TensorFold** *(experimental)* | Docker | Trying TensorFold builds side by side with the others |
+| **llama.cpp** | Docker or native | GGUF models, CPUs and smaller GPUs |
+| **MLX** | Native | Macs with Apple silicon |
+| **Anything else** | Docker or native | Any image or binary: use the *Custom* preset |
+
+The built-in engines all serve an OpenAI-compatible API, so your apps don't care which one is running,
+and you can keep the same model on several engines and switch between them.
+
 ### Highlights
 
 - **⚙️ One place for recipes across the broad inference engines:** **vLLM**, **SGLang**, **llama.cpp**
