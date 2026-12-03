@@ -288,6 +288,7 @@ function renderLiveModels() {
   $("#live-endpoint").textContent = chosen ? maskEndpoint(`${endpointUrl(chosen)}`) : "–";
   $("#live-maxtokens").disabled = !chosen;
   $("#live-concurrency").disabled = !chosen;
+  $("#live-agents").disabled = !chosen;
   $("#btn-live-run").disabled = !chosen || live.running;
 }
 
@@ -309,9 +310,27 @@ function renderLiveCards() {
   $("#live-cards").innerHTML = live.rows.map(liveRow).join("");
 }
 
+function smoothPath(values) {
+  // Catmull-Rom points -> cubic Bézier: a smooth curve instead of a jagged polyline.
+  const n = values.length;
+  if (!n) return "";
+  const max = Math.max(1, ...values);
+  const pts = values.map((v, i) => [i * 300 / Math.max(1, n - 1), 56 - (v / max) * 50]);
+  if (n === 1) return `M ${pts[0][0]} ${pts[0][1]} L 300 ${pts[0][1]}`;
+  let d = `M ${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
+    d += ` C ${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6},`
+       + ` ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6}, ${p2[0]} ${p2[1]}`;
+  }
+  return d;
+}
+
 function updateLiveSummary(data) {
   const tps = data.total_tps ?? 0;
-  $("#live-total-tps").textContent = Number(tps).toFixed(1);
+  // EMA on the client too: the big number glides rather than jumping between samples.
+  live.displayTps = live.displayTps == null ? tps : live.displayTps + 0.4 * (tps - live.displayTps);
+  $("#live-total-tps").textContent = Number(live.displayTps).toFixed(1);
   $("#live-total-tokens").textContent = data.tokens ?? 0;
   $("#live-elapsed").textContent = `${Number(data.elapsed || 0).toFixed(1)} s`;
   const speeds = (data.prompts || []).map((p) => p.tps).filter((v) => v != null);
@@ -320,8 +339,9 @@ function updateLiveSummary(data) {
     : "–";
   $("#live-running").textContent = `${(data.prompts || []).filter((p) => !p.finished).length} / ${live.rows.length}`;
   const hist = live.history;
-  const max = Math.max(1, ...hist);
-  $("#live-spark-line").setAttribute("points", hist.map((v, i) => `${i * 300 / Math.max(1, hist.length - 1)},${58 - (v / max) * 54}`).join(" "));
+  const d = smoothPath(hist);
+  $("#live-spark-line").setAttribute("d", d);
+  $("#live-spark-area").setAttribute("d", d ? `${d} L 300 60 L 0 60 Z` : "");
 }
 
 function setLiveRunning(on) {
@@ -341,12 +361,15 @@ function stopLive() {
 async function runLive() {
   const chosen = LIVE_MODELS().find((r) => String(r.id) === live.selected);
   if (!chosen) { toast("Start a model first", "bad"); return; }
-  const prompts = $("#live-prompts").value.split("\n").map((s) => s.trim()).filter(Boolean);
-  if (!prompts.length) { toast("Add at least one prompt", "bad"); return; }
+  const prompt = $("#live-prompts").value.trim();
+  if (!prompt) { toast("Enter a prompt", "bad"); return; }
+  const agents = Math.max(1, Math.min(16, Number($("#live-agents").value) || 8));
   const maxTokens = Math.max(1, Math.min(4096, Number($("#live-maxtokens").value) || 256));
   const concurrency = Math.max(1, Math.min(8, Number($("#live-concurrency").value) || 8));
-  live.rows = prompts.map((prompt, index) => ({ index, prompt, output: "", tokens: 0, tps: null, finished: false, error: null, elapsed: 0 }));
+  const prompts = Array.from({ length: agents }, () => prompt);  // same prompt for every agent
+  live.rows = prompts.map((p, index) => ({ index, prompt: p, output: "", tokens: 0, tps: null, finished: false, error: null, elapsed: 0 }));
   live.history = [];
+  live.displayTps = null;
   renderLiveCards();
   updateLiveSummary({ prompts: live.rows, tokens: 0, total_tps: 0, elapsed: 0 });
   setLiveRunning(true);
@@ -386,7 +409,7 @@ async function runLive() {
           updateLiveSummary(payload);
           if (event === "progress") {
             live.history.push(payload.total_tps || 0);
-            if (live.history.length > 120) live.history.shift();
+            if (live.history.length > 200) live.history.shift();
           }
         }
       }
@@ -402,16 +425,14 @@ async function runLive() {
   }
 }
 
-$("#live-concurrency").addEventListener("input", (ev) => {
-  const n = Math.max(1, Math.min(8, Number(ev.target.value) || 1));
-  $("#live-concurrency-hint").textContent = n === 1
-    ? "One prompt at a time — the model finishes each before starting the next"
-    : `Up to ${n} prompts worked on at the same time (1–8)`;
+$("#live-agents").addEventListener("input", (ev) => {
+  const n = Math.max(1, Math.min(16, Number(ev.target.value) || 1));
+  $("#live-agents-hint").textContent = `${n} agent${n === 1 ? "" : "s"} open, all running this prompt`;
 });
 $("#live-model").addEventListener("change", (ev) => { live.selected = ev.target.value; renderLiveModels(); });
 $("#btn-live-run").addEventListener("click", runLive);
 $("#btn-live-stop").addEventListener("click", stopLive);
-$("#btn-live-example").addEventListener("click", () => { $("#live-prompts").value = LIVE_EXAMPLES.join("\n"); });
+$("#btn-live-example").addEventListener("click", () => { $("#live-prompts").value = LIVE_EXAMPLES[0]; });
 
 /* Machines asking to be added (DGXM_HUB_URL on that machine): approve only if the codes match. */
 function renderJoinRequests() {

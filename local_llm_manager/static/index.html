@@ -135,14 +135,19 @@
               <input id="live-maxtokens" type="number" min="1" max="4096" value="256">
             </label>
           </div>
-          <label class="live-field">Agents running concurrently
-            <input id="live-concurrency" type="number" min="1" max="8" value="8">
-            <small id="live-concurrency-hint">How many prompts the model works on at once (1–8)</small>
-          </label>
-          <label class="live-field">Prompts <small>one per line — up to 16, sent at the same time</small></label>
-          <textarea id="live-prompts" class="live-prompts mono" rows="10" spellcheck="false" placeholder="Explain quantum entanglement in one paragraph.&#10;Write a haiku about a GPU.&#10;What is the capital of France?"></textarea>
+          <label class="live-field">Prompt <small>the same prompt is sent to every agent</small></label>
+          <textarea id="live-prompts" class="live-prompts mono" rows="6" spellcheck="false" placeholder="Explain quantum computing and Bitcoin in simple terms."></textarea>
+          <div class="live-setup-row">
+            <label class="live-field">Agents (1–16)
+              <input id="live-agents" type="number" min="1" max="16" value="8">
+              <small id="live-agents-hint">8 agents open, all running this prompt</small>
+            </label>
+            <label class="live-field live-tokens">Run at once (1–8)
+              <input id="live-concurrency" type="number" min="1" max="8" value="8">
+            </label>
+          </div>
           <div class="live-controls">
-            <button type="button" class="btn primary" id="btn-live-run">▶ Run prompts</button>
+            <button type="button" class="btn primary" id="btn-live-run">▶ Run agents</button>
             <button type="button" class="btn stop hidden" id="btn-live-stop">■ Stop</button>
             <button type="button" class="btn ghost" id="btn-live-example">Load examples</button>
             <span class="live-status muted" id="live-status" role="status"></span>
@@ -157,7 +162,12 @@
               <div><span id="live-per-agent">–</span><small>per prompt</small></div>
               <div><span id="live-running">0 / 0</span><small>running</small></div>
             </div>
-            <div class="live-spark"><svg id="live-spark-svg" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><polyline id="live-spark-line" points=""/></svg></div>
+            <div class="live-spark"><svg id="live-spark-svg" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="live-spark-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--green)" stop-opacity=".35"/><stop offset="100%" stop-color="var(--green)" stop-opacity="0"/>
+              </linearGradient></defs>
+              <path id="live-spark-area" d=""/><path id="live-spark-line" d=""/>
+            </svg></div>
           </div>
           <div id="live-cards" class="live-cards"></div>
           <div class="empty-note" id="live-empty">Pick a running model, add prompts and press <b>▶ Run prompts</b>. Each prompt gets a card with its own live tok/s — like the capture you see in the docs.</div>

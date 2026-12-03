@@ -23,12 +23,14 @@ MAX_PROMPT_CHARS = 8000
 MAX_TOKENS = 4096
 MAX_OUTPUT_CHARS = 20000
 MAX_CONCURRENCY = 8
-SAMPLE_INTERVAL = 0.5  # seconds between progress events while tokens are arriving
+SAMPLE_INTERVAL = 0.25  # seconds between progress events while tokens are arriving
 
 # A token count from the server's `usage` (final chunk) is authoritative; otherwise fall back to
 # counting delta text. Splitting on whitespace is close enough for a live speed readout: the final
 # count is corrected from `usage` when the engine reports it.
-MIN_COMPLETION_WINDOW = 0.3
+MIN_COMPLETION_WINDOW = 0.2
+# Smooth the per-sample rate so short bursts do not make the chart jump from 0 to 50 and back.
+TPS_SMOOTHING = 0.35  # weight of the newest sample; older speed keeps 65%
 
 
 def token_count(text: str) -> int:
@@ -85,11 +87,12 @@ class RunState:
         self.tokens += token_count(text[:room])
 
     def sample(self, now: float) -> None:
-        """Recompute tok/s over the window since the last progress sample."""
+        """Recompute tok/s over the window since the last progress sample, smoothed with an EMA."""
         last_time, last_tokens = self._last_sample
         dt = now - last_time
         if dt >= MIN_COMPLETION_WINDOW:
-            self.tps = round(max(0, self.tokens - last_tokens) / dt, 1)
+            rate = max(0, self.tokens - last_tokens) / dt
+            self.tps = round(rate if self.tps is None else self.tps + TPS_SMOOTHING * (rate - self.tps), 1)
             if self.tps and (self.peak_tps is None or self.tps > self.peak_tps):
                 self.peak_tps = self.tps
             self._last_sample = (now, self.tokens)

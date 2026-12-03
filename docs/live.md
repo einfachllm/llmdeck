@@ -10,13 +10,13 @@ model or an engine setting quickly — not for logging your agents' traffic.
 
 1. Start a model on the **Recipes** tab (the **Live** tab lists only running models).
 2. Open **Live** and select the model. The endpoint it serves is shown below the selector.
-3. Type one prompt per line (up to 16). **Load examples** fills in a starter set.
-4. Set a maximum number of output tokens and how many **agents run concurrently** (1–8), then press
-   **▶ Run prompts**. With concurrency set to 1 the prompts run one after another; with 8, all eight
-   work at the same time. If you paste more prompts than the chosen number, the rest wait for a free
-   slot.
+3. Type **one prompt**. Every agent runs this same prompt — that makes tok/s directly comparable.
+   **Load examples** fills in a starter prompt.
+4. Choose how many **agents** to open (1–16) and how many to **run at once** (1–8), then press
+   **▶ Run agents**. For example, 8 agents with 4 running at once: four answer immediately, the
+   other four wait for a free slot. With "run at once" set to 1 the agents answer one after another.
 
-Every prompt is sent as an OpenAI-compatible streaming chat completion. While the
+Every agent is one OpenAI-compatible streaming chat completion. While the
 answers stream in, each card shows its prompt, its latest tokens/second, the tokens generated so far
 and the elapsed time. A failed request shows its error on the card instead of stopping the others.
 
@@ -35,5 +35,7 @@ it reports one) and divided by the sampling interval. The number on a card is a 
 lifetime average — it responds quickly to load, like the `/metrics` sparkline on a model card. A
 prompt that fails has no token speed.
 
-Concurrency is capped at eight requests per run so a large paste cannot flood the model server; the
-**agents running concurrently** setting picks any value from 1 to 8 for each run.
+Concurrency is capped at eight requests per run so a large agent count cannot flood the model server;
+the **run at once** setting picks any value from 1 to 8 for each run. Speed readings are smoothed
+with a short moving average and the sparkline is a curve, so the chart moves gently instead of
+jumping between samples.

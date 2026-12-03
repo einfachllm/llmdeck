@@ -17,6 +17,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Live playground: progress is now streamed as it happens.** The generator used to buffer every
   event until the last prompt finished, so the page showed "Running…" with 0 tok/s until the end;
   cards now update live while tokens arrive.
+- **Live playground: one prompt, many agents.** A single prompt is entered once and sent to every
+  agent (1–16); a separate setting chooses how many run at once (1–8). Token speed is smoothed with
+  a moving average and the sparkline is now a smooth filled curve.
 
 ## [0.5.1] - 2026-12-03
 

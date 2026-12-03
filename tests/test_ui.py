@@ -287,16 +287,19 @@ def test_dashboard_help_and_calm_toolbar(app_js):
 def test_live_tab_contract(app_js):
     html = INDEX_HTML.read_text()
     assert 'data-tab="live"' in html and 'id="tab-live"' in html
-    for element in ("live-model", "live-endpoint", "live-prompts", "live-maxtokens", "live-concurrency",
-                    "live-concurrency-hint", "btn-live-run",
+    for element in ("live-model", "live-endpoint", "live-prompts", "live-maxtokens", "live-agents",
+                    "live-agents-hint", "live-concurrency", "btn-live-run",
                     "btn-live-stop", "btn-live-example", "live-status", "live-cards", "live-empty",
                     "live-total-tps", "live-total-tokens", "live-elapsed", "live-per-agent",
-                    "live-running", "live-spark-line", "live-capture"):
+                    "live-running", "live-spark-line", "live-spark-area", "live-capture"):
         assert f'id="{element}"' in html, f"live UI is missing #{element}"
     assert 'id="tab-live" class="panel hidden"' in html  # not shown until the tab is selected
     # The frontend must POST the playground API and consume progress / done SSE events.
     assert 'fetch("/api/live/run"' in app_js and 'recipe_id: chosen.id' in app_js
     assert 'concurrency }' in app_js  # the chosen number of agents is sent to the backend
+    # One prompt is replicated for the chosen number of agents.
+    assert 'Array.from({ length: agents }, () => prompt)' in app_js
+    assert 'smoothPath' in app_js and 'live-spark-area' in app_js  # smooth, filled chart
     assert 'event === "progress"' in app_js
     assert 'event === "done"' in app_js and 'live.controller.abort()' in app_js
     assert 'id="tab-live"' not in app_js  # markup lives in index.html, not generated in JS
