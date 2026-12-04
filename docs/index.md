@@ -3,7 +3,7 @@
 A small web dashboard to run local LLMs on your own machines – an NVIDIA DGX Spark, a Mac with Apple
 silicon, or any Linux box – from any browser on your network.
 
-![Recipes dashboard, dark theme](screenshots/recipes-dark.png)
+![Recipes dashboard: host memory, Now serving and the model library](screenshots/recipes-light.png)
 
 ## Who it is for
 

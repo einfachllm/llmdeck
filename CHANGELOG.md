@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **A shorter README.** The README is now a short pitch: what the manager does, one screenshot and a
+  three-line quick start on the first screen, then highlights, engines, screenshots and links. The
+  reference detail moved to the docs site, which gains two pages: **Schedules** (time zone and DST) and
+  **Security & users** (protections, users and roles, monitoring).
+- **New screenshots.** All docs screenshots are retaken in the light theme against the current UI
+  (Recipes dashboard, Hosts, Weights, Schedules, Add recipe, recipe editor, Live playground); the
+  outdated dark ones are removed.
+
 ## [0.6.0] - 2026-12-04
 
 ### Added

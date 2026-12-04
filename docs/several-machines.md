@@ -58,7 +58,7 @@ field that decides where they run.
 
 ## The Hosts tab
 
-![Hosts tab: your machines as a graph, with ports, endpoints and live metrics](screenshots/hosts-dark.png)
+![Hosts tab: your machines as a graph, with ports, endpoints and live metrics](screenshots/hosts-light.png)
 
 The tab opens with a **graph of your setup**: the hub and every agent PC, side by side when they fit in
 one line (the hub on top with the agents below when the window is narrow) and each link on its own track

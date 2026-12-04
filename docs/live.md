@@ -4,7 +4,7 @@ The **Live** tab runs a small, throwaway benchmark against a model you already s
 watch their token speed as they stream in, and compare them side by side. It is meant for trying a
 model or an engine setting quickly — not for logging your agents' traffic.
 
-![Live playground with eight prompts and their token speed](screenshots/live-playground-dark.png)
+![Live playground with eight prompts and their token speed](screenshots/live-playground-light.png)
 
 ## Run a capture
 
