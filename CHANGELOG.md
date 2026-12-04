@@ -12,8 +12,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Live playground tab.** Enter one prompt, choose up to 128 agents and run them all at once against a
   running model's OpenAI-compatible endpoint. Each agent gets a card with live tok/s, TTFT, prefill
   tokens, output (and optional separate thinking), with a capture-style summary and a Stop button.
-  Prompts are not stored; the hub derives the endpoint from the recipe so the feature cannot be used
-  as an open proxy. The dashboard documents it on a new **Live playground** page.
+  Prompts are not stored. The hub derives the endpoint from the recipe; a caller may also name an
+  explicit endpoint, but only at a local/private address (public addresses are refused), so the hub
+  cannot be used as an open proxy. The dashboard documents it on a new **Live playground** page.
 - **Users, roles and a login page.** The browser's login popup is gone: the dashboard has its own login
   page (works on phones too) and a session cookie, with 👤 in the sidebar to change your password or log
   out. Admins manage people under **Users**; **members** see everything and start, stop, restart and
@@ -38,8 +39,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Muted health findings disappear completely** instead of leaving a dimmed chip and box on the card.
 
 ### Fixed
-- **Live tok/s readings are correct.** Speed is tokens divided by the time from first to last token, so
-  the pause before `usage` / `[DONE]` no longer shows a bogus 0.6 tok/s on a card with 500+ tokens.
+- **Live tok/s readings are accurate estimates.** Speed is estimated tokens divided by the time from
+  first to last token, so the pause before `usage` / `[DONE]` no longer shows a bogus 0.6 tok/s on a
+  card with 500+ tokens.
   Engines that omit `prompt_tokens` get an estimated prefill count (marked `~`). `max_tokens` accepts
   up to 32768 for large-context engines.
 - **Live progress is streamed as it happens** — the page no longer freezes at 0 tok/s until the last

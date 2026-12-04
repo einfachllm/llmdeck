@@ -914,7 +914,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         return await system.snapshot()
 
     @app.post("/api/live/run")
-    async def live_run(request: Request, body: dict):
+    async def live_run(body: dict):
         """Live playground: stream per-prompt progress and token speed as SSE events.
 
         Prefer a recipe id: the endpoint is then derived from the recipe and its host here, so a
@@ -936,10 +936,12 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
             if recipe.get("kind") == "agent":
                 raise HTTPException(422, "Agents serve no LLM API — pick a model recipe")
             statuses = await manager._statuses([recipe])
-            if statuses.get(recipe["id"], {}).get("status") not in ("ready", "loading", "running"):
-                raise HTTPException(409, "Start the model before running prompts")
+            if statuses.get(recipe["id"], {}).get("status") != "ready":
+                raise HTTPException(409, "The model must be ready before running prompts")
             host = db.get_host(recipe.get("host_id") or db.local_host_id())
-            host_url = (host or {}).get("url") or f"http://{request.headers.get('host', '127.0.0.1')}"
+            # Local host: no request-derived URL. _model_endpoint falls back to HEALTH_HOST,
+            # which is also where the executor probes the model. A Host header is user-controlled.
+            host_url = (host or {}).get("url") or ""
             data["endpoint"] = _model_endpoint(recipe, host_url)
             data["model"] = data.get("model") or _served_name(recipe)
         else:
@@ -952,12 +954,15 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 host = urlsplit(endpoint).hostname if endpoint else ""
             except ValueError:
                 host = ""
-            local_host = host in ("localhost",) or host.endswith((".local", ".ts.net")) or "." not in (host or "")
-            if host and not local_host:
-                try:
-                    local_host = ipaddress.ip_address(host).is_private
-                except ValueError:
-                    local_host = False
+            host = host or ""
+            try:
+                addr = ipaddress.ip_address(host)
+                # IPv4-mapped IPv6 (::ffff:8.8.8.8) must be judged by the mapped address.
+                local_host = (getattr(addr, "ipv4_mapped", None) or addr).is_private
+            except ValueError:
+                # Not an IP literal. Resolvers read all-numeric / hex single labels as IPv4.
+                local_host = bool(host) and not re.fullmatch(r"(0x[0-9a-f]+|\d+)", host, re.I) and (
+                    host == "localhost" or host.endswith((".local", ".ts.net")) or "." not in host)
             if not local_host:
                 raise HTTPException(422, "The endpoint must be a local/private address")
         return StreamingResponse(run_playground(data), media_type="text/event-stream",

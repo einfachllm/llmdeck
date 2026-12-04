@@ -24,6 +24,7 @@ MAX_TOKENS = 32768  # engines with very large contexts (e.g. 8126 in the dashboa
 MAX_OUTPUT_CHARS = 20000
 # Every agent runs at once; cap the HTTP connection pool instead of throttling requests.
 MAX_CONNECTIONS = 256
+MAX_SSE_LINE = 1024 * 1024  # cap a single streamed SSE line
 SAMPLE_INTERVAL = 0.25  # seconds between progress events while tokens are arriving
 
 # A token count from the server's `usage` (final chunk) is authoritative; otherwise fall back to
@@ -196,6 +197,39 @@ def validate(body: dict) -> tuple[str, str, list[str], int]:
     return endpoint, model, clean, max_tokens
 
 
+def _handle_event(ev: Optional[dict], state: RunState) -> bool:
+    """One parsed SSE event -> False at [DONE], True to keep reading. Never raises on bad chunks."""
+    if ev is None:
+        return True
+    if not ev:  # [DONE]
+        return False
+    usage = ev.get("usage")
+    if isinstance(usage, dict):
+        total = usage.get("completion_tokens")
+        if isinstance(total, (int, float)):
+            state.usage_tokens = int(total)
+        prompt_tokens = usage.get("prompt_tokens")
+        if isinstance(prompt_tokens, (int, float)):
+            state.prompt_tokens = int(prompt_tokens)
+            state.prompt_tokens_estimated = False
+    choices = ev.get("choices")
+    if not choices:
+        return True
+    try:
+        delta = choices[0].get("delta") or {}
+    except (AttributeError, IndexError, TypeError):
+        return True  # malformed chunk: skip it, do not fail the whole agent
+    now = time.monotonic()
+    # Stream both fields when present: thinking and answer can arrive in the same chunk.
+    content = delta.get("content") if isinstance(delta, dict) else ""
+    reasoning = delta.get("reasoning_content") if isinstance(delta, dict) else ""
+    if isinstance(reasoning, str) and reasoning:
+        state.add(reasoning, now, reasoning=True)
+    if isinstance(content, str) and content:
+        state.add(content, now)
+    return True
+
+
 async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt: str,
                    max_tokens: int, state: RunState) -> None:
     state.started = time.monotonic()
@@ -208,40 +242,35 @@ async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt:
             "temperature": 0,
         }, timeout=httpx.Timeout(30.0, read=60.0)) as response:
             if response.status_code >= 400:
-                body = (await response.aread()).decode("utf-8", errors="replace")[:300]
-                state.error = f"HTTP {response.status_code}: {body}"
+                raw = b""
+                async for chunk in response.aiter_bytes():
+                    raw += chunk[:300 - len(raw)]
+                    if len(raw) >= 300:
+                        break
+                state.error = f"HTTP {response.status_code}: " + raw.decode("utf-8", errors="replace")
                 return
-            async for line in response.aiter_lines():
-                ev = parse_sse(line)
-                if ev is None:
-                    continue
-                if not ev:  # [DONE]
-                    break
-                usage = ev.get("usage")
-                if isinstance(usage, dict):
-                    total = usage.get("completion_tokens")
-                    if isinstance(total, (int, float)):
-                        state.usage_tokens = int(total)
-                    prompt_tokens = usage.get("prompt_tokens")
-                    if isinstance(prompt_tokens, (int, float)):
-                        state.prompt_tokens = int(prompt_tokens)
-                        state.prompt_tokens_estimated = False
-                choices = ev.get("choices")
-                if not choices:
-                    continue
-                delta = choices[0].get("delta") or {}
-                now = time.monotonic()
-                # Stream both fields when present: thinking and answer can arrive in the same chunk.
-                content = delta.get("content") or ""
-                reasoning = delta.get("reasoning_content") or ""
-                if isinstance(reasoning, str) and reasoning:
-                    state.add(reasoning, now, reasoning=True)
-                if isinstance(content, str) and content:
-                    state.add(content, now)
+            # Bound line length ourselves: aiter_lines() would buffer an entire (possibly huge) line.
+            buf = b""
+            async for chunk in response.aiter_bytes():
+                while b"\n" in chunk:
+                    part, chunk = chunk.split(b"\n", 1)
+                    line = buf + part
+                    buf = b""
+                    if len(line) > MAX_SSE_LINE:
+                        state.error = f"Response line too long (>{MAX_SSE_LINE} bytes)"
+                        return
+                    if not _handle_event(parse_sse(line.decode("utf-8", errors="replace")), state):
+                        return
+                if len(buf) + len(chunk) > MAX_SSE_LINE:
+                    state.error = f"Response line too long (>{MAX_SSE_LINE} bytes)"
+                    return
+                buf += chunk
+            if buf:
+                _handle_event(parse_sse(buf.decode("utf-8", errors="replace")), state)
     except httpx.HTTPError as e:
-        state.error = str(e)[:300]
-    except (ValueError, KeyError, TypeError) as e:
-        state.error = f"Unexpected response: {str(e)[:200]}"
+        state.error = str(e)[:300] or f"{type(e).__name__} while contacting the model"
+    except Exception as e:  # malformed chunks must not escape the worker and abort other agents
+        state.error = f"Unexpected response: {type(e).__name__}: {str(e)[:200]}"
     finally:
         state.finish(time.monotonic())
 
@@ -282,9 +311,11 @@ async def run(body: dict) -> AsyncIterator[str]:
     def progress() -> None:
         rows = []
         for s in states:
-            s.sample(time.monotonic())
+            if not s.finished:  # finished metrics are final; sampling again could revive a failed agent
+                s.sample(time.monotonic())
             row = s.snapshot()
-            row["elapsed"] = round((time.monotonic() - s.started), 1) if s.started else 0.0
+            row["elapsed"] = (round(s.elapsed, 1) if s.finished
+                              else round(time.monotonic() - s.started, 1) if s.started else 0.0)
             rows.append(row)
         emit("progress", {"prompts": rows, **_summary(rows, started)})
 

@@ -137,8 +137,8 @@
               <input id="live-maxtokens" type="number" min="1" max="32768" value="256">
             </label>
           </div>
-          <label class="live-field">Prompt</label>
-          <textarea id="live-prompts" class="live-prompts mono" rows="6" spellcheck="false" placeholder="Explain quantum computing and Bitcoin in simple terms."></textarea>
+          <label class="live-field" for="live-prompts">Prompt</label>
+          <textarea id="live-prompts" class="live-prompts mono" rows="6" maxlength="8000" spellcheck="false" placeholder="Explain quantum computing and Bitcoin in simple terms."></textarea>
           <label class="live-field">Agents (1–128)
             <input id="live-agents" type="number" min="1" max="128" value="8">
           </label>

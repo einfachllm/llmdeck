@@ -278,7 +278,7 @@ const LIVE_EXAMPLES = [
 ];
 const live = { rows: [], running: false, controller: null, history: [], selected: "", showThinking: false };
 
-const LIVE_MODELS = () => state.recipes.filter((r) => kindOf(r) === "model" && RUNNING.includes(r.status));
+const LIVE_MODELS = () => state.recipes.filter((r) => kindOf(r) === "model" && r.status === "ready");
 
 function renderLiveModels() {
   const sel = $("#live-model");
@@ -396,7 +396,7 @@ async function runLive() {
     }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
-    let buf = "";
+    let buf = "", failed = false, gotDone = false;
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -411,8 +411,9 @@ async function runLive() {
         }
         if (!data) continue;
         let payload; try { payload = JSON.parse(data); } catch { continue; }
-        if (event === "error") { toast(payload.message || "Run failed", "bad"); continue; }
+        if (event === "error") { failed = true; toast(payload.message || "Run failed", "bad"); continue; }
         if (event === "progress" || event === "done") {
+          if (event === "done") gotDone = true;
           live.rows = payload.prompts || live.rows;
           renderLiveCards();
           updateLiveSummary(payload);
@@ -423,7 +424,7 @@ async function runLive() {
         }
       }
     }
-    $("#live-status").textContent = "Finished";
+    $("#live-status").textContent = failed && !gotDone ? "Failed" : "Finished";
   } catch (e) {
     if (e.name !== "AbortError") { toast(`Live run failed: ${e.message}`, "bad"); $("#live-status").textContent = "Failed"; }
   } finally {

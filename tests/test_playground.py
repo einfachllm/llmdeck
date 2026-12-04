@@ -291,6 +291,36 @@ def test_thinking_is_separate_from_answer():
         srv.shutdown()
 
 
+def test_malformed_sse_chunk_does_not_abort_the_run():
+    class MalformedModel(FakeModel):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(n)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for payload in ('{"choices":[null]}', '{"choices":[{"delta":"x"}]}',
+                            '{"choices":[{"delta":{"content":"ok"}}]}'):
+                self.wfile.write(f"data: {payload}\n\n".encode())
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), MalformedModel)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    async def observe():
+        body = {"endpoint": f"http://127.0.0.1:{srv.server_address[1]}/v1", "model": "m", "prompts": ["x"]}
+        events = [e async for e in playground.run(body)]
+        return [json.loads(e.split("data: ", 1)[1]) for e in events if e.startswith("event: done")]
+
+    try:
+        done = asyncio.run(observe())
+        assert done, "run must end with a done event even after malformed chunks"
+        assert done[-1]["prompts"][0]["output"] == "ok"
+    finally:
+        srv.shutdown()
+
+
 def test_prefill_is_estimated_when_server_omits_usage():
     """Engines that stream without a usage chunk still get a (marked) prefill value."""
     srv = ThreadingHTTPServer(("127.0.0.1", 0), ConcurrentModel)
@@ -366,31 +396,86 @@ def test_api_streams_progress_and_done(client, model_server):
     assert "total_tps" in done
 
 
-def test_api_rejects_public_endpoint(client):
+@pytest.mark.parametrize("endpoint", [
+    "https://example.com/v1",
+    "http://[2606:4700:4700::1111]:8000/v1",  # public IPv6 literal (no dot)
+    "http://134744072:8000/v1",               # integer form of 8.8.8.8
+    "http://0x08080808:8000/v1",              # hex form of 8.8.8.8
+    "spark:8100/v1",                          # urlsplit gives no hostname -> 422, not 500
+])
+def test_api_rejects_public_endpoint(client, endpoint):
     # The hub must not become an open proxy for arbitrary (public) addresses.
-    r = client.post("/api/live/run", json={"endpoint": "https://example.com/v1", "model": "m",
-                                           "prompts": ["x"]})
+    r = client.post("/api/live/run", json={"endpoint": endpoint, "model": "m", "prompts": ["x"]})
     assert r.status_code == 422 and "local/private" in r.json()["detail"]
 
 
-def test_api_recipe_id_resolves_endpoint(client, fake_docker):
+def test_api_rejects_host_header_as_endpoint(client, fake_docker, monkeypatch):
+    """A local recipe must not POST to an attacker-controlled Host header."""
     from conftest import recipe_body
-    created = client.post("/api/recipes", json=recipe_body()).json()
+    from local_llm_manager import executor as executor_mod
+    from local_llm_manager import main as main_mod
+
+    created = client.post("/api/recipes", json=recipe_body(
+        args="--served-model-name qwen3-8b")).json()
     fake_docker.containers[created["container_name"]] = {
         "id": "abc", "state": "running", "status": "Up 1 second", "image": "vllm"}
-    # A health check would fail against the (absent) model port; patch it for this request.
-    from local_llm_manager import executor as executor_mod
-    orig = executor_mod.LocalExecutor._healthy
 
     async def healthy(self, client, recipe):
         return True
 
-    executor_mod.LocalExecutor._healthy = healthy
-    try:
-        r = client.post("/api/live/run", json={"recipe_id": created["id"], "prompts": ["x"]})
-        assert r.status_code == 200  # endpoint was derived from the recipe, not sent by the browser
-    finally:
-        executor_mod.LocalExecutor._healthy = orig
+    captured = {}
+
+    def fake_run(data):
+        captured.update(data)
+
+        async def events():
+            if False:
+                yield ""
+
+        return events()
+
+    monkeypatch.setattr(executor_mod.LocalExecutor, "_healthy", healthy)
+    monkeypatch.setattr(main_mod, "run_playground", fake_run)
+    # A public Host header is rejected by request_guard (403). Use a permitted Host and verify the
+    # endpoint never comes from the header but from HEALTH_HOST (the executor's probe address).
+    r = client.post("/api/live/run", json={"recipe_id": created["id"], "prompts": ["x"]},
+                    headers={"Host": "192.168.1.99:8090"})
+    assert r.status_code == 200
+    assert "192.168.1.99" not in captured["endpoint"]
+    assert captured["endpoint"].endswith(":8100/v1")
+
+
+def test_api_recipe_id_resolves_endpoint(client, fake_docker, monkeypatch):
+    """The hub derives model + endpoint from the recipe; the browser sends neither."""
+    from conftest import recipe_body
+    from local_llm_manager import executor as executor_mod
+    from local_llm_manager import main as main_mod
+
+    created = client.post("/api/recipes", json=recipe_body(
+        args="--served-model-name qwen3-8b\n--max-model-len 32768")).json()
+    fake_docker.containers[created["container_name"]] = {
+        "id": "abc", "state": "running", "status": "Up 1 second", "image": "vllm"}
+
+    async def healthy(self, client, recipe):
+        return True
+
+    captured = {}
+
+    def fake_run(data):
+        captured.update(data)
+
+        async def events():
+            if False:
+                yield ""
+
+        return events()
+
+    monkeypatch.setattr(executor_mod.LocalExecutor, "_healthy", healthy)
+    monkeypatch.setattr(main_mod, "run_playground", fake_run)
+    r = client.post("/api/live/run", json={"recipe_id": created["id"], "prompts": ["x"]})
+    assert r.status_code == 200
+    assert captured["model"] == "qwen3-8b"
+    assert captured["endpoint"].endswith(":8100/v1")
 
 
 def test_api_reports_endpoint_errors_as_prompt_errors(client, model_server, monkeypatch):
