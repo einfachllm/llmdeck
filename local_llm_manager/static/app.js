@@ -434,10 +434,6 @@ async function runLive() {
   }
 }
 
-$("#live-agents").addEventListener("input", (ev) => {
-  const n = Math.max(1, Math.min(128, Number(ev.target.value) || 1));
-  $("#live-agents-hint").textContent = `${n} agent${n === 1 ? "" : "s"} open, all running this prompt`;
-});
 $("#live-model").addEventListener("change", (ev) => { live.selected = ev.target.value; renderLiveModels(); });
 $("#btn-live-run").addEventListener("click", runLive);
 $("#btn-live-stop").addEventListener("click", stopLive);

@@ -288,7 +288,7 @@ def test_live_tab_contract(app_js):
     html = INDEX_HTML.read_text()
     assert 'data-tab="live"' in html and 'id="tab-live"' in html
     for element in ("live-model", "live-endpoint", "live-prompts", "live-maxtokens", "live-agents",
-                    "live-agents-hint", "btn-live-run", "btn-live-thinking",
+                    "btn-live-run", "btn-live-thinking",
                     "btn-live-stop", "btn-live-example", "live-status", "live-cards", "live-empty",
                     "live-total-tps", "live-total-tokens", "live-elapsed", "live-ttft", "live-prefill",
                     "live-per-agent", "live-running", "live-spark-line", "live-spark-area", "live-capture"):
