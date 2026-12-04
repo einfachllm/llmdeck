@@ -20,6 +20,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Live playground: one prompt, many agents.** A single prompt is entered once and sent to every
   agent (1–16); a separate setting chooses how many run at once (1–8). Token speed is smoothed with
   a moving average and the sparkline is now a smooth filled curve.
+- **Live playground: up to 128 agents start together, with TTFT and prefill metrics.** The separate
+  "run at once" throttle is gone. Each card shows time to first token and the engine's prefill token
+  count; the summary averages TTFT and prefill tok/s. Finished agents now show their average tok/s
+  over the whole answer, so quick answers no longer display a bogus 0.0.
+- New example recipe `qwen4-35b-a3b-sglang.yaml`: Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter on
+  SGLang — fp8 indexer, flashinfer linear-attention prefill/decode, DFLASH block verification, the
+  `qwen4` reasoning and tool parsers. Model and drafter are two registered weights entries mounted
+  by name (`{weights:Name}`), so each can live in its own folder on every host.
 
 ## [0.5.1] - 2026-12-03
 

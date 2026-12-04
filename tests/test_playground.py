@@ -135,23 +135,60 @@ def test_progress_events_arrive_during_the_run():
         srv.shutdown()
 
 
-def test_concurrency_setting_limits_parallel_requests():
+def test_all_agents_start_at_once():
     srv = ThreadingHTTPServer(("127.0.0.1", 0), ConcurrentModel)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     port = srv.server_address[1]
 
-    async def run_at(concurrency):
+    async def observe(count):
         ConcurrentModel.now = 0
         ConcurrentModel.peak = 0
-        body = {"endpoint": f"http://127.0.0.1:{port}/v1", "model": "m",
-                "prompts": ["x"] * 8, "concurrency": concurrency}
+        body = {"endpoint": f"http://127.0.0.1:{port}/v1", "model": "m", "prompts": ["x"] * count}
         [event async for event in playground.run(body)]
         return ConcurrentModel.peak
 
     try:
-        assert asyncio.run(run_at(1)) == 1
-        assert asyncio.run(run_at(2)) == 2
-        assert asyncio.run(run_at(8)) == 8
+        assert asyncio.run(observe(8)) == 8  # no throttle: every agent runs at once
+    finally:
+        srv.shutdown()
+
+
+def test_ttft_prefill_and_final_tps():
+    """Every finished agent has a tok/s, TTFT and prefill tokens, even a very short answer."""
+    class UsageModel(FakeModel):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(n)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            time.sleep(0.05)  # measurable TTFT
+            for word in ("one", "two"):
+                chunk = {"choices": [{"delta": {"content": word + " "}}]}
+                self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+                self.wfile.flush()
+            usage = {"choices": [{"delta": {}, "finish_reason": "stop"}],
+                     "usage": {"completion_tokens": 2, "prompt_tokens": 12}}
+            self.wfile.write(f"data: {json.dumps(usage)}\n\ndata: [DONE]\n\n".encode())
+            self.wfile.flush()
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), UsageModel)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        body = {"endpoint": f"http://127.0.0.1:{srv.server_address[1]}/v1", "model": "m",
+                "prompts": ["x"]}
+
+        async def collect():
+            return [e async for e in playground.run(body)]
+
+        events = [json.loads(e.split("data: ", 1)[1]) for e in asyncio.run(collect())
+                  if e.startswith("event: done")]
+        done = events[-1]
+        row = done["prompts"][0]
+        assert row["tokens"] == 2 and row["prompt_tokens"] == 12
+        assert row["ttft"] is not None and row["ttft"] >= 0.04
+        assert row["tps"] > 0  # no agent shows a bogus 0.0 for a completed answer
+        assert done["ttft"] is not None and done["prefill_tps"] is not None
     finally:
         srv.shutdown()
 
@@ -173,23 +210,18 @@ def test_token_count_and_sse_parsing():
 
 
 def test_validate_bounds_and_endpoint_normalisation():
-    ep, model, prompts, max_tokens, concurrency = playground.validate({
+    ep, model, prompts, max_tokens = playground.validate({
         "endpoint": "http://spark:8100/v1/chat/completions", "model": "inkling-2-mini",
-        "prompts": ["  hi  ", "bye"], "max_tokens": 64, "concurrency": 2,
+        "prompts": ["  hi  ", "bye"], "max_tokens": 64,
     })
     assert ep == "http://spark:8100/v1" and model == "inkling-2-mini"
-    assert prompts == ["hi", "bye"] and max_tokens == 64 and concurrency == 2
-    # Default: up to MAX_CONCURRENCY agents if the browser does not send a choice.
-    assert playground.validate({"endpoint": "http://x/v1", "model": "m", "prompts": ["x"]})[4] == 8
-    with pytest.raises(ValueError, match="concurrency"):
-        playground.validate({"endpoint": "http://x/v1", "model": "m", "prompts": ["x"],
-                             "concurrency": 9})
+    assert prompts == ["hi", "bye"] and max_tokens == 64
     with pytest.raises(ValueError, match="http"):
         playground.validate({"endpoint": "spark:8100", "model": "m", "prompts": ["x"]})
     with pytest.raises(ValueError, match="at least one"):
         playground.validate({"endpoint": "http://x/v1", "model": "m", "prompts": []})
     with pytest.raises(ValueError, match="At most"):
-        playground.validate({"endpoint": "http://x/v1", "model": "m", "prompts": ["x"] * 17,
+        playground.validate({"endpoint": "http://x/v1", "model": "m", "prompts": ["x"] * 129,
                              "max_tokens": 1})
     with pytest.raises(ValueError, match="max_tokens"):
         playground.validate({"endpoint": "http://x/v1", "model": "m", "prompts": ["x"],

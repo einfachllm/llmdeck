@@ -287,7 +287,6 @@ function renderLiveModels() {
   const chosen = models.find((r) => String(r.id) === sel.value);
   $("#live-endpoint").textContent = chosen ? maskEndpoint(`${endpointUrl(chosen)}`) : "–";
   $("#live-maxtokens").disabled = !chosen;
-  $("#live-concurrency").disabled = !chosen;
   $("#live-agents").disabled = !chosen;
   $("#btn-live-run").disabled = !chosen || live.running;
 }
@@ -296,12 +295,14 @@ function liveRow(row) {
   const n = row.index + 1;
   const tps = row.tps != null ? Number(row.tps).toFixed(1) : (row.finished ? "–" : "…");
   const state = row.error ? "error" : row.finished ? "done" : "live";
+  const ttft = row.ttft != null ? `${Number(row.ttft).toFixed(2)}s` : "…";
+  const ptok = row.prompt_tokens != null ? row.prompt_tokens : "…";
   return `<article class="live-card ${state}" data-live-row="${row.index}">
-    <div class="live-card-head"><span class="live-card-num mono">AGENT ${String(n).padStart(2, "0")}</span>
+    <div class="live-card-head"><span class="live-card-num mono">AGENT ${String(n).padStart(3, "0")}</span>
       <span class="live-card-speed mono">${tps}<small> tok/s</small></span></div>
     <div class="live-prompt" title="${esc(row.prompt)}">${esc(row.prompt)}</div>
     <pre class="live-output">${esc(row.output || (row.error ? "" : "…"))}${row.error ? `\n<span class="live-error">${esc(row.error)}</span>` : ""}</pre>
-    <div class="live-card-foot mono"><span>${row.tokens || 0} tok</span><span>${row.elapsed || 0}s</span></div>
+    <div class="live-card-foot mono"><span>${row.tokens || 0} tok</span><span>TTFT ${ttft}</span><span>prefill ${ptok} tok</span><span>${row.elapsed || 0}s</span></div>
   </article>`;
 }
 
@@ -333,6 +334,8 @@ function updateLiveSummary(data) {
   $("#live-total-tps").textContent = Number(live.displayTps).toFixed(1);
   $("#live-total-tokens").textContent = data.tokens ?? 0;
   $("#live-elapsed").textContent = `${Number(data.elapsed || 0).toFixed(1)} s`;
+  $("#live-ttft").textContent = data.ttft != null ? `${Number(data.ttft).toFixed(2)} s` : "–";
+  $("#live-prefill").textContent = data.prefill_tps != null ? Number(data.prefill_tps).toFixed(1) : "–";
   const speeds = (data.prompts || []).map((p) => p.tps).filter((v) => v != null);
   $("#live-per-agent").textContent = speeds.length
     ? `${(speeds.reduce((a, b) => a + b, 0) / speeds.length).toFixed(1)} tok/s`
@@ -363,22 +366,21 @@ async function runLive() {
   if (!chosen) { toast("Start a model first", "bad"); return; }
   const prompt = $("#live-prompts").value.trim();
   if (!prompt) { toast("Enter a prompt", "bad"); return; }
-  const agents = Math.max(1, Math.min(16, Number($("#live-agents").value) || 8));
+  const agents = Math.max(1, Math.min(128, Number($("#live-agents").value) || 8));
   const maxTokens = Math.max(1, Math.min(4096, Number($("#live-maxtokens").value) || 256));
-  const concurrency = Math.max(1, Math.min(8, Number($("#live-concurrency").value) || 8));
   const prompts = Array.from({ length: agents }, () => prompt);  // same prompt for every agent
   live.rows = prompts.map((p, index) => ({ index, prompt: p, output: "", tokens: 0, tps: null, finished: false, error: null, elapsed: 0 }));
   live.history = [];
   live.displayTps = null;
   renderLiveCards();
-  updateLiveSummary({ prompts: live.rows, tokens: 0, total_tps: 0, elapsed: 0 });
+  updateLiveSummary({ prompts: live.rows, tokens: 0, total_tps: 0, elapsed: 0, ttft: null, prefill_tps: null });
   setLiveRunning(true);
   live.controller = new AbortController();
   try {
     const res = await fetch("/api/live/run", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ recipe_id: chosen.id, model: servedName(chosen) || chosen.model || chosen.name,
-                             prompts, max_tokens: maxTokens, concurrency }),
+                             prompts, max_tokens: maxTokens }),
       signal: live.controller.signal,
     });
     if (!res.ok || !res.body) {
@@ -426,7 +428,7 @@ async function runLive() {
 }
 
 $("#live-agents").addEventListener("input", (ev) => {
-  const n = Math.max(1, Math.min(16, Number(ev.target.value) || 1));
+  const n = Math.max(1, Math.min(128, Number(ev.target.value) || 1));
   $("#live-agents-hint").textContent = `${n} agent${n === 1 ? "" : "s"} open, all running this prompt`;
 });
 $("#live-model").addEventListener("change", (ev) => { live.selected = ev.target.value; renderLiveModels(); });

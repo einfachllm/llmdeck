@@ -137,15 +137,10 @@
           </div>
           <label class="live-field">Prompt <small>the same prompt is sent to every agent</small></label>
           <textarea id="live-prompts" class="live-prompts mono" rows="6" spellcheck="false" placeholder="Explain quantum computing and Bitcoin in simple terms."></textarea>
-          <div class="live-setup-row">
-            <label class="live-field">Agents (1–16)
-              <input id="live-agents" type="number" min="1" max="16" value="8">
-              <small id="live-agents-hint">8 agents open, all running this prompt</small>
-            </label>
-            <label class="live-field live-tokens">Run at once (1–8)
-              <input id="live-concurrency" type="number" min="1" max="8" value="8">
-            </label>
-          </div>
+          <label class="live-field">Agents (1–128) <small>all start at once and run this same prompt</small>
+            <input id="live-agents" type="number" min="1" max="128" value="8">
+            <small id="live-agents-hint">8 agents open, all running this prompt</small>
+          </label>
           <div class="live-controls">
             <button type="button" class="btn primary" id="btn-live-run">▶ Run agents</button>
             <button type="button" class="btn stop hidden" id="btn-live-stop">■ Stop</button>
@@ -159,7 +154,9 @@
             <div class="live-summary-stats">
               <div><span id="live-total-tokens">0</span><small>tokens</small></div>
               <div><span id="live-elapsed">0.0 s</span><small>elapsed</small></div>
-              <div><span id="live-per-agent">–</span><small>per prompt</small></div>
+              <div><span id="live-ttft">–</span><small>TTFT</small></div>
+              <div><span id="live-prefill">–</span><small>prefill tok/s</small></div>
+              <div><span id="live-per-agent">–</span><small>per agent</small></div>
               <div><span id="live-running">0 / 0</span><small>running</small></div>
             </div>
             <div class="live-spark"><svg id="live-spark-svg" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
@@ -170,7 +167,7 @@
             </svg></div>
           </div>
           <div id="live-cards" class="live-cards"></div>
-          <div class="empty-note" id="live-empty">Pick a running model, add prompts and press <b>▶ Run prompts</b>. Each prompt gets a card with its own live tok/s — like the capture you see in the docs.</div>
+          <div class="empty-note" id="live-empty">Pick a running model, enter one prompt, choose the number of agents and press <b>▶ Run agents</b>. Each agent gets a card with its own tok/s, TTFT and prefill speed.</div>
         </div>
       </div>
     </section>

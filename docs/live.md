@@ -12,16 +12,22 @@ model or an engine setting quickly — not for logging your agents' traffic.
 2. Open **Live** and select the model. The endpoint it serves is shown below the selector.
 3. Type **one prompt**. Every agent runs this same prompt — that makes tok/s directly comparable.
    **Load examples** fills in a starter prompt.
-4. Choose how many **agents** to open (1–16) and how many to **run at once** (1–8), then press
-   **▶ Run agents**. For example, 8 agents with 4 running at once: four answer immediately, the
-   other four wait for a free slot. With "run at once" set to 1 the agents answer one after another.
+4. Choose how many **agents** to open (1–128). All of them start at once and run the same prompt,
+   then press **▶ Run agents**.
 
 Every agent is one OpenAI-compatible streaming chat completion. While the
 answers stream in, each card shows its prompt, its latest tokens/second, the tokens generated so far
 and the elapsed time. A failed request shows its error on the card instead of stopping the others.
 
-The summary shows combined tokens/second, total tokens, elapsed time, the average per prompt and a
-sparkline of the combined rate. **■ Stop** cancels an in-flight run.
+The summary shows combined tokens/second, total tokens, elapsed time, average TTFT, prefill tok/s,
+per-agent speed and a sparkline of the combined rate. **■ Stop** cancels an in-flight run.
+
+## TTFT and prefill
+
+Each card also reports **TTFT** (time to first token — from sending the request to the first output
+token) and the number of **prefill** (input) tokens the engine reports in its `usage` data. The
+summary averages TTFT across agents and derives prefill tok/s from prompt tokens divided by TTFT.
+A model's `usage` must include `prompt_tokens` for these to appear; otherwise only TTFT is shown.
 
 !!! note "Prompts stay private"
     Prompts and answers are not written to the database, the activity log or the manager's logs.
@@ -35,7 +41,7 @@ it reports one) and divided by the sampling interval. The number on a card is a 
 lifetime average — it responds quickly to load, like the `/metrics` sparkline on a model card. A
 prompt that fails has no token speed.
 
-Concurrency is capped at eight requests per run so a large agent count cannot flood the model server;
-the **run at once** setting picks any value from 1 to 8 for each run. Speed readings are smoothed
+Every agent (up to 128) starts at once; there is no throttle setting. Speed readings are smoothed
 with a short moving average and the sparkline is a curve, so the chart moves gently instead of
-jumping between samples.
+jumping between samples. A finished agent's tok/s is its average over the whole generation, so
+short answers get a real number instead of 0.0.
