@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-04
+
 ### Changed
 - **A shorter README.** The README is now a short pitch: what the manager does, one screenshot and a
   three-line quick start on the first screen, then highlights, engines, screenshots and links. The
@@ -13,7 +15,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   **Security & users** (protections, users and roles, monitoring).
 - **New screenshots.** All docs screenshots are retaken in the light theme against the current UI
   (Recipes dashboard, Hosts, Weights, Schedules, Add recipe, recipe editor, Live playground); the
-  outdated dark ones are removed.
+  outdated dark ones are removed. The `stable` docs now show these current images.
+- **Docker Compose pins the release image** (`ghcr.io/einfachllm/local-llm-manager:0.6.1`) instead of
+  following `:latest`, so an upgrade is an explicit, reversible change.
+- **Fixed the release CI on Python 3.12:** FastAPI 0.165's native telemetry is disabled on hub and
+  agent; when `opentelemetry` was installed it crashed on `logging.getLogger(name, version, …)`.
 
 ## [0.6.0] - 2026-12-04
 
