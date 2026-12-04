@@ -626,6 +626,14 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                         logging.warning("Failed dashboard login (Basic auth) from %s", client)
             if user:
                 request.state.user, request.state.role = user, user["role"]
+                # A password set by someone else (DGXM_PASSWORD, an admin): choose your own before anything else.
+                if user["must_change_password"] and not (
+                        path in auth.PASSWORD_CHANGE_PATHS or path.startswith("/static/")):
+                    if path == "/" and request.method == "GET":
+                        return secured(RedirectResponse("/login", status_code=303))
+                    return secured(JSONResponse(
+                        {"detail": "Choose your own password first: log in on the dashboard's login page"},
+                        status_code=403))
             # The login page and what it needs; the static files are the public app code, no data.
             elif not (path in ("/login", "/api/auth/me") or path.startswith("/static/")
                       or (path == "/api/auth/login" and request.method == "POST")):
@@ -696,7 +704,8 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
             raise HTTPException(401, "Wrong user name or password")
         throttle.succeeded(client)
         token = auth.new_session(db, user["id"], client, remember=body.remember)
-        response = JSONResponse({"username": user["username"], "role": user["role"]})
+        response = JSONResponse({"username": user["username"], "role": user["role"],
+                                 "must_change_password": user["must_change_password"]})
         # Without max_age the browser drops the cookie when it closes (the hub ends it after 12 h anyway).
         response.set_cookie(auth.SESSION_COOKIE, token, max_age=auth.SESSION_DAYS * 86400 if body.remember else None,
                             httponly=True, samesite="lax", secure=session_cookie_secure(request), path="/")
@@ -715,10 +724,11 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         """Who is logged in. `login_required` false = no users yet, everyone is an admin."""
         user = request.state.user
         if not db.has_users():
-            return {"login_required": False, "username": None, "role": "admin"}
+            return {"login_required": False, "username": None, "role": "admin", "must_change_password": False}
         if not user:
             raise HTTPException(401, "Login required")
-        return {"login_required": True, "username": user["username"], "role": user["role"]}
+        return {"login_required": True, "username": user["username"], "role": user["role"],
+                "must_change_password": user["must_change_password"]}
 
     @app.put("/api/auth/password", status_code=204)
     async def change_own_password(body: PasswordChangeIn, request: Request):
@@ -727,8 +737,10 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
             raise HTTPException(409, "There are no users yet: add one under Users first")
         if not await asyncio.to_thread(auth.check_login, db, user["username"], body.current_password):
             raise HTTPException(403, "The current password is wrong")
+        if body.new_password == body.current_password:
+            raise HTTPException(422, "Choose a new password, different from the current one")
         check_password(body.new_password, user["username"])
-        db.set_user_password(user["id"], auth.hash_password(body.new_password))
+        db.set_user_password(user["id"], auth.hash_password(body.new_password))  # also clears must-change
         # Log out everywhere else; the session in use stays.
         db.delete_user_sessions(user["id"], keep=auth.token_hash(request.cookies.get(auth.SESSION_COOKIE, "")))
         basic_cache.clear()
@@ -752,7 +764,10 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         if db.get_user_login(body.username):
             raise HTTPException(409, "A user with this name already exists")
         check_password(body.password, body.username)
-        uid = db.create_user(body.username, auth.hash_password(body.password), body.role)
+        # The new user picks their own password at the first login, so the admin does not keep knowing it.
+        # Not for the very first user of an open dashboard: that is the person creating it.
+        uid = db.create_user(body.username, auth.hash_password(body.password), body.role,
+                             must_change=db.has_users())
         db.add_event(actor(request), "user", True, f"Added {body.role} {body.username}", target=body.username)
         return db.get_user(uid)
 
@@ -767,9 +782,11 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
             changes.append(f"role {body.role}")
         if body.password:
             check_password(body.password, u["username"])
-            db.set_user_password(user_id, auth.hash_password(body.password))
             me_ = request.state.user
-            keep = auth.token_hash(request.cookies.get(auth.SESSION_COOKIE, "")) if me_ and me_["id"] == user_id else ""
+            own = bool(me_ and me_["id"] == user_id)
+            # Someone else's new password works once: they choose their own at the next login.
+            db.set_user_password(user_id, auth.hash_password(body.password), must_change=not own)
+            keep = auth.token_hash(request.cookies.get(auth.SESSION_COOKIE, "")) if own else ""
             db.delete_user_sessions(user_id, keep=keep)  # logged out everywhere with the old password
             changes.append("new password")
         basic_cache.clear()
@@ -1631,7 +1648,8 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
 
     @app.get("/login", include_in_schema=False)
     async def login_page(request: Request):
-        if request.state.user or not db.has_users():
+        user = request.state.user
+        if (user and not user["must_change_password"]) or not db.has_users():
             return RedirectResponse("/", status_code=303)
         return FileResponse(STATIC_DIR / "login.html")
 

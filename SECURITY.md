@@ -62,6 +62,9 @@ What the hub does to protect the dashboard:
   may only read and operate models (start, stop, restart, switch, stop all, free memory); every other
   change, and the user list, is admin-only and checked by the hub on each request. The last admin cannot
   be deleted or demoted.
+- **Initial passwords work once:** the first admin's `DGXM_PASSWORD`, and any password an admin sets for
+  someone else, only allows choosing one's own password right after the login; every other request is
+  refused (`403`) until then, for Basic auth too. Afterwards the `.env` value no longer logs anyone in.
 - The installers generate a random password for the first admin (`DGXM_USER` / `DGXM_PASSWORD`); the hub
   refuses to start with a password under 12 characters, with fewer than 4 different characters or a
   well-known one (`change-me`, `admin`, `password`, …), and an agent refuses a token under 32 characters.

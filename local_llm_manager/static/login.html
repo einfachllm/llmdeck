@@ -35,6 +35,20 @@
       <div class="error" id="login-error" role="alert"></div>
       <button type="submit" class="btn primary">Log in</button>
     </form>
+    <!-- Second step when the password was set by someone else (DGXM_PASSWORD, or an admin) -->
+    <form id="form-change" class="login-form hidden">
+      <h3>Choose your own password</h3>
+      <p class="hint login-note">Hi <b id="change-user"></b>, you logged in with a password someone else set
+        (for the first admin: the one in the <code>.env</code> file). Choose your own now; from then on only
+        yours works.</p>
+      <label id="change-current">Current password<input name="current_password" type="password" autocomplete="current-password"></label>
+      <label>New password<input name="new_password" type="password" autocomplete="new-password" minlength="12" required></label>
+      <label>Repeat new password<input name="repeat" type="password" autocomplete="new-password" minlength="12" required></label>
+      <p class="hint login-note">At least 12 characters, not containing your user name.</p>
+      <div class="error" id="change-error" role="alert"></div>
+      <button type="submit" class="btn primary">Save and continue</button>
+      <button type="button" class="btn ghost" id="btn-change-logout">Log out</button>
+    </form>
   </main>
   <script src="/static/login.js"></script>
 </body>

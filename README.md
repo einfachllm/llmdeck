@@ -263,7 +263,9 @@ Tailscale binary and daemon socket (both paths must exist on the host).
 Run the two installers as your normal user, **not with `sudo`** - they ask for `sudo` themselves where
 the service file needs it; under sudo the service would run as root.
 
-Then open `http://<machine>:8090` and log in as `admin` with that password on the login page. Add more people
+Then open `http://<machine>:8090` and log in as `admin` with that password on the login page. That password
+works once: right after logging in you choose your own, and from then on only yours works (the database keeps
+just its hash, never the password). The same goes for passwords an admin sets for others. Add more people
 under **Users**: **admins** can do everything, **members** see everything and start, stop, restart and switch
 models, but cannot edit recipes, hosts, weights, images, schedules or users. Everyone changes their own
 password under 👤 in the sidebar. Forgot the admin password? Put a new `DGXM_PASSWORD` in the env file and

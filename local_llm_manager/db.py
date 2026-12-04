@@ -137,6 +137,8 @@ CREATE TABLE IF NOT EXISTS users (
     username       TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash  TEXT NOT NULL DEFAULT '',
     role           TEXT NOT NULL DEFAULT 'member',   -- admin | member
+    -- 1 = the password was set by someone else (DGXM_PASSWORD or an admin): choose your own at the next login
+    must_change_password  INTEGER NOT NULL DEFAULT 0,
     created_at     TEXT NOT NULL,
     last_login     TEXT
 );
@@ -183,6 +185,8 @@ MIGRATIONS = {
     # The recipe this one is a copy of on another host ("Copy to hosts"); NULL = an original. Not in
     # RECIPE_FIELDS: editing a copy keeps the link, set_copy_of() changes it.
     ("recipes", "copy_of"): "ALTER TABLE recipes ADD COLUMN copy_of INTEGER",
+    ("users", "must_change_password"):
+        "ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0",
 }
 
 SCHEDULE_FIELDS = ("name", "action", "recipe_id", "cron", "run_at", "enabled", "host_id")
@@ -651,36 +655,44 @@ class Database:
 
     # ---- users and login sessions -----------------------------------------
 
-    USER_COLUMNS = "id, username, role, created_at, last_login"
+    USER_COLUMNS = "id, username, role, must_change_password, created_at, last_login"
 
     def has_users(self) -> bool:
         return bool(self._query("SELECT 1 FROM users LIMIT 1"))
 
+    @staticmethod
+    def _user_out(row: dict) -> dict:
+        row["must_change_password"] = bool(row["must_change_password"])
+        return row
+
     def list_users(self) -> list[dict]:
         """All users, without password hashes."""
-        return self._query(f"SELECT {self.USER_COLUMNS} FROM users ORDER BY username COLLATE NOCASE")
+        return [self._user_out(r) for r in
+                self._query(f"SELECT {self.USER_COLUMNS} FROM users ORDER BY username COLLATE NOCASE")]
 
     def get_user(self, user_id: int) -> Optional[dict]:
         rows = self._query(f"SELECT {self.USER_COLUMNS} FROM users WHERE id = ?", (user_id,))
-        return rows[0] if rows else None
+        return self._user_out(rows[0]) if rows else None
 
     def get_user_login(self, username: str) -> Optional[dict]:
         """The user with this name (any case), including the password hash - for checking a login only."""
         rows = self._query(f"SELECT {self.USER_COLUMNS}, password_hash FROM users WHERE username = ?", (username,))
-        return rows[0] if rows else None
+        return self._user_out(rows[0]) if rows else None
 
     def count_admins(self) -> int:
         return self._query("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")[0]["n"]
 
-    def create_user(self, username: str, password_hash: str, role: str) -> int:
-        return self._execute("INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, ?, ?)",
-                             (username, password_hash, role, now_iso()))
+    def create_user(self, username: str, password_hash: str, role: str, must_change: bool = False) -> int:
+        return self._execute("INSERT INTO users (username, password_hash, role, must_change_password, created_at) "
+                             "VALUES (?, ?, ?, ?, ?)", (username, password_hash, role, int(must_change), now_iso()))
 
     def set_user_role(self, user_id: int, role: str) -> None:
         self._execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
 
-    def set_user_password(self, user_id: int, password_hash: str) -> None:
-        self._execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, user_id))
+    def set_user_password(self, user_id: int, password_hash: str, must_change: bool = False) -> None:
+        """New password; must_change = set by someone else, so the user picks their own at the next login."""
+        self._execute("UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?",
+                      (password_hash, int(must_change), user_id))
 
     def record_login(self, user_id: int) -> None:
         self._execute("UPDATE users SET last_login = ? WHERE id = ?", (now_iso(), user_id))
@@ -696,9 +708,9 @@ class Database:
     def session_user(self, token_hash: str) -> Optional[dict]:
         """The user of an unexpired session, with the session's last_seen; None if unknown or expired."""
         rows = self._query(
-            "SELECT u.id, u.username, u.role, s.last_seen AS session_seen FROM sessions s "
+            "SELECT u.id, u.username, u.role, u.must_change_password, s.last_seen AS session_seen FROM sessions s "
             "JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?", (token_hash, now_iso()))
-        return rows[0] if rows else None
+        return self._user_out(rows[0]) if rows else None
 
     def touch_session(self, token_hash: str) -> None:
         self._execute("UPDATE sessions SET last_seen = ? WHERE token_hash = ?", (now_iso(), token_hash))

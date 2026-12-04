@@ -4190,6 +4190,7 @@ document.addEventListener("keydown", (ev) => {
 // the hub refuses those actions for members either way.
 async function loadMe() {
   state.me = await api("/api/auth/me");
+  if (state.me.must_change_password) { location.replace("/login"); throw new Error("Choose your own password first"); }
   document.body.classList.toggle("role-member", state.me.role !== "admin");
   $("#btn-account").classList.toggle("hidden", !state.me.login_required);
   $("#account-name").textContent = state.me.username ?? "";
@@ -4230,7 +4231,8 @@ async function loadUsers() {
   $("#users-table").innerHTML = `<thead><tr><th>User</th><th>Role</th><th>Last login</th><th>Added</th><th></th></tr></thead>
     <tbody>${users.map((u) => `<tr>
       <td><b>${esc(u.username)}</b>${u.username === state.me?.username ? ' <span class="muted">(you)</span>' : ""}</td>
-      <td><span class="role-badge ${esc(u.role)}">${esc(u.role)}</span></td>
+      <td><span class="role-badge ${esc(u.role)}">${esc(u.role)}</span>${u.must_change_password
+        ? ' <span class="muted" title="Logs in with a password someone else set and has to choose their own then">· must set own password</span>' : ""}</td>
       <td>${u.last_login ? fmtTime(u.last_login) : '<span class="muted">never</span>'}</td>
       <td>${fmtTime(u.created_at)}</td>
       <td class="actions"><button class="btn small" data-user="${u.id}">Edit</button></td>
@@ -4250,8 +4252,8 @@ function openUser(user) {
   form.elements.role.value = user?.role ?? (state.users?.length ? "member" : "admin");
   form.elements.password.required = !user;
   $("#user-pw-label").textContent = user ? "New password (leave empty to keep)" : "Password";
-  $("#user-pw-hint").textContent = user ? "At least 12 characters. A new password logs this user out everywhere."
-                                        : "At least 12 characters. Give it to the user, who can change it under 👤 in the sidebar.";
+  $("#user-pw-hint").textContent = user ? "At least 12 characters. A new password logs this user out everywhere; they choose their own at the next login."
+                                        : "At least 12 characters. Give it to the user: it works for the first login only, then they choose their own.";
   $("#btn-user-delete").classList.toggle("hidden", !user || user.username === state.me?.username);
   $("#dlg-user").showModal();
 }

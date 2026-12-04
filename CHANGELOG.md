@@ -13,6 +13,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   switch models, but cannot edit anything. The activity log says who started or stopped a model
   (`user:alice`). `DGXM_USER` / `DGXM_PASSWORD` become the first admin, so existing logins keep working;
   scripts can keep using HTTP Basic auth.
+- **Initial passwords must be replaced.** The password from `.env`, and passwords an admin sets for
+  others, only work for the first login: the login page then asks for your own password, which is the
+  only one stored (as a hash) and the only one that works afterwards. "Stay logged in on this device"
+  keeps a phone logged in for 30 days; without it the login ends with the browser (at most 12 hours).
 
 ## [0.5.1] - 2026-12-03
 

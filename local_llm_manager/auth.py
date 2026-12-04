@@ -10,6 +10,8 @@ A browser logs in on /login and gets a session cookie; scripts can keep sending 
 same user names and passwords. With no users at all the dashboard is open (and request_guard only accepts
 IP addresses and local names). DGXM_USER / DGXM_PASSWORD create the first admin, and changing
 DGXM_PASSWORD later resets that user's password on the next start (the way back in after a lost password).
+A password someone else set (DGXM_PASSWORD, or an admin for another user) only works once: right after
+logging in with it, the user has to choose their own, and only that one's hash is kept in the database.
 
 Sessions are kept apart from how the user proved who they are, so single sign-on can later create a
 session for a user the same way the password login does.
@@ -51,6 +53,9 @@ MEMBER_WRITES = {
     ("PUT", "/api/auth/password"),
 }
 ADMIN_READS = ("/api/users",)
+# What a user whose password was set by someone else may do before choosing their own.
+PASSWORD_CHANGE_PATHS = ("/api/auth/me", "/api/auth/password", "/api/auth/logout", "/login")
+USER_KEYS = ("id", "username", "role", "must_change_password")
 
 # scrypt with the parameters OWASP recommends for it (N=2^17 would need >128 MB per hash).
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** 14, 8, 1
@@ -95,7 +100,7 @@ def check_login(db: Database, username: str, password: str) -> Optional[dict]:
     ok = verify_password(password, stored)
     if not (ok and user and user["password_hash"]):
         return None
-    return {k: user[k] for k in ("id", "username", "role")}
+    return {k: user[k] for k in USER_KEYS}
 
 
 def new_session(db: Database, user_id: int, ip: str, remember: bool = True) -> str:
@@ -156,7 +161,7 @@ def basic_user(db: Database, header: str, cache: BasicAuthCache) -> tuple[Option
     if (uid := cache.get(header)) is not None:
         user = db.get_user(uid)
         if user:
-            return {k: user[k] for k in ("id", "username", "role")}, True
+            return {k: user[k] for k in USER_KEYS}, True
     try:
         username, _, password = base64.b64decode(header[6:]).decode().partition(":")
     except (ValueError, UnicodeDecodeError):
@@ -195,14 +200,14 @@ def bootstrap(db: Database, username: str, password: str) -> None:
         return
     existing = db.get_user_login(username)
     if existing:
-        db.set_user_password(existing["id"], hash_password(password))
+        db.set_user_password(existing["id"], hash_password(password), must_change=True)
         db.set_user_role(existing["id"], "admin")
         db.delete_user_sessions(existing["id"])
         if last:  # not on the first start with users: then the pair was simply recorded
             logging.warning("DGXM_PASSWORD changed: reset the password of %s and made it an admin", username)
             db.add_event("config", "user", True, f"Password of {username} reset from DGXM_PASSWORD", target=username)
     else:
-        db.create_user(username, hash_password(password), "admin")
+        db.create_user(username, hash_password(password), "admin", must_change=True)
         logging.info("Created the dashboard admin %s from DGXM_USER / DGXM_PASSWORD", username)
         db.add_event("config", "user", True, f"Created admin {username} from DGXM_USER / DGXM_PASSWORD",
                      target=username)
