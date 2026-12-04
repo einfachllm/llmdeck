@@ -301,6 +301,7 @@ def test_live_tab_contract(app_js):
     assert 'Array.from({ length: agents }, () => prompt)' in app_js
     assert '#live-concurrency' not in app_js and 'concurrency }' not in app_js
     assert 'TTFT ${ttft}' in app_js and 'live-prefill' in app_js  # per-agent TTFT/prefill
+    assert 'prompt_estimated ? "~"' in app_js  # estimated prefill is marked with ~
     assert 'smoothPath' in app_js and 'live-spark-area' in app_js  # smooth, filled chart
     assert 'event === "progress"' in app_js
     assert 'event === "done"' in app_js and 'live.controller.abort()' in app_js

@@ -69,7 +69,10 @@ class RunState:
         self.tokens = 0
         self.tps: Optional[float] = None
         self.usage_tokens: Optional[int] = None
-        self.prompt_tokens: Optional[int] = None
+        # Engines that stream without a usage chunk never report prompt_tokens. Estimate from the
+        # prompt text so prefill still has a number; snapshot marks it as approximate.
+        self.prompt_tokens: Optional[int] = token_count(prompt)
+        self.prompt_tokens_estimated = True
         self.ttft: Optional[float] = None        # seconds from request start to first output token
         self.first_token_at: Optional[float] = None
         self.finished = False
@@ -131,6 +134,7 @@ class RunState:
             "tps": self.tps,
             "ttft": self.ttft,
             "prompt_tokens": self.prompt_tokens,
+            "prompt_estimated": self.prompt_tokens_estimated,
             "finished": self.finished,
             "error": self.error,
             "elapsed": round(self.elapsed, 1),
@@ -207,6 +211,7 @@ async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt:
                     prompt_tokens = usage.get("prompt_tokens")
                     if isinstance(prompt_tokens, (int, float)):
                         state.prompt_tokens = int(prompt_tokens)
+                        state.prompt_tokens_estimated = False
                 choices = ev.get("choices")
                 if not choices:
                     continue
@@ -230,6 +235,7 @@ def _summary(rows: list[dict], started: float) -> dict:
         "tokens": sum(r["tokens"] for r in rows),
         "total_tps": round(sum(r["tps"] or 0 for r in rows), 1),
         "prompt_tokens": sum(r["prompt_tokens"] or 0 for r in rows),
+        "prompt_estimated": any(r.get("prompt_estimated") for r in rows),
         # Prefill tok/s = prompt tokens fed in before the first output, per agent; averaged.
         "prefill_tps": round(sum((r["prompt_tokens"] or 0) / r["ttft"] for r in rows
                                  if r.get("ttft")) / len(ttfts), 1) if ttfts else None,

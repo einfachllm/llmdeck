@@ -301,7 +301,7 @@ function liveRow(row) {
   const tps = row.tps != null ? Number(row.tps).toFixed(1) : (row.finished ? "–" : "…");
   const state = row.error ? "error" : row.finished ? "done" : "live";
   const ttft = row.ttft != null ? `${Number(row.ttft).toFixed(2)}s` : "…";
-  const ptok = row.prompt_tokens != null ? row.prompt_tokens : "…";
+  const ptok = row.prompt_tokens != null ? `${row.prompt_estimated ? "~" : ""}${row.prompt_tokens}` : "…";
   return `<article class="live-card ${state}" data-live-row="${row.index}">
     <div class="live-card-head"><span class="live-card-num mono">AGENT ${String(n).padStart(3, "0")}</span>
       <span class="live-card-speed mono">${tps}<small> tok/s</small></span></div>
@@ -340,7 +340,8 @@ function updateLiveSummary(data) {
   $("#live-total-tokens").textContent = data.tokens ?? 0;
   $("#live-elapsed").textContent = `${Number(data.elapsed || 0).toFixed(1)} s`;
   $("#live-ttft").textContent = data.ttft != null ? `${Number(data.ttft).toFixed(2)} s` : "–";
-  $("#live-prefill").textContent = data.prefill_tps != null ? Number(data.prefill_tps).toFixed(1) : "–";
+  $("#live-prefill").textContent = data.prefill_tps != null
+    ? `${data.prompt_estimated ? "~" : ""}${Number(data.prefill_tps).toFixed(1)}` : "–";
   const speeds = (data.prompts || []).map((p) => p.tps).filter((v) => v != null);
   $("#live-per-agent").textContent = speeds.length
     ? `${(speeds.reduce((a, b) => a + b, 0) / speeds.length).toFixed(1)} tok/s`

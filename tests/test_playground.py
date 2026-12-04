@@ -193,6 +193,26 @@ def test_ttft_prefill_and_final_tps():
         srv.shutdown()
 
 
+def test_prefill_is_estimated_when_server_omits_usage():
+    """Engines that stream without a usage chunk still get a (marked) prefill value."""
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), ConcurrentModel)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    async def observe():
+        body = {"endpoint": f"http://127.0.0.1:{srv.server_address[1]}/v1", "model": "m",
+                "prompts": ["a short prompt"]}
+        return [e async for e in playground.run(body)]
+
+    try:
+        events = asyncio.run(observe())
+        done = json.loads([e for e in events if e.startswith("event: done")][-1].split("data: ", 1)[1])
+        row = done["prompts"][0]
+        assert row["prompt_tokens"] and row["prompt_estimated"] is True
+        assert done["prompt_estimated"] is True and done["prefill_tps"] > 0
+    finally:
+        srv.shutdown()
+
+
 def test_served_name_from_recipe_args():
     assert _served_name({"args": "vllm serve x --served-model-name 'inkling-2-mini' --port 8100"}) == "inkling-2-mini"
     assert _served_name({"args": "--served-model-name=qwen3.8"}) == "qwen3.8"

@@ -27,7 +27,8 @@ per-agent speed and a sparkline of the combined rate. **■ Stop** cancels an in
 Each card also reports **TTFT** (time to first token — from sending the request to the first output
 token) and the number of **prefill** (input) tokens the engine reports in its `usage` data. The
 summary averages TTFT across agents and derives prefill tok/s from prompt tokens divided by TTFT.
-A model's `usage` must include `prompt_tokens` for these to appear; otherwise only TTFT is shown.
+If the engine does not report `prompt_tokens` in `usage`, the prompt size is estimated and the value
+is marked with `~` so you can tell it apart from an exact count.
 
 !!! note "Prompts stay private"
     Prompts and answers are not written to the database, the activity log or the manager's logs.
