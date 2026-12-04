@@ -1427,34 +1427,32 @@ function copiesFact(r) {
 const SEV_ICON = { warning: "⚠", critical: "✖" };
 const liveFindings = (list) => (list || []).filter((f) => !f.muted);
 function findingTitle(f) {
-  return `${f.title}: ${f.message}` + (f.muted ? `\nMuted until ${fmtTime(f.muted_until)} – click to unmute` : `\nSince ${fmtTime(f.since)}`);
+  return `${f.title}: ${f.message}` + (f.muted ? `\nMuted until ${fmtTime(f.muted_until)}` : `\nSince ${fmtTime(f.since)}`);
 }
-// Short chips next to the status pill; a muted one stays visible, dimmed, and unmutes on click.
+// Short chips next to the status pill. Muted findings are hidden completely - muting means "gone",
+// not "dimmed". They can still be reviewed in Activity, and a new occurrence of the same rule shows again.
 function findingChips(list, short = false) {
-  return (list || []).map((f) => `<button type="button" class="hf ${f.severity}${f.muted ? " muted" : ""}"
-      data-act="${f.muted ? "unmute" : "finding"}" data-key="${esc(f.key)}"
-      title="${esc(blurHostText(findingTitle(f)))}">${f.muted ? "🔕" : SEV_ICON[f.severity]} ${esc(blurHostText(short && f.recipe_id ? `${f.label} · ${f.target}` : f.label))}</button>`).join("");
+  return liveFindings(list).map((f) => `<button type="button" class="hf ${f.severity}"
+      data-act="finding" data-key="${esc(f.key)}"
+      title="${esc(blurHostText(findingTitle(f)))}">${SEV_ICON[f.severity]} ${esc(blurHostText(short && f.recipe_id ? `${f.label} · ${f.target}` : f.label))}</button>`).join("");
 }
-// What happened, why, what helps - under the card. Muted findings stay visible but dimmed: muting
-// hides the nag, not the cause (a failed card must still say why it failed).
+// What happened, why, what helps - under the card. Muted findings are not shown at all.
 function findingDetails(list) {
-  return (list || []).map((f) => `<div class="hf-box ${f.severity}${f.muted ? " muted" : ""}">
-      <b>${f.muted ? "🔕" : SEV_ICON[f.severity]} ${esc(f.title)}</b> – ${esc(blurHostText(f.message))}
+  return liveFindings(list).map((f) => `<div class="hf-box ${f.severity}">
+      <b>${SEV_ICON[f.severity]} ${esc(f.title)}</b> – ${esc(blurHostText(f.message))}
       ${f.detail ? `<code class="hf-detail">${esc(blurHostText(f.detail))}</code>` : ""}
       <div class="hf-why">${esc(f.hint)}</div>
-      <div class="hf-act">${f.muted
-        ? `<button type="button" class="btn small ghost" data-act="unmute" data-key="${esc(f.key)}" title="Show this finding again">Unmute</button>`
-        : `<button type="button" class="btn small ghost" data-act="mute" data-key="${esc(f.key)}" title="Hide this finding for 24 hours (it stays listed, dimmed)">Mute 24 h</button>`}</div>
+      <div class="hf-act"><button type="button" class="btn small ghost" data-act="mute" data-key="${esc(f.key)}" title="Hide this finding for 24 hours">Mute 24 h</button></div>
     </div>`).join("");
 }
 // Host findings plus those of the recipes on that host.
 function hostFindings(h) {
   return [...(h.findings || []), ...state.recipes.filter((r) => r.host_id === h.id).flatMap((r) => r.findings || [])];
 }
-async function muteFinding(key, mute) {
+async function muteFinding(key) {
   try {
-    await api(`/api/health/${mute ? "mute" : "unmute"}`, { method: "POST", body: { key, hours: 24 } });
-    toast(mute ? "Muted for 24 hours" : "Unmuted", "ok");
+    await api("/api/health/mute", { method: "POST", body: { key, hours: 24 } });
+    toast("Finding hidden for 24 hours", "ok");
     await Promise.all([loadRecipes(), loadHosts()]);
   } catch (e) { toast(e.message, "bad"); }
 }
@@ -1990,8 +1988,8 @@ async function handleRecipeCardsClick(ev) {
       openOverflowMenu(btn, r);
     } else if (act === "logs") {
       openLogs(r);
-    } else if (act === "mute" || act === "unmute") {
-      await muteFinding(btn.dataset.key, act === "mute");
+    } else if (act === "mute") {
+      await muteFinding(btn.dataset.key);
     } else if (act === "finding") {
       btn.closest("[data-id]")?.querySelector(".hf-box")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     } else if (act === "edit") {

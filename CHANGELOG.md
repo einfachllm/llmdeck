@@ -33,6 +33,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   "run at once" throttle is gone. Each card shows time to first token and the engine's prefill token
   count; the summary averages TTFT and prefill tok/s. Finished agents now show their average tok/s
   over the whole answer, so quick answers no longer display a bogus 0.0.
+- **Muted health findings disappear completely.** Muting a finding used to leave a dimmed chip and
+  box on the card; now there is nothing to see until the mute expires.
 - New example recipe `qwen4-35b-a3b-sglang.yaml`: Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter on
   SGLang — fp8 indexer, flashinfer linear-attention prefill/decode, DFLASH block verification, the
   `qwen4` reasoning and tool parsers. Model and drafter are two registered weights entries mounted

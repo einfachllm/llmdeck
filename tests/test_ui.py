@@ -248,8 +248,8 @@ def test_wave2_ui_guards(app_js):
     assert "jobsPolling" in app_js
     # UI-20: dirty dialogs ask before discarding; docker container port is required
     assert "Discard unsaved changes?" in app_js and "container_port.required = !native" in app_js
-    # UI-21: muted findings keep their cause visible
-    assert "hf-box ${f.severity}${f.muted" in app_js
+    # UI-21: muted findings are hidden completely (muting means "gone", not "dimmed")
+    assert "return liveFindings(list).map" in app_js and "data-act=\"mute\"" in app_js
 
 
 def test_wave2_static_assets():
