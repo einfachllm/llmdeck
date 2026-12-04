@@ -1,0 +1,41 @@
+# Compact recipe file (Local LLM Manager): paste into + Add recipe.
+# Qwen4-35B-A3B (NVFP4) with the DFlash2 drafter, served by SGLang. Model and drafter are two
+# registered weights entries, each mounted read-only where SGLang reads it - download both from
+# Hugging Face in the Weights tab (or "Search hosts" after downloading into ~/models).
+# Needs an SGLang build that knows Qwen4 and DFLASH: the `qwen4` tag does (the `spark` preset image
+# ships an older 0.5.4 that has neither the `sglang` CLI nor the DFLASH/Qwen4 flags).
+name: qwen4-35b-a3b-sglang
+description: Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter via SGLang
+framework: sglang
+image: lmsysorg/sglang:qwen4
+weights:
+  - Qwen4-35B-A3B-NVFP4
+  - Qwen4-35B-A3B-Dflash2
+model: /models/Qwen4-35B-A3B-NVFP4
+command: python3 -m sglang.launch_server --model-path {model} --host {bind_host} --port {port}
+volumes: |-
+  {weights:Qwen4-35B-A3B-NVFP4}:/models/Qwen4-35B-A3B-NVFP4:ro
+  {weights:Qwen4-35B-A3B-Dflash2}:/models/Qwen4-35B-A3B-Dflash2:ro
+  ~/.cache/huggingface:/root/.cache/huggingface
+args: |-
+  --trust-remote-code
+  --tp 1
+  --no-ple-offload-embedding
+  --mem-fraction-static 0.65
+  --qsa-indexer-dtype fp8_e4m3
+  --linear-attn-prefill-backend flashinfer
+  --linear-attn-decode-backend flashinfer
+  --mamba-ssm-dtype bfloat16
+  --speculative-algorithm DFLASH
+  --speculative-draft-model-path /models/Qwen4-35B-A3B-Dflash2
+  --speculative-dflash-block-size 8
+  --speculative-draft-kv-cache-dtype bf16
+  --speculative-use-block-verification
+  --reasoning-parser qwen4
+  --tool-call-parser qwen4
+  # live stats in the dashboard (tokens/s, requests, KV cache)
+  --enable-metrics
+host_port: 30000
+container_name: qwen4-35b-a3b-sglang
+tags: qwen4,dflash2,sglang,nvfp4
+color: purple

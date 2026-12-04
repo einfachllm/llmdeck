@@ -47,9 +47,8 @@ The matching line is shown on the card; **Logs** has the full output.
 
 ## Muting
 
-**Mute 24 h** under a finding hides it for a day: it stays on the card dimmed (🔕), is not counted in the
-top bar or in `/metrics`, and writes nothing to the activity log. Click the dimmed chip to unmute it early.
-Mutes survive a restart of the manager.
+**Mute 24 h** under a finding hides it completely for a day: no chip on the card, no count in the top
+bar or in `/metrics`, and no activity-log entry. Mutes survive a restart of the manager.
 
 ## API and metrics
 

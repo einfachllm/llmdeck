@@ -35,6 +35,7 @@ from .selfmetrics import Sink
 from .health import RULES as HEALTH_RULES, HealthMonitor
 from .executor import transport_of
 from .joining import join_code
+from .playground import run as run_playground
 from .shares import add_share_routes
 from .recipes import (CARD_COLORS, FRAMEWORKS, KINDS, RUNTIMES, GgufChoiceError, UnknownPlaceholderError,
                       annotate_copies, build_run_argv, check_placeholders, fill_weights, format_command,
@@ -365,6 +366,30 @@ def seed_examples(db: Database) -> None:
     recipe, _ = recipe_from_file(data, db.list_weights())
     recipe["host_id"] = db.local_host_id()
     db.create_recipe(recipe)
+
+
+def _served_name(recipe: dict) -> str:
+    """The name clients send as "model" (vLLM/SGLang --served-model-name, TensorFold --name)."""
+    args = recipe.get("args") or ""
+    m = re.search(r"(?:^|\s)--served-model-name(?:=|\s+)(\S+)", args)
+    if not m and "tensorfold" in (recipe.get("framework") or ""):
+        m = re.search(r"(?:^|\s)--name(?:=|\s+)(\S+)", args)
+    return m.group(1).strip("'\"") if m else ""
+
+
+def _model_endpoint(recipe: dict, host_url: str = "") -> str:
+    """The OpenAI-compatible base URL of a model recipe on its host.
+
+    For remote hosts the agent URL is used; for the local machine the address the dashboard was
+    opened with (passed in by the caller), falling back to the configured health host.
+    """
+    if host_url:
+        try:
+            u = urlsplit(host_url)
+            return f"{u.scheme}://{u.hostname}:{recipe['host_port']}/v1"
+        except ValueError:
+            pass
+    return f"http://{config.HEALTH_HOST if config.HEALTH_HOST != '127.0.0.1' else 'localhost'}:{recipe['host_port']}/v1"
 
 
 class LoginIn(BaseModel):
@@ -887,6 +912,61 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     @app.get("/api/system")
     async def system_info():
         return await system.snapshot()
+
+    @app.post("/api/live/run")
+    async def live_run(body: dict):
+        """Live playground: stream per-prompt progress and token speed as SSE events.
+
+        Prefer a recipe id: the endpoint is then derived from the recipe and its host here, so a
+        browser cannot turn the hub into a proxy for arbitrary addresses. An explicit endpoint is
+        still accepted (e.g. an agent serving on a host the hub has no recipe for), but only when
+        it points at a private/local address, like the model ports this app manages.
+        Prompts are never stored by the manager.
+        """
+        data = dict(body)
+        rid = data.get("recipe_id")
+        if rid is not None:
+            recipe = None
+            try:
+                recipe = db.get_recipe(int(rid))
+            except (ValueError, TypeError):
+                pass
+            if not recipe:
+                raise HTTPException(404, "Recipe not found")
+            if recipe.get("kind") == "agent":
+                raise HTTPException(422, "Agents serve no LLM API — pick a model recipe")
+            statuses = await manager._statuses([recipe])
+            if statuses.get(recipe["id"], {}).get("status") != "ready":
+                raise HTTPException(409, "The model must be ready before running prompts")
+            host = db.get_host(recipe.get("host_id") or db.local_host_id())
+            # Local host: no request-derived URL. _model_endpoint falls back to HEALTH_HOST,
+            # which is also where the executor probes the model. A Host header is user-controlled.
+            host_url = (host or {}).get("url") or ""
+            data["endpoint"] = _model_endpoint(recipe, host_url)
+            data["model"] = data.get("model") or _served_name(recipe)
+        else:
+            try:
+                endpoint = str(data.get("endpoint") or "").strip().rstrip("/")
+                if "/chat/completions" in endpoint:
+                    endpoint = endpoint.split("/chat/completions")[0]
+                if endpoint.endswith("/v1"):
+                    endpoint = endpoint[:-3]
+                host = urlsplit(endpoint).hostname if endpoint else ""
+            except ValueError:
+                host = ""
+            host = host or ""
+            try:
+                addr = ipaddress.ip_address(host)
+                # IPv4-mapped IPv6 (::ffff:8.8.8.8) must be judged by the mapped address.
+                local_host = (getattr(addr, "ipv4_mapped", None) or addr).is_private
+            except ValueError:
+                # Not an IP literal. Resolvers read all-numeric / hex single labels as IPv4.
+                local_host = bool(host) and not re.fullmatch(r"(0x[0-9a-f]+|\d+)", host, re.I) and (
+                    host == "localhost" or host.endswith((".local", ".ts.net")) or "." not in host)
+            if not local_host:
+                raise HTTPException(422, "The endpoint must be a local/private address")
+        return StreamingResponse(run_playground(data), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @app.post("/api/system/free-memory")
     async def free_memory(request: Request, host_id: Optional[int] = None):

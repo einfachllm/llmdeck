@@ -248,8 +248,8 @@ def test_wave2_ui_guards(app_js):
     assert "jobsPolling" in app_js
     # UI-20: dirty dialogs ask before discarding; docker container port is required
     assert "Discard unsaved changes?" in app_js and "container_port.required = !native" in app_js
-    # UI-21: muted findings keep their cause visible
-    assert "hf-box ${f.severity}${f.muted" in app_js
+    # UI-21: muted findings are hidden completely (muting means "gone", not "dimmed")
+    assert "return liveFindings(list).map" in app_js and "data-act=\"mute\"" in app_js
 
 
 def test_wave2_static_assets():
@@ -280,6 +280,39 @@ def test_dashboard_help_and_calm_toolbar(app_js):
     # A recipe that has no weights picked offers "Pick weights" instead of a Start that can only fail.
     assert "needsWeights(r) ? `<button class=\"btn small\" data-act=\"edit\"" in app_js
     assert "noWeights ? `<button class=\"btn small\" data-act=\"edit\"" in app_js
+
+
+# ---- Live tab: prompts, per-prompt tok/s, SSE progress and a summary -----------------------------
+
+def test_live_tab_contract(app_js):
+    html = INDEX_HTML.read_text()
+    assert 'data-tab="live"' in html and 'id="tab-live"' in html
+    for element in ("live-model", "live-endpoint", "live-prompts", "live-maxtokens", "live-agents",
+                    "btn-live-run", "btn-live-thinking",
+                    "btn-live-stop", "btn-live-example", "live-status", "live-cards", "live-empty",
+                    "live-total-tps", "live-total-tokens", "live-elapsed", "live-ttft", "live-prefill",
+                    "live-per-agent", "live-running", "live-spark-line", "live-spark-area", "live-capture"):
+        assert f'id="{element}"' in html, f"live UI is missing #{element}"
+    assert 'id="tab-live" class="panel hidden"' in html  # not shown until the tab is selected
+    # The frontend must POST the playground API and consume progress / done SSE events.
+    assert 'fetch("/api/live/run"' in app_js and 'recipe_id: chosen.id' in app_js
+    assert 'max="128"' in html and 'Math.min(128' in app_js
+    # One prompt is replicated for the chosen number of agents; no "run at once" throttle.
+    assert 'Array.from({ length: agents }, () => prompt)' in app_js
+    assert '#live-concurrency' not in app_js and 'concurrency }' not in app_js
+    assert 'TTFT ${ttft}' in app_js and 'live-prefill' in app_js  # per-agent TTFT/prefill
+    assert 'prompt_estimated ? "~"' in app_js  # estimated prefill is marked with ~
+    assert 'live.showThinking && row.reasoning' in app_js  # thinking toggle, separate from the answer
+    assert '.live-thinking' in STYLE_CSS.read_text()
+    assert ".live-cards { display: grid; grid-template-columns: repeat(3," in STYLE_CSS.read_text()
+    assert 'smoothPath' in app_js and 'live-spark-area' in app_js  # smooth, filled chart
+    assert 'event === "progress"' in app_js
+    assert 'event === "done"' in app_js and 'live.controller.abort()' in app_js
+    assert 'id="tab-live"' not in app_js  # markup lives in index.html, not generated in JS
+    css = STYLE_CSS.read_text()
+    assert ".live-card" in css and ".live-total-num" in css and "@media (max-width: 1000px)" in css
+    # Keyboard shortcut list stays honest about the tab count (Live is now tab 2).
+    assert '"2": "live"' in app_js
 
 
 @pytest.mark.skipif(not NODE, reason="node not installed")

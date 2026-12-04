@@ -37,6 +37,7 @@
       </div>
       <nav class="tabs" aria-label="Sections">
         <button class="tab active" data-tab="recipes">Recipes</button>
+        <button class="tab" data-tab="live" title="Run prompts against a serving model and watch live token speed">Live</button>
         <button class="tab" data-tab="schedules">Schedules</button>
         <button class="tab" data-tab="activity">Activity</button>
         <button class="tab" data-tab="hosts">Hosts<span class="tab-count hidden" id="join-count" title="Machines asking to be added"></span></button>
@@ -117,6 +118,59 @@
         <div id="serving-sec"></div>
         <div id="recipes"></div>
         <div id="dash-activity" class="dash-activity"></div>
+      </div>
+    </section>
+
+    <section id="tab-live" class="panel hidden" aria-label="Live prompt playground">
+      <div class="panel-head">
+        <div><h2>Live playground</h2></div>
+        <span id="live-capture" class="live-capture hidden"><span class="live-dot"></span> REAL-TIME CAPTURE</span>
+      </div>
+      <div class="live-layout">
+        <div class="live-setup card">
+          <div class="live-setup-row">
+            <label class="live-field">Model endpoint
+              <select id="live-model"></select>
+              <small id="live-endpoint" class="mono"></small>
+            </label>
+            <label class="live-field live-tokens">Max output tokens
+              <input id="live-maxtokens" type="number" min="1" max="32768" value="256">
+            </label>
+          </div>
+          <label class="live-field" for="live-prompts">Prompt</label>
+          <textarea id="live-prompts" class="live-prompts mono" rows="6" maxlength="8000" spellcheck="false" placeholder="Explain quantum computing and Bitcoin in simple terms."></textarea>
+          <label class="live-field">Agents (1–128)
+            <input id="live-agents" type="number" min="1" max="128" value="8">
+          </label>
+          <div class="live-controls">
+            <button type="button" class="btn primary" id="btn-live-run">▶ Run agents</button>
+            <button type="button" class="btn stop hidden" id="btn-live-stop">■ Stop</button>
+            <button type="button" class="btn ghost" id="btn-live-example">Load examples</button>
+            <button type="button" class="btn ghost small" id="btn-live-thinking" aria-pressed="false" title="Show the model's thinking tokens on each card">💭 Thinking: off</button>
+            <span class="live-status muted" id="live-status" role="status"></span>
+          </div>
+        </div>
+        <div class="live-results">
+          <div class="live-summary">
+            <div class="live-total"><span id="live-total-tps" class="live-total-num">0.0</span><span class="live-total-unit">tokens / second</span></div>
+            <div class="live-summary-stats">
+              <div><span id="live-total-tokens">0</span><small>tokens</small></div>
+              <div><span id="live-elapsed">0.0 s</span><small>elapsed</small></div>
+              <div><span id="live-ttft">–</span><small>TTFT</small></div>
+              <div><span id="live-prefill">–</span><small>prefill tok/s</small></div>
+              <div><span id="live-per-agent">–</span><small>per agent</small></div>
+              <div><span id="live-running">0 / 0</span><small>running</small></div>
+            </div>
+            <div class="live-spark"><svg id="live-spark-svg" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="live-spark-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--green)" stop-opacity=".35"/><stop offset="100%" stop-color="var(--green)" stop-opacity="0"/>
+              </linearGradient></defs>
+              <path id="live-spark-area" d=""/><path id="live-spark-line" d=""/>
+            </svg></div>
+          </div>
+          <div id="live-cards" class="live-cards"></div>
+          <div class="empty-note" id="live-empty">Choose a model, enter a prompt, press <b>▶ Run agents</b>.</div>
+        </div>
       </div>
     </section>
 
