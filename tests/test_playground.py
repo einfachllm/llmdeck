@@ -136,19 +136,46 @@ def test_progress_events_arrive_during_the_run():
 
 
 def test_all_agents_start_at_once():
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), ConcurrentModel)
+    """Every handler holds its response until released, so all 8 are in flight at the same time."""
+    counts = {"now": 0, "peak": 0}
+    release = threading.Event()
+
+    class HoldModel(ConcurrentModel):
+        def do_POST(self):
+            counts["now"] += 1
+            counts["peak"] = max(counts["peak"], counts["now"])
+            n = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(n)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            release.wait(timeout=10)
+            self.wfile.write(b'data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n')
+            self.wfile.flush()
+            counts["now"] -= 1
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), HoldModel)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     port = srv.server_address[1]
 
-    async def observe(count):
-        ConcurrentModel.now = 0
-        ConcurrentModel.peak = 0
-        body = {"endpoint": f"http://127.0.0.1:{port}/v1", "model": "m", "prompts": ["x"] * count}
-        [event async for event in playground.run(body)]
-        return ConcurrentModel.peak
+    async def observe():
+        body = {"endpoint": f"http://127.0.0.1:{port}/v1", "model": "m", "prompts": ["x"] * 8}
+        task = asyncio.create_task(_collect(body))
+        for _ in range(50):  # wait until all 8 requests are in flight (or give up)
+            await asyncio.sleep(0.05)
+            if counts["now"] >= 8:
+                break
+        peak = counts["peak"]
+        release.set()
+        events = await task
+        return peak, len(events)
+
+    async def _collect(body):
+        return [event async for event in playground.run(body)]
 
     try:
-        assert asyncio.run(observe(8)) == 8  # no throttle: every agent runs at once
+        peak, events = asyncio.run(observe())
+        assert peak == 8 and events > 0  # no throttle: every agent starts at once
     finally:
         srv.shutdown()
 
