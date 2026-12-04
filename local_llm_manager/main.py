@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from . import __version__, auth, config, system
-from .db import Database, WeightExists, canon_weight_path, normalize_tags, weights_ids_of
+from .db import Database, LastAdmin, WeightExists, canon_weight_path, normalize_tags, weights_ids_of
 from .docker import Docker
 from .importer import ScriptImportError, import_script
 from .recipefile import RecipeFileError, compact_recipe, dump_recipe_file, parse_recipe_file, recipe_from_file
@@ -697,13 +697,14 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         client = client_ip(request)
         if locked := too_many(client):
             return locked
-        user = await asyncio.to_thread(auth.check_login, db, body.username.strip(), body.password)
-        if not user:
+        user, verified = await asyncio.to_thread(auth.verify_login, db, body.username.strip(), body.password)
+        # No session when the password changed while it was being checked (checking takes a moment).
+        token = auth.new_session(db, user["id"], client, body.remember, verified) if user else None
+        if not token:
             throttle.failed(client)
             logging.warning("Failed dashboard login from %s", client)
             raise HTTPException(401, "Wrong user name or password")
         throttle.succeeded(client)
-        token = auth.new_session(db, user["id"], client, remember=body.remember)
         response = JSONResponse({"username": user["username"], "role": user["role"],
                                  "must_change_password": user["must_change_password"]})
         # Without max_age the browser drops the cookie when it closes (the hub ends it after 12 h anyway).
@@ -735,14 +736,18 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         user = request.state.user
         if not user:
             raise HTTPException(409, "There are no users yet: add one under Users first")
-        if not await asyncio.to_thread(auth.check_login, db, user["username"], body.current_password):
+        ok, verified = await asyncio.to_thread(auth.verify_login, db, user["username"], body.current_password)
+        if not ok:
             raise HTTPException(403, "The current password is wrong")
         if body.new_password == body.current_password:
             raise HTTPException(422, "Choose a new password, different from the current one")
         check_password(body.new_password, user["username"])
-        db.set_user_password(user["id"], auth.hash_password(body.new_password))  # also clears must-change
-        # Log out everywhere else; the session in use stays.
-        db.delete_user_sessions(user["id"], keep=auth.token_hash(request.cookies.get(auth.SESSION_COOKIE, "")))
+        # Clears must-change, logs out everywhere else (this session stays) - unless an admin reset the
+        # password while the current one was being checked: then the reset wins.
+        if not db.update_user(user["id"], password_hash=auth.hash_password(body.new_password),
+                              expected_hash=verified,
+                              keep_session=auth.token_hash(request.cookies.get(auth.SESSION_COOKIE, ""))):
+            raise HTTPException(409, "Your password was just changed elsewhere (e.g. reset by an admin): log in again")
         basic_cache.clear()
         db.add_event(actor(request), "user", True, "Changed own password", target=user["username"])
         return Response(status_code=204)
@@ -774,21 +779,22 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     @app.put("/api/users/{user_id}")
     async def update_user(user_id: int, body: UserUpdateIn, request: Request):
         u = get_user_or_404(user_id)
-        changes = []
-        if body.role and body.role != u["role"]:
-            if u["role"] == "admin" and db.count_admins() <= 1:
-                raise HTTPException(409, "This is the last admin: make another user an admin first")
-            db.set_user_role(user_id, body.role)
-            changes.append(f"role {body.role}")
+        # Everything is checked before anything changes, and role and password change together or not at all.
+        role = body.role if body.role and body.role != u["role"] else None
         if body.password:
             check_password(body.password, u["username"])
-            me_ = request.state.user
-            own = bool(me_ and me_["id"] == user_id)
-            # Someone else's new password works once: they choose their own at the next login.
-            db.set_user_password(user_id, auth.hash_password(body.password), must_change=not own)
-            keep = auth.token_hash(request.cookies.get(auth.SESSION_COOKIE, "")) if own else ""
-            db.delete_user_sessions(user_id, keep=keep)  # logged out everywhere with the old password
-            changes.append("new password")
+        me_ = request.state.user
+        own = bool(me_ and me_["id"] == user_id)
+        try:
+            # Someone else's new password works once: they choose their own at the next login. A new
+            # password logs the user out everywhere (but keeps the admin's own session).
+            db.update_user(user_id, role=role,
+                           password_hash=auth.hash_password(body.password) if body.password else None,
+                           must_change=not own,
+                           keep_session=auth.token_hash(request.cookies.get(auth.SESSION_COOKIE, "")) if own else "")
+        except LastAdmin:
+            raise HTTPException(409, "This is the last admin: make another user an admin first")
+        changes = ([f"role {role}"] if role else []) + (["new password"] if body.password else [])
         basic_cache.clear()
         if changes:
             db.add_event(actor(request), "user", True, f"Changed {u['username']}: {', '.join(changes)}",
@@ -800,9 +806,10 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         u = get_user_or_404(user_id)
         if request.state.user and request.state.user["id"] == user_id:
             raise HTTPException(409, "You cannot delete yourself: log in as another admin to do that")
-        if u["role"] == "admin" and db.count_admins() <= 1:
+        try:
+            db.delete_user(user_id)
+        except LastAdmin:
             raise HTTPException(409, "This is the last admin")
-        db.delete_user(user_id)
         basic_cache.clear()
         db.add_event(actor(request), "user", True, f"Deleted {u['username']}", target=u["username"])
         return Response(status_code=204)
@@ -1136,6 +1143,13 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     async def update_recipe(recipe_id: int, body: RecipeIn):
         old = get_recipe_or_404(recipe_id)
         data = recipe_data(body)
+        pending = manager.pull_job_for(recipe_id)
+        if pending and not pending["spec"].get("cancelled"):
+            # It starts with what was pulled: another image or host would start something never pulled.
+            for field in ("image", "host_id", "runtime"):
+                if old.get(field) != data.get(field):
+                    raise HTTPException(409, f"Wait until the image pull for this model is done (or stop it) "
+                                             f"before changing its {field.replace('_id', '')}")
         status = await manager.recipe_status(recipe_id)
         running = status["status"] in ("ready", "loading", "starting")
         if running and old["container_name"] != body.container_name:

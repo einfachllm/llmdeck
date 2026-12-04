@@ -93,22 +93,32 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def check_login(db: Database, username: str, password: str) -> Optional[dict]:
-    """The user if the name and password match, else None (in about the same time either way)."""
+def verify_login(db: Database, username: str, password: str) -> tuple[Optional[dict], str]:
+    """(user, the password hash that matched) if the name and password match, else (None, "") - in about the
+    same time either way. Pass the hash on to new_session / Database.update_user: they act only while it is
+    still the user's password (checking takes a moment, and the password may change meanwhile)."""
     user = db.get_user_login(username) if username else None
     stored = user["password_hash"] if user and user["password_hash"] else _DUMMY_HASH
     ok = verify_password(password, stored)
     if not (ok and user and user["password_hash"]):
-        return None
-    return {k: user[k] for k in USER_KEYS}
+        return None, ""
+    return {k: user[k] for k in USER_KEYS}, stored
 
 
-def new_session(db: Database, user_id: int, ip: str, remember: bool = True) -> str:
-    """Create a login session; returns the token for the cookie (only its hash is stored)."""
+def check_login(db: Database, username: str, password: str) -> Optional[dict]:
+    """The user if the name and password match, else None."""
+    return verify_login(db, username, password)[0]
+
+
+def new_session(db: Database, user_id: int, ip: str, remember: bool = True,
+                password_hash: Optional[str] = None) -> Optional[str]:
+    """Create a login session; returns the token for the cookie (only its hash is stored). With password_hash,
+    None when that is no longer the user's password (changed while the login was being checked)."""
     token = secrets.token_urlsafe(32)
     lifetime = timedelta(days=SESSION_DAYS) if remember else timedelta(hours=SHORT_SESSION_HOURS)
     expires = (datetime.now().astimezone() + lifetime).isoformat(timespec="seconds")
-    db.create_session(token_hash(token), user_id, expires, ip)
+    if not db.create_session(token_hash(token), user_id, expires, ip, password_hash):
+        return None
     db.record_login(user_id)
     return token
 
@@ -200,9 +210,7 @@ def bootstrap(db: Database, username: str, password: str) -> None:
         return
     existing = db.get_user_login(username)
     if existing:
-        db.set_user_password(existing["id"], hash_password(password), must_change=True)
-        db.set_user_role(existing["id"], "admin")
-        db.delete_user_sessions(existing["id"])
+        db.update_user(existing["id"], role="admin", password_hash=hash_password(password), must_change=True)
         if last:  # not on the first start with users: then the pair was simply recorded
             logging.warning("DGXM_PASSWORD changed: reset the password of %s and made it an admin", username)
             db.add_event("config", "user", True, f"Password of {username} reset from DGXM_PASSWORD", target=username)

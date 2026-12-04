@@ -281,3 +281,44 @@ def test_passwords_set_by_an_admin_must_be_replaced_too(c):
     me = c.app.state.db.get_user_login("admin")["id"]
     c.put(f"/api/users/{me}", json={"password": "sets-own-pw-Q93x"})
     assert c.app.state.db.get_user(me)["must_change_password"] is False
+
+
+def test_a_login_checked_before_a_password_change_gets_no_session(c, monkeypatch):
+    """CodeRabbit on PR #70: checking a password takes a moment; a change in between must win."""
+    db = c.app.state.db
+    own_password_chosen(db, "admin")
+    real = auth.verify_login
+
+    def change_meanwhile(db_, username, password):
+        result = real(db_, username, password)
+        db_.update_user(db_.get_user_login("admin")["id"], password_hash=auth.hash_password("rotated-pass-Zq81"))
+        return result
+
+    monkeypatch.setattr(auth, "verify_login", change_meanwhile)
+    res = c.post("/api/auth/login", json={"username": "admin", "password": ADMIN_PW})
+    assert res.status_code == 401 and not c.app.state.db._query("SELECT * FROM sessions")
+
+
+def test_an_admin_reset_wins_over_a_password_change_in_flight(c, monkeypatch):
+    db = c.app.state.db
+    login(c)
+    real = auth.verify_login
+    reset = auth.hash_password("reset-by-admin-Q2")
+
+    def reset_meanwhile(db_, username, password):
+        result = real(db_, username, password)
+        db_.update_user(db_.get_user_login("admin")["id"], password_hash=reset, must_change=True)
+        return result
+
+    monkeypatch.setattr(auth, "verify_login", reset_meanwhile)
+    res = c.put("/api/auth/password", json={"current_password": ADMIN_PW, "new_password": "my-own-secret-Pw-7"})
+    assert res.status_code == 409
+    stored = db.get_user_login("admin")
+    assert stored["password_hash"] == reset and stored["must_change_password"]
+
+
+def test_a_rejected_password_leaves_the_role_alone(c):
+    login(c)
+    uid = c.post("/api/users", json={"username": "alice", "password": MEMBER_PW}).json()["id"]
+    res = c.put(f"/api/users/{uid}", json={"role": "admin", "password": "weak"})
+    assert res.status_code == 422 and c.app.state.db.get_user(uid)["role"] == "member"

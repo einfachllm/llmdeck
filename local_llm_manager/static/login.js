@@ -77,9 +77,19 @@ change.addEventListener("submit", async (ev) => {
   }
 });
 
-document.getElementById("btn-change-logout").addEventListener("click", async () => {
-  await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
-  location.replace("/login");
+document.getElementById("btn-change-logout").addEventListener("click", async (ev) => {
+  const btn = ev.currentTarget;
+  btn.disabled = true;
+  changeError.textContent = "";
+  try {
+    const res = await fetch("/api/auth/logout", { method: "POST" });
+    if (res.ok || res.status === 401) { location.replace("/login"); return; }
+    changeError.textContent = `Not logged out: ${await detail(res)}. Try again.`;
+  } catch {
+    changeError.textContent = "Not logged out: the manager does not answer. Try again.";
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 // Opened with a session that still has to choose its own password: go straight to step 2.

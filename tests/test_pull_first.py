@@ -128,3 +128,85 @@ def test_pull_progress_counts_layers():
     for line in ("a1b2c3d4e5f6: Pulling fs layer", "0123456789ab: Pulling fs layer", "fedcba987654: Already exists"):
         p.progress(line)
     assert p.progress("a1b2c3d4e5f6: Pull complete") == "2/3 layers done · a1b2c3d4e5f6: Pull complete"
+
+
+@pytest.fixture
+def gate(fake_docker):
+    """Hold every pull until gate.set()."""
+    import asyncio
+    g = threading.Event()
+    real_pull = fake_docker.pull
+
+    async def slow_pull(image, on_line=None):
+        while not g.is_set():
+            await asyncio.sleep(0.01)
+        return await real_pull(image, on_line)
+
+    fake_docker.pull = slow_pull
+    return g
+
+
+def test_stop_while_pulling_cancels_the_start(hub, fake_docker, gate):
+    rid = hub.post("/api/recipes", json=recipe_body()).json()["id"]
+    hub.post(f"/api/recipes/{rid}/start")
+    res = hub.post(f"/api/recipes/{rid}/stop").json()["message"]
+    assert res.startswith("Cancelled the start")
+    gate.set()
+    (item,) = wait(hub, pull_job(hub)["id"])["items"]
+    assert item["state"] == "ok" and item["cancelled"] and "not started" in item["message"]
+    assert not fake_docker.containers  # pulled, but not started
+
+
+def test_start_again_after_a_stop_revives_the_pending_start(hub, fake_docker, gate):
+    rid = hub.post("/api/recipes", json=recipe_body()).json()["id"]
+    hub.post(f"/api/recipes/{rid}/start")
+    hub.post(f"/api/recipes/{rid}/stop")
+    assert hub.post(f"/api/recipes/{rid}/start").json()["message"].startswith("Still pulling")
+    gate.set()
+    (item,) = wait(hub, pull_job(hub)["id"])["items"]
+    assert item["state"] == "ok" and not item.get("cancelled") and fake_docker.containers
+
+
+def test_undo_of_a_pulling_switch_cancels_it(hub, fake_docker, gate):
+    """Switch to B (image missing), then Undo = switch back to A: B must not take over after its pull."""
+    fake_docker.images.append({"repository": "old/image", "tag": "1", "id": "y", "created": "", "size": ""})
+    a = hub.post("/api/recipes", json=recipe_body(name="A", image="old/image:1", host_port=8101,
+                                                 container_name="a")).json()["id"]
+    hub.post(f"/api/recipes/{a}/start")
+    b = hub.post("/api/recipes", json=recipe_body(name="B")).json()["id"]
+    assert hub.post(f"/api/recipes/{b}/switch").json()["message"].startswith("Pulling")
+    hub.post(f"/api/recipes/{a}/switch")  # Undo
+    gate.set()
+    (item,) = wait(hub, pull_job(hub)["id"])["items"]
+    assert item["cancelled"] and fake_docker.containers["a"]["state"] == "running"
+
+
+def test_switch_keeps_drop_caches_false(hub, fake_docker):
+    rid = hub.post("/api/recipes", json=recipe_body()).json()["id"]
+    m = hub.app.state.manager
+    hub.portal.call(lambda: m.switch(rid, "user", drop_caches=False))
+    job = wait(hub, pull_job(hub)["id"])
+    assert job["spec"]["drop_caches"] is False and fake_docker.dropped == 0
+
+
+def test_two_starts_at_once_make_one_job(hub, fake_docker, gate):
+    import asyncio
+    rid = hub.post("/api/recipes", json=recipe_body()).json()["id"]
+    m = hub.app.state.manager
+
+    async def both():
+        return await asyncio.gather(m.start(rid), m.start(rid))
+
+    first, second = hub.portal.call(both)
+    assert sorted([first.split()[0], second.split()[0]]) == ["Pulling", "Still"]
+    assert len([j for j in m.jobs.values() if j["kind"] == "pull_start"]) == 1
+    gate.set()
+
+
+def test_image_cannot_change_while_it_is_pulled(hub, gate):
+    rid = hub.post("/api/recipes", json=recipe_body()).json()["id"]
+    hub.post(f"/api/recipes/{rid}/start")
+    res = hub.put(f"/api/recipes/{rid}", json=recipe_body(image="other/image:2"))
+    assert res.status_code == 409 and "image" in res.json()["detail"]
+    assert hub.put(f"/api/recipes/{rid}", json=recipe_body(description="still editable")).status_code == 200
+    gate.set()

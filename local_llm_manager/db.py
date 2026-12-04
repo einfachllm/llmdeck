@@ -312,6 +312,10 @@ def _recipe_out(row: dict, local_host_id: int) -> dict:
     return row
 
 
+class LastAdmin(Exception):
+    """The change would leave no admin."""
+
+
 class Database:
     def __init__(self, path: Path | str, retention_days: Optional[int] = None):
         self.path = str(path)
@@ -697,13 +701,57 @@ class Database:
     def record_login(self, user_id: int) -> None:
         self._execute("UPDATE users SET last_login = ? WHERE id = ?", (now_iso(), user_id))
 
-    def delete_user(self, user_id: int) -> None:
-        self._execute("DELETE FROM users WHERE id = ?", (user_id,))  # sessions go with it (cascade)
+    def update_user(self, user_id: int, role: Optional[str] = None, password_hash: Optional[str] = None,
+                    must_change: bool = False, expected_hash: Optional[str] = None, keep_session: str = "") -> bool:
+        """Change role and/or password in one transaction. A new password also logs the user out everywhere
+        except the session whose token hash is `keep_session`, so a crash cannot leave old sessions behind.
 
-    def create_session(self, token_hash: str, user_id: int, expires_at: str, ip: str) -> None:
+        expected_hash: change only if the stored password hash is still this one (the password was verified a
+        moment ago; an admin's reset in between wins). Returns False, changing nothing, if not (or no such
+        user). Raises LastAdmin, changing nothing, when the last admin would lose the role."""
+        with self._lock:
+            conn = self._conn
+            try:
+                row = conn.execute("SELECT role, password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+                if not row or (expected_hash is not None and row["password_hash"] != expected_hash):
+                    return False
+                if role and role != row["role"]:
+                    if row["role"] == "admin" and \
+                            conn.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0] <= 1:
+                        raise LastAdmin()
+                    conn.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+                if password_hash is not None:
+                    conn.execute("UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?",
+                                 (password_hash, int(must_change), user_id))
+                    conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", (user_id, keep_session))
+                conn.commit()
+                return True
+            except BaseException:
+                conn.rollback()
+                raise
+
+    def delete_user(self, user_id: int) -> None:
+        """Delete a user (their sessions go with it). Raises LastAdmin for the last admin."""
+        with self._lock:
+            row = self._conn.execute("SELECT role FROM users WHERE id = ?", (user_id,)).fetchone()
+            if row and row["role"] == "admin" and \
+                    self._conn.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0] <= 1:
+                raise LastAdmin()
+            self._conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+            self._conn.commit()
+
+    def create_session(self, token_hash: str, user_id: int, expires_at: str, ip: str,
+                       password_hash: Optional[str] = None) -> bool:
+        """A login session. With password_hash: only while the user's password is still that one (checked
+        and inserted in one statement), so a login verified just before a password change gets no session."""
         ts = now_iso()
-        self._execute("INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen, ip) "
-                      "VALUES (?, ?, ?, ?, ?, ?)", (token_hash, user_id, ts, expires_at, ts, ip))
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen, ip) "
+                "SELECT ?, id, ?, ?, ?, ? FROM users WHERE id = ? AND (? IS NULL OR password_hash = ?)",
+                (token_hash, ts, expires_at, ts, ip, user_id, password_hash, password_hash))
+            self._conn.commit()
+            return cur.rowcount == 1
 
     def session_user(self, token_hash: str) -> Optional[dict]:
         """The user of an unexpired session, with the session's last_seen; None if unknown or expired."""

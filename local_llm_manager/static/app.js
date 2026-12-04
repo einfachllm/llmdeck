@@ -15,7 +15,7 @@ async function api(path, opts = {}) {
     headers: opts.body ? { "Content-Type": "application/json" } : undefined,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
-  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+  if (res.status === 401 && path !== "/api/auth/login") {
     location.replace("/login");
     throw Object.assign(new Error("Login required"), { status: 401 });
   }
@@ -3176,7 +3176,7 @@ function syncJobBusy() {
   for (const id of jobBusy) state.busy.delete(id);
   jobBusy.clear();
   for (const j of jobs.values()) {
-    if (j.kind !== "pull_start" || j.done) continue;
+    if (j.kind !== "pull_start" || j.done || j.spec?.cancelled) continue;
     for (const i of j.items) {
       if (i.state === "ok" || i.state === "failed") continue;
       const m = (i.progress || "").match(/^(\d+)\/(\d+) layers/);
@@ -3194,6 +3194,7 @@ function jobItemState(j, i) {
   if (i.state === "waiting") return "waiting";
   if (i.state === "running") return j.kind === "restart" ? "restarting…" : esc(blurHostText(i.progress || "running…").slice(0, 60));
   if (i.message === "already there") return "already there";
+  if (i.cancelled) return "pulled, not started";
   const size = (i.progress || "").match(/([\d.]+) GB(?!.*GB)/)?.[1];
   return `${JOB_DONE[j.kind] ?? "done"}${(j.kind === "download" || j.kind === "copy") && size ? ` · ${size} GB` : ""}`;
 }
@@ -4230,8 +4231,15 @@ $("#btn-account").addEventListener("click", () => {
 });
 
 $("#btn-logout").addEventListener("click", async () => {
-  try { await api("/api/auth/logout", { method: "POST" }); } catch { /* go to the login page anyway */ }
-  location.replace("/login");
+  const btn = $("#btn-logout");
+  btn.disabled = true;
+  try {
+    await api("/api/auth/logout", { method: "POST" });
+    location.replace("/login");
+  } catch (e) {
+    // Not logged out (network down, hub away): say so and keep the button, the session is still valid.
+    if (e.status !== 401) $("#account-error").textContent = `Not logged out: ${e.message}. Try again.`;
+  } finally { btn.disabled = false; }
 });
 
 oneSubmit($("#form-account"), async () => {
