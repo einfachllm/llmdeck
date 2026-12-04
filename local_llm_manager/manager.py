@@ -29,6 +29,8 @@ __all__ = ["ActionError", "Manager"]
 
 
 class Manager:
+    PULL_FIRST = True  # default of .pull_first (see __init__)
+
     def __init__(self, db: Database, docker: Optional[Docker] = None, procs: Optional[ProcessRunner] = None,
                  remote_transport: Optional[httpx.AsyncBaseTransport] = None):
         self.db = db
@@ -46,6 +48,10 @@ class Manager:
         self.transfer_poll = 3.0
         # A transfer whose progress does not change for this long is considered stuck.
         self.transfer_stall = 1800.0
+        # Start / switch with an image the host does not have: pull it first as a background job (with
+        # progress, in the activity log, independent of the browser), then start. Off = the old way, where
+        # `docker run` pulls inside the start request (tests whose fake Docker has no image list).
+        self.pull_first = self.PULL_FIRST
         # Self-metrics: (action, ok/error) -> how many times since the manager started.
         self.actions: Counter = Counter()
 
@@ -455,6 +461,8 @@ class Manager:
             return result
 
     async def start(self, recipe_id: int, source: str = "user", force: bool = False) -> str:
+        if (msg := await self._pull_first(recipe_id, "start", source, force)) is not None:
+            return msg
         return await self._locked_recipe(recipe_id, lambda r: self._start(r, source, force), "start")
 
     async def stop(self, recipe_id: int, source: str = "user") -> str:
@@ -476,6 +484,12 @@ class Manager:
         return "; ".join(stopped) if stopped else msgs[0] if host_id is not None else "No other models running"
 
     async def switch(self, recipe_id: int, source: str = "user", drop_caches: bool = True) -> str:
+        """Switch to this recipe; a missing image is pulled first, while the other models keep running."""
+        if (msg := await self._pull_first(recipe_id, "switch", source, False)) is not None:
+            return msg
+        return await self._switch(recipe_id, source, drop_caches)
+
+    async def _switch(self, recipe_id: int, source: str = "user", drop_caches: bool = True) -> str:
         """Stop every other model on the same host, free memory there, then start this one.
 
         Agents on the host keep running: they use a model rather than compete with it for memory.
@@ -834,6 +848,91 @@ class Manager:
 
         return runner
 
+    # ---- pulling a missing image before a start / switch ----------------------------------------------
+
+    def _pull_job_for(self, recipe_id: int) -> Optional[dict[str, Any]]:
+        return next((j for j in self.jobs.values() if j["kind"] == "pull_start" and not j["done"]
+                     and any(i.get("recipe_id") == recipe_id for i in j["items"])), None)
+
+    async def _missing_image(self, recipe: dict) -> Optional[str]:
+        """The recipe's Docker image if its host certainly lacks it ("unknown", e.g. host offline: None,
+        and the normal start reports what is wrong)."""
+        image = (recipe.get("image") or "").strip()
+        if not self.pull_first or recipe.get("runtime", "docker") != "docker" or not image:
+            return None
+        status = await self.image_status(image, recipe["host_id"])
+        return image if status["state"] == "missing" else None
+
+    async def _pull_first(self, recipe_id: int, action: str, source: str, force: bool) -> Optional[str]:
+        """Before a start / switch whose image is not on the host: pull it as a background job and do the
+        start / switch when it is done. Returns the message for the caller, or None to go on as usual.
+
+        A pull inside the start request (`docker run` pulling on its own) showed nothing while it ran, wrote
+        nothing to the activity log until it ended, and the dashboard lost track of it when the phone went to
+        sleep or the network dropped - and a switch stopped the running models before a long pull."""
+        recipe = self._get(recipe_id)
+        verb = "starts" if action == "start" else "switches over"
+        if job := self._pull_job_for(recipe_id):
+            return f"Still pulling {job['spec']['target']} for {recipe['name']}: it {verb} when the pull is done"
+        if action == "switch" and recipe.get("kind") == "agent":
+            return None  # refused by the switch itself
+        image = await self._missing_image(recipe)
+        if not image:
+            return None
+        if action == "start":
+            # The cheap checks first: no 30 GB pull for a start that is refused anyway (port, memory, weights).
+            async with self.host_lock(recipe["host_id"]):
+                if (early := await self._preflight(self._get(recipe_id), source, force, action)) is not None:
+                    return early
+        host = self._host_name(recipe["host_id"])
+        self.db.add_event(source, "pull", True, f"{image} is not on {host} yet: pulling it first, then "
+                          f"{'starting' if action == 'start' else 'switching to'} {recipe['name']}",
+                          recipe_id, self._target(recipe))
+        item = {"recipe_id": recipe_id, "name": recipe["name"], "host_id": recipe["host_id"], "state": "waiting",
+                "message": "", "progress": "", "transfer": {"kind": "pull", "target": image, "name": ""}}
+        job: dict[str, Any] = {}
+
+        async def runner(it: dict[str, Any]) -> None:
+            await self._pull_start_runner(job)(it)
+
+        job = self._new_job("pull_start", f"Pulling {image} for {recipe['name']}", [item], runner,
+                            spec={"target": image, "name": "", "source": source, "force": force, "action": action})
+        return f"Pulling {image} on {host} first (progress at the bottom of the page): {recipe['name']} {verb} " \
+               f"when it is done"
+
+    def _pull_start_runner(self, job: dict[str, Any]):
+        """Pull the image (followed like any pull: progress, stall detection, picked up again after a hub
+        restart), then start / switch. Both ends are written to the activity log."""
+        spec = job.get("spec") or {}
+        pull = self._transfer_runner(job)
+        source, force, action = spec.get("source", "user"), spec.get("force", False), spec.get("action", "start")
+
+        async def runner(item: dict[str, Any]) -> None:
+            recipe = self._get(item["recipe_id"])
+            target, host = self._target(recipe), self._host_name(item["host_id"])
+            if not item.get("pulled"):
+                try:
+                    await pull(item)
+                except Exception as e:
+                    reason = e.message if isinstance(e, ActionError) else f"{type(e).__name__}: {e}"
+                    self.db.add_event(source, "pull", False, f"Pulling {spec['target']} on {host} failed, so "
+                                      f"{recipe['name']} was not {'started' if action == 'start' else 'switched to'}"
+                                      f": {reason}", recipe["id"], target)
+                    raise
+                item["pulled"] = True
+                self.db.add_event(source, "pull", True, f"Pulled {spec['target']} on {host}", recipe["id"], target)
+            item["state"] = "running"
+            item["progress"] = f"image pulled - {'starting' if action == 'start' else 'switching to'} {recipe['name']}"
+            self._persist(job)
+            if action == "switch":
+                item["message"] = await self._switch(recipe["id"], source)
+            else:
+                item["message"] = await self._locked_recipe(recipe["id"], lambda r: self._start(r, source, force),
+                                                            "start")
+            item["state"] = "ok"
+
+        return runner
+
     # ---- picking jobs up after a hub restart ------------------------------------------------------
 
     def resume_jobs(self) -> None:
@@ -859,6 +958,9 @@ class Manager:
                 await self._resume_copy(job, unfinished)
             elif job["kind"] == "restart":
                 runner = self._restart_runner(spec.get("source", "user"))
+                await asyncio.gather(*(self._guarded(job, i, runner) for i in unfinished))
+            elif job["kind"] == "pull_start":
+                runner = self._pull_start_runner(job)
                 await asyncio.gather(*(self._guarded(job, i, runner) for i in unfinished))
             elif spec.get("once"):
                 # download once, then copy: finish the download first, then distribute to the rest
@@ -951,6 +1053,26 @@ class Manager:
         return recipe["container_name"]
 
     async def _start(self, recipe: dict, source: str, force: bool, action: str = "start") -> str:
+        if (early := await self._preflight(recipe, source, force, action)) is not None:
+            return early
+        target = self._target(recipe)
+        ex = self._executor(recipe)
+
+        def fail(msg: str, code: int):
+            self.db.add_event(source, action, False, msg, recipe["id"], target)
+            raise ActionError(msg, code)
+
+        try:
+            text = await ex.start(self._payload(recipe))
+        except ActionError as e:
+            fail(e.message, e.status_code)
+        self.db.set_pending_start(recipe["id"], datetime.now().astimezone().isoformat(timespec="seconds"), source)
+        self.db.add_event(source, action, True, text, recipe["id"], target)
+        return text.split("\n", 1)[0]
+
+    async def _preflight(self, recipe: dict, source: str, force: bool, action: str = "start") -> Optional[str]:
+        """The checks before a start: host online, not running yet, port free, enough memory, placeholders
+        and weights. Raises (and logs) a refusal; returns a message when it is already running, else None."""
         target = self._target(recipe)
         ex = self._executor(recipe)
 
@@ -994,14 +1116,7 @@ class Manager:
 
         if uses_weights(recipe):
             await self._require_weights(recipe, fail)
-
-        try:
-            text = await ex.start(self._payload(recipe))
-        except ActionError as e:
-            fail(e.message, e.status_code)
-        self.db.set_pending_start(recipe["id"], datetime.now().astimezone().isoformat(timespec="seconds"), source)
-        self.db.add_event(source, action, True, text, recipe["id"], target)
-        return text.split("\n", 1)[0]
+        return None
 
     async def _require_weights(self, recipe: dict, fail) -> None:
         """Refuse to start a recipe whose weights have no path on its host, or whose path is not there.

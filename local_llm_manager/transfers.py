@@ -121,9 +121,11 @@ class Tasks:
         return task
 
     async def _pull(self, task: dict[str, Any], image: str) -> str:
+        layers = PullLayers()
+
         def on_line(line: str) -> None:
             if line.strip():
-                task["progress"] = line.strip()[:200]
+                task["progress"] = layers.progress(line)
 
         res = await self.docker.pull(image, on_line)
         if not res.ok:
@@ -184,6 +186,30 @@ class Tasks:
         if code != 0:
             raise RuntimeError(f"{argv[0]} download exited with {code}: {tail[-1] if tail else ''}".strip())
         return f"Downloaded {repo} to {target} ({size} GB)"
+
+
+class PullLayers:
+    """Turns `docker pull` output into "7/23 layers done · <last line>". Without a terminal, docker pull prints
+    one line per layer change ("<id>: Pulling fs layer", "...: Pull complete", "...: Already exists") but no
+    byte counts, so finished layers are the only measure of how far a pull is."""
+
+    LINE = re.compile(r"^([0-9a-f]{6,64}): (.+)$")
+    DONE = ("Pull complete", "Already exists")
+
+    def __init__(self):
+        self.seen: set[str] = set()
+        self.done: set[str] = set()
+
+    def progress(self, line: str) -> str:
+        line = line.strip()
+        if m := self.LINE.match(line):
+            layer, what = m.groups()
+            self.seen.add(layer)
+            if what.startswith(self.DONE):
+                self.done.add(layer)
+        if not self.seen:
+            return line[:200]
+        return f"{len(self.done)}/{len(self.seen)} layers done · {line}"[:200]
 
 
 def fmt_progress(done: int, total: int, rate: float) -> str:

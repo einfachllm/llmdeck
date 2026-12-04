@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Starting a model whose image is missing no longer gets lost.** The image was pulled inside the start
+  request: nothing showed what was going on, the activity log stayed empty until the end, the card fell
+  back to *Start* when a phone slept or the connection dropped, and a switch stopped the running models
+  before a long pull. Now the hub first checks the start would be allowed (port, memory, weights), then
+  pulls the image as a background job (progress as "7/23 layers", picked up again after a hub restart),
+  logs the pull and its result, and starts or switches when it is done. The card shows
+  "Pulling image… 40%" from the hub, also after a reload, and a second Start does not pull twice.
+
 ### Added
 - **Users, roles and a login page.** The browser's login popup is gone: the dashboard has its own login
   page (works on phones too) and a session cookie, with 👤 in the sidebar to change your password or log

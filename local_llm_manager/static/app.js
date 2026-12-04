@@ -1736,6 +1736,7 @@ async function runAction(key, path, okMsg, busyLabel = "Working…", opts = {}) 
     return e;
   } finally {
     state.busy.delete(key);
+    await resumeJobs();  // a start / switch may have become a pull job on the hub: show it at once
     await loadRecipes();
     loadHosts();
   }
@@ -3165,7 +3166,28 @@ const closedJobs = new Set();  // finished jobs already shown here: resumeJobs d
 let jobTimer = null;
 const JOB_ICON = { waiting: `<span class="muted" title="Waiting for this host">⏸</span>`, running: "⏳",
   ok: `<span class="ok">✓</span>`, failed: `<span class="bad">✗</span>` };
-const JOB_DONE = { restart: "started", pull: "pulled", download: "done", copy: "copied" };
+const JOB_DONE = { restart: "started", pull: "pulled", download: "done", copy: "copied", pull_start: "started" };
+
+// Images the hub pulls before a start / switch run as server jobs. Their cards show it from the job list,
+// so the state survives a reload, a phone going to sleep or a dropped connection.
+const jobBusy = new Set();
+function syncJobBusy() {
+  const before = [...jobBusy].map((id) => `${id}:${state.busy.get(id)}`).join();
+  for (const id of jobBusy) state.busy.delete(id);
+  jobBusy.clear();
+  for (const j of jobs.values()) {
+    if (j.kind !== "pull_start" || j.done) continue;
+    for (const i of j.items) {
+      if (i.state === "ok" || i.state === "failed") continue;
+      const m = (i.progress || "").match(/^(\d+)\/(\d+) layers/);
+      const pct = m && Number(m[2]) ? ` ${Math.round((100 * Number(m[1])) / Number(m[2]))}%` : "";
+      state.busy.set(i.recipe_id, i.pulled ? "Starting…" : `Pulling image…${pct}`);
+      jobBusy.add(i.recipe_id);
+    }
+  }
+  const after = [...jobBusy].map((id) => `${id}:${state.busy.get(id)}`).join();
+  if (before !== after) renderRecipes();
+}
 
 function jobItemState(j, i) {
   if (i.state === "failed") return "failed";
@@ -3267,6 +3289,7 @@ $("#btn-download-weights").addEventListener("click", () =>
   openTransfer({ kind: "download" }, state.hosts.filter((h) => h.online).map((h) => h.id)));
 
 function renderJobs() {
+  syncJobBusy();
   $("#jobs").innerHTML = [...jobs.values()].map((j) => {
     const done = j.items.filter((i) => i.state === "ok" || i.state === "failed").length;
     return `<div class="job" data-job="${esc(j.id)}">
