@@ -600,8 +600,12 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         if role and route is not None and not auth.allowed(role, request.method, route.path):
             raise HTTPException(403, "Only admins can do this")
 
+    # FastAPI 0.165+ turns on native OTel telemetry when opentelemetry is installed. Its logger
+    # helper calls logging.getLogger(name, version, provider, ...) which Python < 3.14 rejects.
+    # This app has its own /metrics sink; no framework tracing is wanted here.
     app = FastAPI(title="Local LLM Manager", version=__version__, lifespan=lifespan,
-                  dependencies=[Depends(authorize)])
+                  dependencies=[Depends(authorize)],
+                  telemetry={"tracing": False, "metrics": False, "logs": False, "operation_spans": False})
     app.state.db, app.state.manager, app.state.scheduler = db, manager, scheduler
     app.state.health = health
     app.state.metrics = Sink()
