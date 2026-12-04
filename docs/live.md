@@ -42,9 +42,9 @@ is marked with `~` so you can tell it apart from an exact count.
 ## How the speed is measured
 
 Completion tokens are counted from the streamed response chunks (or the server's `usage` total when
-it reports one) and divided by the sampling interval. The number on a card is a recent rate, not a
-lifetime average — it responds quickly to load, like the `/metrics` sparkline on a model card. A
-prompt that fails has no token speed.
+it reports one) and divided by the time from the first to the last token. That includes thinking and
+answer tokens. The pause after the last token (before `usage` / `[DONE]`) is not counted, so a card
+does not fall to a bogus 0.6 tok/s at the end. A prompt that fails has no token speed.
 
 Every agent (up to 128) starts at once; there is no throttle setting. Speed readings are smoothed
 with a short moving average and the sparkline is a curve, so the chart moves gently instead of

@@ -153,6 +153,43 @@ def test_all_agents_start_at_once():
         srv.shutdown()
 
 
+def test_tps_ignores_the_pause_before_done():
+    """A slow usage/[DONE] chunk must not turn a fast answer into 0.6 tok/s."""
+
+    class PausedModel(FakeModel):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(n)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            words = ["token"] * 40  # 40 chunks, all produced quickly
+            for word in words:
+                chunk = {"choices": [{"delta": {"content": word + " "}}]}
+                self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+            self.wfile.flush()
+            time.sleep(1.0)  # engine thinks before finishing; old code counted this into tps
+            self.wfile.write(b'data: {"choices":[{"delta":{},"finish_reason":"stop"}],'
+                             b'"usage":{"completion_tokens":40,"prompt_tokens":5}}\n\n')
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), PausedModel)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    async def observe():
+        body = {"endpoint": f"http://127.0.0.1:{srv.server_address[1]}/v1", "model": "m", "prompts": ["x"]}
+        events = [e async for e in playground.run(body)]
+        done = [e for e in events if e.startswith("event: done")][-1]
+        return json.loads(done.split("data: ", 1)[1])["prompts"][0]
+
+    try:
+        row = asyncio.run(observe())
+        assert row["tokens"] == 40 and row["tps"] is not None and row["tps"] > 20, row
+    finally:
+        srv.shutdown()
+
+
 def test_ttft_prefill_and_final_tps():
     """Every finished agent has a tok/s, TTFT and prefill tokens, even a very short answer."""
     class UsageModel(FakeModel):
@@ -280,6 +317,9 @@ def test_validate_bounds_and_endpoint_normalisation():
     with pytest.raises(ValueError, match="max_tokens"):
         playground.validate({"endpoint": "http://x/v1", "model": "m", "prompts": ["x"],
                              "max_tokens": 99999})
+    # Large-context engines (the 8126 field in the dashboard) are allowed.
+    assert playground.validate({"endpoint": "http://x/v1", "model": "m", "prompts": ["x"],
+                                "max_tokens": 8126})[3] == 8126
 
 
 def test_api_streams_progress_and_done(client, model_server):

@@ -39,6 +39,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   get an estimated prompt-token count (shown with `~`) instead of a blank `… tok` / `0.0`.
 - **Live playground: optional thinking display.** Reasoning tokens now have their own field on each
   card; the **💭 Thinking** button shows or hides them. Token speed still counts thinking + answer.
+- **Fixed wrong per-agent tok/s (e.g. 0.6 for a 500-token answer).** Speed is now tokens produced
+  divided by the time from first to last token; the pause before `usage` / `[DONE]` no longer drags
+  it down, and a rolling window no longer collapses to zero when generation ends. Verified against
+  a real 6-agent run: all agents reported their true ~55–60 tok/s. `max_tokens` now accepts up to
+  32768 (large-context engines such as the 8126 field no longer fail).
 - New example recipe `qwen4-35b-a3b-sglang.yaml`: Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter on
   SGLang — fp8 indexer, flashinfer linear-attention prefill/decode, DFLASH block verification, the
   `qwen4` reasoning and tool parsers. Model and drafter are two registered weights entries mounted

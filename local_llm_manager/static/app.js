@@ -374,7 +374,7 @@ async function runLive() {
   const prompt = $("#live-prompts").value.trim();
   if (!prompt) { toast("Enter a prompt", "bad"); return; }
   const agents = Math.max(1, Math.min(128, Number($("#live-agents").value) || 8));
-  const maxTokens = Math.max(1, Math.min(4096, Number($("#live-maxtokens").value) || 256));
+  const maxTokens = Math.max(1, Math.min(32768, Number($("#live-maxtokens").value) || 256));
   const prompts = Array.from({ length: agents }, () => prompt);  // same prompt for every agent
   live.rows = prompts.map((p, index) => ({ index, prompt: p, output: "", tokens: 0, tps: null, finished: false, error: null, elapsed: 0 }));
   live.history = [];

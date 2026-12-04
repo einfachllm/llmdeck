@@ -20,7 +20,7 @@ import httpx
 # Bounds so a paste in the browser cannot turn a run into an unbounded fan-out / memory hog.
 MAX_PROMPTS = 128
 MAX_PROMPT_CHARS = 8000
-MAX_TOKENS = 4096
+MAX_TOKENS = 32768  # engines with very large contexts (e.g. 8126 in the dashboard) need this
 MAX_OUTPUT_CHARS = 20000
 # Every agent runs at once; cap the HTTP connection pool instead of throttling requests.
 MAX_CONNECTIONS = 256
@@ -68,6 +68,7 @@ class RunState:
         self.output: list[str] = []       # normal answer text
         self.reasoning: list[str] = []    # engine "thinking" tokens (reasoning_content), kept separate
         self.tokens = 0
+        self._last_token_at: Optional[float] = None  # time the newest token arrived
         self.tps: Optional[float] = None
         self.usage_tokens: Optional[int] = None
         # Engines that stream without a usage chunk never report prompt_tokens. Estimate from the
@@ -98,17 +99,25 @@ class RunState:
         self.chars += len(text)
         # tok/s covers both thinking and answer tokens - that is what the engine actually produces.
         self.tokens += token_count(text)
+        self._last_token_at = now
 
     def sample(self, now: float) -> None:
-        """Recompute tok/s over the window since the last progress sample, smoothed with an EMA."""
-        last_time, last_tokens = self._last_sample
-        dt = now - last_time
-        if dt >= MIN_COMPLETION_WINDOW:
-            rate = max(0, self.tokens - last_tokens) / dt
-            self.tps = round(rate if self.tps is None else self.tps + TPS_SMOOTHING * (rate - self.tps), 1)
-            if self.tps and (self.peak_tps is None or self.tps > self.peak_tps):
-                self.peak_tps = self.tps
-            self._last_sample = (now, self.tokens)
+        """Cumulative tok/s: tokens produced so far / time since the first token.
+
+        A rolling window over the last sample would report ~0 once generation pauses at the end,
+        which showed as a bogus 0.6 tok/s on a card that had actually produced 500+ tokens in 10 s.
+        """
+        if self.first_token_at is None or self.tokens <= 1:
+            return
+        end = self._last_token_at if self._last_token_at is not None else now
+        span = end - self.first_token_at
+        if span <= 0:
+            return
+        rate = self.tokens / span
+        # EMA toward the cumulative rate: smooth jitter without ever falling to 0 at the end.
+        self.tps = round(rate if self.tps is None else self.tps + TPS_SMOOTHING * (rate - self.tps), 1)
+        if self.tps and (self.peak_tps is None or self.tps > self.peak_tps):
+            self.peak_tps = self.tps
 
     def finish(self, now: float) -> None:
         """Finalise metrics: speed over the whole generation, not the last (possibly empty) slice."""
@@ -119,9 +128,10 @@ class RunState:
             self.tps = None
             self.ttft = None
         elif self.tokens:
-            # Average over the active generation window. A very short answer still gets a number.
-            span = (now - self.first_token_at) if self.first_token_at is not None else self.elapsed
-            span = max(span, 0.05)
+            # Active generation window: first token to LAST token, not to [DONE]/usage, which arrive
+            # afterwards and would drag the rate down (the 0.6 tok/s bug).
+            end = self._last_token_at if self._last_token_at is not None else now
+            span = max(end - self.first_token_at, 0.05) if self.first_token_at is not None else self.elapsed
             self.tps = round(self.tokens / span, 1)
         else:
             self.tps = 0.0
