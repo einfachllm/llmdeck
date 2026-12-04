@@ -4,7 +4,7 @@ Model weights are big (often 20-200 GB) and must be on the machine that runs the
 tab keeps track of where each model is on each machine, finds weights that are already there, downloads
 new ones from Hugging Face and copies them from machine to machine over your own network.
 
-![Weights tab: one row per model, one column per host, and what was found on the hosts](screenshots/weights-dark.png)
+![Weights tab: one row per model, one column per host, and what was found on the hosts](screenshots/weights-light.png)
 
 ## One row per model, one column per host
 

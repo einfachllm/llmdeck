@@ -60,20 +60,20 @@ All built-in engines serve an OpenAI-compatible API, so your apps don't care whi
 
 | Live playground: tok/s per agent | Weights on every host |
 |---|---|
-| ![Live playground](docs/screenshots/live-playground-dark.png) | ![Weights](docs/screenshots/weights-dark.png) |
+| ![Live playground](docs/screenshots/live-playground-light.png) | ![Weights](docs/screenshots/weights-light.png) |
 
 | Hosts graph with live metrics | Add a recipe: paste YAML or a script |
 |---|---|
-| ![Hosts](docs/screenshots/hosts-dark.png) | ![Add a recipe](docs/screenshots/add-recipe-dark.png) |
+| ![Hosts](docs/screenshots/hosts-light.png) | ![Add a recipe](docs/screenshots/add-recipe-light.png) |
 
 <details>
 <summary>More screenshots</summary>
 
 | Recipe editor with command preview | Schedules & timeline |
 |---|---|
-| ![Recipe editor](docs/screenshots/recipe-editor-dark.png) | ![Schedules](docs/screenshots/schedules-dark.png) |
+| ![Recipe editor](docs/screenshots/recipe-editor-light.png) | ![Schedules](docs/screenshots/schedules-light.png) |
 
-These screenshots use the **🙈 Blur** toggle, which hides host names and IPs for screen shares.
+The **🙈 Blur** toggle hides host names and IPs, which is handy for screen shares.
 </details>
 
 ## Made for setups like these

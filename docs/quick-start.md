@@ -89,7 +89,7 @@ and restart the service.
     the script with bash in a restricted mode that only records the `docker run` / server command;
     nothing is started. This is not a sandbox - see
     [SECURITY.md](https://github.com/einfachllm/local-llm-manager/blob/main/SECURITY.md).
-    ![Add a recipe dialog](screenshots/add-recipe-dark.png)
+    ![Add a recipe dialog](screenshots/add-recipe-light.png)
 
 3. **Import**, check the fields and the command preview, then **Save**.
 4. Click **Start** on the new card. The status goes from *starting* to *loading* to *ready*; the running
