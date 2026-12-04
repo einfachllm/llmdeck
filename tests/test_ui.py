@@ -288,7 +288,7 @@ def test_live_tab_contract(app_js):
     html = INDEX_HTML.read_text()
     assert 'data-tab="live"' in html and 'id="tab-live"' in html
     for element in ("live-model", "live-endpoint", "live-prompts", "live-maxtokens", "live-agents",
-                    "live-agents-hint", "btn-live-run",
+                    "live-agents-hint", "btn-live-run", "btn-live-thinking",
                     "btn-live-stop", "btn-live-example", "live-status", "live-cards", "live-empty",
                     "live-total-tps", "live-total-tokens", "live-elapsed", "live-ttft", "live-prefill",
                     "live-per-agent", "live-running", "live-spark-line", "live-spark-area", "live-capture"):
@@ -302,6 +302,8 @@ def test_live_tab_contract(app_js):
     assert '#live-concurrency' not in app_js and 'concurrency }' not in app_js
     assert 'TTFT ${ttft}' in app_js and 'live-prefill' in app_js  # per-agent TTFT/prefill
     assert 'prompt_estimated ? "~"' in app_js  # estimated prefill is marked with ~
+    assert 'live.showThinking && row.reasoning' in app_js  # thinking toggle, separate from the answer
+    assert '.live-thinking' in STYLE_CSS.read_text()
     assert 'smoothPath' in app_js and 'live-spark-area' in app_js  # smooth, filled chart
     assert 'event === "progress"' in app_js
     assert 'event === "done"' in app_js and 'live.controller.abort()' in app_js

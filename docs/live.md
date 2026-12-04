@@ -15,6 +15,10 @@ model or an engine setting quickly — not for logging your agents' traffic.
 4. Choose how many **agents** to open (1–128). All of them start at once and run the same prompt,
    then press **▶ Run agents**.
 
+Reasoning models stream their thinking in `reasoning_content` and the answer in `content`. The
+**💭 Thinking** button shows or hides the thinking text on each card; tok/s always counts both, so the
+speed stays honest. Thinking is hidden by default.
+
 Every agent is one OpenAI-compatible streaming chat completion. While the
 answers stream in, each card shows its prompt, its latest tokens/second, the tokens generated so far
 and the elapsed time. A failed request shows its error on the card instead of stopping the others.

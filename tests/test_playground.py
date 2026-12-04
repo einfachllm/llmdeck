@@ -193,6 +193,40 @@ def test_ttft_prefill_and_final_tps():
         srv.shutdown()
 
 
+def test_thinking_is_separate_from_answer():
+    """reasoning_content goes into its own field; tok/s still counts thinking + answer."""
+
+    class ThinkingModel(FakeModel):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(n)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for field, word in (("reasoning_content", "Let me think. "), ("content", "The answer. ")):
+                chunk = {"choices": [{"delta": {field: word}}]}
+                self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+                self.wfile.flush()
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), ThinkingModel)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    async def observe():
+        body = {"endpoint": f"http://127.0.0.1:{srv.server_address[1]}/v1", "model": "m", "prompts": ["x"]}
+        events = [e async for e in playground.run(body)]
+        done = [e for e in events if e.startswith("event: done")]
+        return json.loads(done[-1].split("data: ", 1)[1])
+
+    try:
+        row = asyncio.run(observe())["prompts"][0]
+        assert "think" in row["reasoning"] and "think" not in row["output"]
+        assert "answer" in row["output"] and row["tokens"] > 0
+    finally:
+        srv.shutdown()
+
+
 def test_prefill_is_estimated_when_server_omits_usage():
     """Engines that stream without a usage chunk still get a (marked) prefill value."""
     srv = ThreadingHTTPServer(("127.0.0.1", 0), ConcurrentModel)

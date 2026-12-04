@@ -276,7 +276,7 @@ const LIVE_EXAMPLES = [
   "What is the capital of France?",
   "List three uses of a local LLM, briefly.",
 ];
-const live = { rows: [], running: false, controller: null, history: [], selected: "" };
+const live = { rows: [], running: false, controller: null, history: [], selected: "", showThinking: false };
 
 const LIVE_MODELS = () => state.recipes.filter((r) => kindOf(r) === "model" && RUNNING.includes(r.status));
 
@@ -306,7 +306,8 @@ function liveRow(row) {
     <div class="live-card-head"><span class="live-card-num mono">AGENT ${String(n).padStart(3, "0")}</span>
       <span class="live-card-speed mono">${tps}<small> tok/s</small></span></div>
     <div class="live-prompt" title="${esc(row.prompt)}">${esc(row.prompt)}</div>
-    <pre class="live-output">${esc(row.output || (row.error ? "" : "…"))}${row.error ? `\n<span class="live-error">${esc(row.error)}</span>` : ""}</pre>
+    ${live.showThinking && row.reasoning ? `<pre class="live-thinking" title="The model's reasoning tokens (not part of the answer)">${esc(row.reasoning)}</pre>` : ""}
+    <pre class="live-output">${esc(row.output || (row.error || (live.showThinking && row.reasoning) ? "" : "…"))}${row.error ? `\n<span class="live-error">${esc(row.error)}</span>` : ""}</pre>
     <div class="live-card-foot mono"><span>${row.tokens || 0} tok</span><span>TTFT ${ttft}</span><span>prefill ${ptok} tok</span><span>${row.elapsed || 0}s</span></div>
   </article>`;
 }
@@ -441,6 +442,13 @@ $("#live-model").addEventListener("change", (ev) => { live.selected = ev.target.
 $("#btn-live-run").addEventListener("click", runLive);
 $("#btn-live-stop").addEventListener("click", stopLive);
 $("#btn-live-example").addEventListener("click", () => { $("#live-prompts").value = LIVE_EXAMPLES[0]; });
+$("#btn-live-thinking").addEventListener("click", () => {
+  live.showThinking = !live.showThinking;
+  const b = $("#btn-live-thinking");
+  b.textContent = live.showThinking ? "💭 Thinking: on" : "💭 Thinking: off";
+  b.setAttribute("aria-pressed", String(live.showThinking));
+  renderLiveCards();
+});
 
 /* Machines asking to be added (DGXM_HUB_URL on that machine): approve only if the codes match. */
 function renderJoinRequests() {

@@ -37,6 +37,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   box on the card; now there is nothing to see until the mute expires.
 - **Live playground: prefill always has a value.** Engines that stream without a `usage` chunk now
   get an estimated prompt-token count (shown with `~`) instead of a blank `… tok` / `0.0`.
+- **Live playground: optional thinking display.** Reasoning tokens now have their own field on each
+  card; the **💭 Thinking** button shows or hides them. Token speed still counts thinking + answer.
 - New example recipe `qwen4-35b-a3b-sglang.yaml`: Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter on
   SGLang — fp8 indexer, flashinfer linear-attention prefill/decode, DFLASH block verification, the
   `qwen4` reasoning and tool parsers. Model and drafter are two registered weights entries mounted

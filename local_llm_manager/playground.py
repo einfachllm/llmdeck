@@ -65,7 +65,8 @@ class RunState:
     def __init__(self, index: int, prompt: str):
         self.index = index
         self.prompt = prompt
-        self.output: list[str] = []
+        self.output: list[str] = []       # normal answer text
+        self.reasoning: list[str] = []    # engine "thinking" tokens (reasoning_content), kept separate
         self.tokens = 0
         self.tps: Optional[float] = None
         self.usage_tokens: Optional[int] = None
@@ -83,7 +84,7 @@ class RunState:
         self.chars = 0
         self.peak_tps: Optional[float] = None
 
-    def add(self, text: str, now: float) -> None:
+    def add(self, text: str, now: float, reasoning: bool = False) -> None:
         if not text:
             return
         if self.first_token_at is None:
@@ -92,9 +93,11 @@ class RunState:
         room = MAX_OUTPUT_CHARS - self.chars
         if room <= 0:
             return
-        self.output.append(text[:room])
-        self.chars += len(text[:room])
-        self.tokens += token_count(text[:room])
+        text = text[:room]
+        (self.reasoning if reasoning else self.output).append(text)
+        self.chars += len(text)
+        # tok/s covers both thinking and answer tokens - that is what the engine actually produces.
+        self.tokens += token_count(text)
 
     def sample(self, now: float) -> None:
         """Recompute tok/s over the window since the last progress sample, smoothed with an EMA."""
@@ -130,6 +133,7 @@ class RunState:
             "index": self.index,
             "prompt": self.prompt,
             "output": "".join(self.output),
+            "reasoning": "".join(self.reasoning),
             "tokens": tokens,
             "tps": self.tps,
             "ttft": self.ttft,
@@ -216,10 +220,14 @@ async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt:
                 if not choices:
                     continue
                 delta = choices[0].get("delta") or {}
-                text = delta.get("content") or ""
-                if not text and isinstance(delta.get("reasoning_content"), str):
-                    text = delta["reasoning_content"]
-                state.add(text, time.monotonic())
+                now = time.monotonic()
+                # Stream both fields when present: thinking and answer can arrive in the same chunk.
+                content = delta.get("content") or ""
+                reasoning = delta.get("reasoning_content") or ""
+                if isinstance(reasoning, str) and reasoning:
+                    state.add(reasoning, now, reasoning=True)
+                if isinstance(content, str) and content:
+                    state.add(content, now)
     except httpx.HTTPError as e:
         state.error = str(e)[:300]
     except (ValueError, KeyError, TypeError) as e:
