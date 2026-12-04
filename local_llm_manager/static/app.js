@@ -15,6 +15,10 @@ async function api(path, opts = {}) {
     headers: opts.body ? { "Content-Type": "application/json" } : undefined,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+    location.replace("/login");
+    throw Object.assign(new Error("Login required"), { status: 401 });
+  }
   if (res.status === 204) return null;
   const text = await res.text();
   let data = text;
@@ -71,7 +75,7 @@ function fmtHub(d, opts) {
 /* ---------------- tabs ---------------- */
 
 const TAB_TITLES = { recipes: "Recipes", schedules: "Schedules", activity: "Activity",
-                     hosts: "Hosts", images: "Images", models: "Weights" };
+                     hosts: "Hosts", images: "Images", models: "Weights", users: "Users" };
 
 function setNav(open) {
   $("#sidebar").classList.toggle("open", open);
@@ -93,6 +97,7 @@ $$(".tab").forEach((btn) => btn.addEventListener("click", () => {
   if (state.tab === "hosts") renderHosts();
   if (state.tab === "images") loadImages();
   if (state.tab === "models") loadWeights();
+  if (state.tab === "users") loadUsers();
 }));
 
 $("#btn-nav").addEventListener("click", () => setNav(!$("#sidebar").classList.contains("open")));
@@ -4139,7 +4144,7 @@ $("#images").addEventListener("click", async (ev) => {
 
 /* ---------------- keyboard shortcuts ---------------- */
 
-const TAB_KEYS = { "1": "recipes", "2": "schedules", "3": "activity", "4": "hosts", "5": "images", "6": "models" };
+const TAB_KEYS = { "1": "recipes", "2": "schedules", "3": "activity", "4": "hosts", "5": "images", "6": "models", "7": "users" };
 const CARD_KEYS = { s: "start", x: "stop", r: "restart", l: "logs", e: "edit" };
 
 document.addEventListener("keydown", (ev) => {
@@ -4162,12 +4167,13 @@ document.addEventListener("keydown", (ev) => {
     return;
   }
   if (card && (ev.key === "Enter" || ev.key === " ")) { openDrawer(Number(card.dataset.id)); ev.preventDefault(); return; }
+  if (TAB_KEYS[k] === "users" && state.me?.role !== "admin") return;
   if (TAB_KEYS[k]) { $(`.tab[data-tab="${TAB_KEYS[k]}"]`).click(); ev.preventDefault(); return; }
   if (k === "/") { $('.tab[data-tab="recipes"]').click(); $("#recipe-search").focus(); ev.preventDefault(); return; }
-  if (k === "i" && state.tab === "recipes") { $("#btn-add-recipe").click(); ev.preventDefault(); return; }
+  if (k === "i" && state.tab === "recipes") { if (state.me?.role !== "admin") return; $("#btn-add-recipe").click(); ev.preventDefault(); return; }
   if (k === "t") { $("#btn-theme").click(); return; }
   if (k === "b") { $("#btn-blur").click(); return; }
-  if (k === "?") { toast("Shortcuts: 1–6 tabs · / search · i add a recipe · arrows move between cards · Enter details · s start, x stop, r restart, l logs, e edit on the focused card · t theme · b blur"); return; }
+  if (k === "?") { toast("Shortcuts: 1–7 tabs · / search · i add a recipe · arrows move between cards · Enter details · s start, x stop, r restart, l logs, e edit on the focused card · t theme · b blur"); return; }
 });
 // Esc peels the top layer: overflow menu, drawer, filter popover (dialogs handle their own Esc).
 document.addEventListener("keydown", (ev) => {
@@ -4178,9 +4184,118 @@ document.addEventListener("keydown", (ev) => {
   $("#btn-filters").setAttribute("aria-expanded", "false");
 });
 
+/* ---------------- account and users ---------------- */
+
+// Who is logged in (GET /api/auth/me). Members get body.role-member, which hides admin-only buttons;
+// the hub refuses those actions for members either way.
+async function loadMe() {
+  state.me = await api("/api/auth/me");
+  document.body.classList.toggle("role-member", state.me.role !== "admin");
+  $("#btn-account").classList.toggle("hidden", !state.me.login_required);
+  $("#account-name").textContent = state.me.username ?? "";
+}
+
+$("#btn-account").addEventListener("click", () => {
+  const form = $("#form-account");
+  form.reset();
+  $("#account-error").textContent = "";
+  $("#account-user").textContent = state.me.username;
+  $("#account-role").textContent = state.me.role;
+  $("#account-role").className = `role-badge ${state.me.role}`;
+  $("#dlg-account").showModal();
+});
+
+$("#btn-logout").addEventListener("click", async () => {
+  try { await api("/api/auth/logout", { method: "POST" }); } catch { /* go to the login page anyway */ }
+  location.replace("/login");
+});
+
+oneSubmit($("#form-account"), async () => {
+  const f = $("#form-account").elements;
+  if (f.new_password.value !== f.repeat.value) { $("#account-error").textContent = "The new passwords differ"; return; }
+  try {
+    await api("/api/auth/password", { method: "PUT",
+      body: { current_password: f.current_password.value, new_password: f.new_password.value } });
+    $("#dlg-account").close();
+    toast("Password changed. Your other devices are logged out.", "ok");
+  } catch (e) { $("#account-error").textContent = e.message; }
+});
+
+async function loadUsers() {
+  const open = !state.me?.login_required;
+  $("#users-open-hint").classList.toggle("hidden", !open);
+  let users = [];
+  try { users = await api("/api/users"); } catch (e) { toast(e.message, "bad"); return; }
+  state.users = users;
+  $("#users-table").innerHTML = `<thead><tr><th>User</th><th>Role</th><th>Last login</th><th>Added</th><th></th></tr></thead>
+    <tbody>${users.map((u) => `<tr>
+      <td><b>${esc(u.username)}</b>${u.username === state.me?.username ? ' <span class="muted">(you)</span>' : ""}</td>
+      <td><span class="role-badge ${esc(u.role)}">${esc(u.role)}</span></td>
+      <td>${u.last_login ? fmtTime(u.last_login) : '<span class="muted">never</span>'}</td>
+      <td>${fmtTime(u.created_at)}</td>
+      <td class="actions"><button class="btn small" data-user="${u.id}">Edit</button></td>
+    </tr>`).join("") || '<tr><td colspan="5" class="muted">No users yet.</td></tr>'}</tbody>`;
+}
+
+function openUser(user) {
+  const form = $("#form-user");
+  form.reset();
+  delete form.dataset.dirty;
+  form.dataset.id = user?.id ?? "";
+  $("#user-error").textContent = "";
+  $("#user-title").textContent = user ? `Edit ${user.username}` : "Add user";
+  form.elements.username.value = user?.username ?? "";
+  form.elements.username.readOnly = !!user;
+  // The first user must be an admin: adding it turns on the login.
+  form.elements.role.value = user?.role ?? (state.users?.length ? "member" : "admin");
+  form.elements.password.required = !user;
+  $("#user-pw-label").textContent = user ? "New password (leave empty to keep)" : "Password";
+  $("#user-pw-hint").textContent = user ? "At least 12 characters. A new password logs this user out everywhere."
+                                        : "At least 12 characters. Give it to the user, who can change it under 👤 in the sidebar.";
+  $("#btn-user-delete").classList.toggle("hidden", !user || user.username === state.me?.username);
+  $("#dlg-user").showModal();
+}
+
+$("#btn-new-user").addEventListener("click", () => openUser(null));
+$("#users-table").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-user]");
+  if (b) openUser(state.users.find((u) => u.id === Number(b.dataset.user)));
+});
+
+oneSubmit($("#form-user"), async () => {
+  const form = $("#form-user");
+  const f = form.elements;
+  const id = form.dataset.id;
+  const firstUser = !id && !state.me?.login_required;
+  try {
+    if (id) {
+      await api(`/api/users/${id}`, { method: "PUT", body: { role: f.role.value, password: f.password.value || null } });
+    } else {
+      await api("/api/users", { method: "POST", body: { username: f.username.value, password: f.password.value, role: f.role.value } });
+    }
+    $("#dlg-user").close();
+    if (firstUser) { location.replace("/login"); return; }  // the login is on from now on
+    await loadMe();  // your own role may have changed
+    if (state.me.role !== "admin") { $('.tab[data-tab="recipes"]').click(); return; }
+    loadUsers();
+  } catch (e) { $("#user-error").textContent = e.message; }
+});
+
+$("#btn-user-delete").addEventListener("click", async () => {
+  const id = $("#form-user").dataset.id;
+  const user = state.users.find((u) => u.id === Number(id));
+  if (!user || !confirm(`Delete ${user.username}? They are logged out at once.`)) return;
+  try {
+    await api(`/api/users/${id}`, { method: "DELETE" });
+    $("#dlg-user").close();
+    loadUsers();
+  } catch (e) { $("#user-error").textContent = e.message; }
+});
+
 /* ---------------- boot ---------------- */
 
 async function boot() {
+  await loadMe();
   state.meta = await api("/api/meta");
   $("#hub-version").textContent = state.meta.version ? `v${state.meta.version}` : "";
   $("#hub-tz").textContent = state.meta.timezone ? `: ${state.meta.timezone}` : "";

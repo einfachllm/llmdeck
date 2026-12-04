@@ -6,6 +6,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Users, roles and a login page.** The browser's login popup is gone: the dashboard has its own login
+  page (works on phones too) and a session cookie, with 👤 in the sidebar to change your password or log
+  out. Admins manage people under **Users**; **members** see everything and start, stop, restart and
+  switch models, but cannot edit anything. The activity log says who started or stopped a model
+  (`user:alice`). `DGXM_USER` / `DGXM_PASSWORD` become the first admin, so existing logins keep working;
+  scripts can keep using HTTP Basic auth.
+
 ## [0.5.1] - 2026-12-03
 
 ### Changed

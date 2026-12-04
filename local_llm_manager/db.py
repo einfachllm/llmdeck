@@ -129,11 +129,32 @@ CREATE TABLE IF NOT EXISTS jobs (
     json     TEXT NOT NULL,
     updated  TEXT NOT NULL
 );
+
+-- Dashboard users (auth.py). No users = no login (the dashboard is open, see request_guard).
+-- password_hash '' = no local password (reserved for single sign-on users).
+CREATE TABLE IF NOT EXISTS users (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    username       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash  TEXT NOT NULL DEFAULT '',
+    role           TEXT NOT NULL DEFAULT 'member',   -- admin | member
+    created_at     TEXT NOT NULL,
+    last_login     TEXT
+);
+
+-- Login sessions (the dashboard's cookie). Only a SHA-256 of the token is stored.
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash  TEXT PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at  TEXT NOT NULL,
+    expires_at  TEXT NOT NULL,
+    last_seen   TEXT NOT NULL,
+    ip          TEXT NOT NULL DEFAULT ''
+);
 """
 
 # Stored in SQLite's user_version pragma so a future migration pass can tell which databases
 # already have the current layout. Bump when the schema (not just a column) changes.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 RECIPE_FIELDS = (
     "name", "description", "framework", "image", "model", "container_name", "host_port",
@@ -345,6 +366,7 @@ class Database:
         cutoff = (datetime.now().astimezone() - timedelta(days=self.retention_days)).isoformat(timespec="seconds")
         self._conn.execute("DELETE FROM events WHERE ts < ?", (cutoff,))
         self._conn.execute("DELETE FROM start_times WHERE ts < ?", (cutoff,))
+        self._conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now_iso(),))
 
     def _query(self, sql: str, params: tuple = ()) -> list[dict]:
         with self._lock:
@@ -626,6 +648,67 @@ class Database:
 
     def delete_job(self, job_id: str) -> None:
         self._execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+
+    # ---- users and login sessions -----------------------------------------
+
+    USER_COLUMNS = "id, username, role, created_at, last_login"
+
+    def has_users(self) -> bool:
+        return bool(self._query("SELECT 1 FROM users LIMIT 1"))
+
+    def list_users(self) -> list[dict]:
+        """All users, without password hashes."""
+        return self._query(f"SELECT {self.USER_COLUMNS} FROM users ORDER BY username COLLATE NOCASE")
+
+    def get_user(self, user_id: int) -> Optional[dict]:
+        rows = self._query(f"SELECT {self.USER_COLUMNS} FROM users WHERE id = ?", (user_id,))
+        return rows[0] if rows else None
+
+    def get_user_login(self, username: str) -> Optional[dict]:
+        """The user with this name (any case), including the password hash - for checking a login only."""
+        rows = self._query(f"SELECT {self.USER_COLUMNS}, password_hash FROM users WHERE username = ?", (username,))
+        return rows[0] if rows else None
+
+    def count_admins(self) -> int:
+        return self._query("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")[0]["n"]
+
+    def create_user(self, username: str, password_hash: str, role: str) -> int:
+        return self._execute("INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, ?, ?)",
+                             (username, password_hash, role, now_iso()))
+
+    def set_user_role(self, user_id: int, role: str) -> None:
+        self._execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+
+    def set_user_password(self, user_id: int, password_hash: str) -> None:
+        self._execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, user_id))
+
+    def record_login(self, user_id: int) -> None:
+        self._execute("UPDATE users SET last_login = ? WHERE id = ?", (now_iso(), user_id))
+
+    def delete_user(self, user_id: int) -> None:
+        self._execute("DELETE FROM users WHERE id = ?", (user_id,))  # sessions go with it (cascade)
+
+    def create_session(self, token_hash: str, user_id: int, expires_at: str, ip: str) -> None:
+        ts = now_iso()
+        self._execute("INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen, ip) "
+                      "VALUES (?, ?, ?, ?, ?, ?)", (token_hash, user_id, ts, expires_at, ts, ip))
+
+    def session_user(self, token_hash: str) -> Optional[dict]:
+        """The user of an unexpired session, with the session's last_seen; None if unknown or expired."""
+        rows = self._query(
+            "SELECT u.id, u.username, u.role, s.last_seen AS session_seen FROM sessions s "
+            "JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?", (token_hash, now_iso()))
+        return rows[0] if rows else None
+
+    def touch_session(self, token_hash: str) -> None:
+        self._execute("UPDATE sessions SET last_seen = ? WHERE token_hash = ?", (now_iso(), token_hash))
+
+    def delete_session(self, token_hash: str) -> None:
+        self._execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+    def delete_user_sessions(self, user_id: int, keep: str = "") -> None:
+        """Log a user out everywhere, except the session with token hash `keep` (the one in use)."""
+        self._execute("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", (user_id, keep))
 
     # ---- events --------------------------------------------------------
 

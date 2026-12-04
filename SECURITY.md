@@ -56,7 +56,13 @@ Local LLM Manager is built to **run arbitrary containers and processes** on the 
 
 What the hub does to protect the dashboard:
 
-- HTTP Basic auth with constant-time comparison. The installers generate a random password; the hub
+- **Users and roles:** a login page with a session cookie (`HttpOnly`, `SameSite=Lax`, `Secure` over
+  HTTPS; only a SHA-256 of the token is stored, 30 days, removed on logout, password change or user
+  deletion). Passwords are stored as salted scrypt hashes. HTTP Basic auth still works for scripts. Members
+  may only read and operate models (start, stop, restart, switch, stop all, free memory); every other
+  change, and the user list, is admin-only and checked by the hub on each request. The last admin cannot
+  be deleted or demoted.
+- The installers generate a random password for the first admin (`DGXM_USER` / `DGXM_PASSWORD`); the hub
   refuses to start with a password under 12 characters, with fewer than 4 different characters or a
   well-known one (`change-me`, `admin`, `password`, …), and an agent refuses a token under 32 characters.
 - **Brute force:** after 10 wrong logins from one address within 10 minutes, that address gets
@@ -68,7 +74,7 @@ What the hub does to protect the dashboard:
   browser's `Origin` (or `Sec-Fetch-Site`) shows they come from another site, so a malicious web page
   cannot use your browser's saved login to start or stop models. API clients without `Origin` (curl,
   scripts) are unaffected.
-- **DNS rebinding:** without a password, only requests addressed to an IP address, `localhost` or a
+- **DNS rebinding:** without any users, only requests addressed to an IP address, `localhost` or a
   local name (single-label MagicDNS name, `*.local`, `*.ts.net`) are answered.
 - **Network exposure:** `DGXM_HOST=tailscale` and `DGXM_PUBLISH_IP=tailscale` limit the manager and the
   model ports to the machine's Tailscale address (see the README).
