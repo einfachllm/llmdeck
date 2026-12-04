@@ -304,6 +304,7 @@ def test_live_tab_contract(app_js):
     assert 'prompt_estimated ? "~"' in app_js  # estimated prefill is marked with ~
     assert 'live.showThinking && row.reasoning' in app_js  # thinking toggle, separate from the answer
     assert '.live-thinking' in STYLE_CSS.read_text()
+    assert ".live-cards { display: grid; grid-template-columns: repeat(3," in STYLE_CSS.read_text()
     assert 'smoothPath' in app_js and 'live-spark-area' in app_js  # smooth, filled chart
     assert 'event === "progress"' in app_js
     assert 'event === "done"' in app_js and 'live.controller.abort()' in app_js
