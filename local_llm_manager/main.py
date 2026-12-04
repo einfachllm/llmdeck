@@ -601,7 +601,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
             raise HTTPException(403, "Only admins can do this")
 
     app = FastAPI(title="Local LLM Manager", version=__version__, lifespan=lifespan,
-                  dependencies=[Depends(authorize)])
+                  dependencies=[Depends(authorize)], telemetry=config.NO_TELEMETRY)
     app.state.db, app.state.manager, app.state.scheduler = db, manager, scheduler
     app.state.health = health
     app.state.metrics = Sink()

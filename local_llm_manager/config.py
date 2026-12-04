@@ -84,6 +84,11 @@ RETENTION_DAYS = int(os.environ.get("DGXM_RETENTION_DAYS", "90"))
 # Serve the manager's own metrics (Prometheus format) at /metrics. /healthz is always available.
 METRICS_ENABLED = os.environ.get("DGXM_METRICS", "").strip().lower() in ("1", "true", "yes")
 
+# FastAPI 0.165+ enables native OTel telemetry when opentelemetry is installed. Its logger helper
+# calls logging.getLogger(name, version, provider, ...), which Python < 3.14 does not support.
+# This app has its own /metrics sink, so framework telemetry stays off on hub and agent alike.
+NO_TELEMETRY = {"tracing": False, "metrics": False, "logs": False, "operation_spans": False}
+
 
 TAILSCALE_CLI = ("tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
 
