@@ -86,7 +86,8 @@ def create_agent_app(executor: Optional[LocalExecutor] = None,
         if task:
             task.cancel()
 
-    app = FastAPI(title="Local LLM Manager agent", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="Local LLM Manager agent", version=__version__, lifespan=lifespan,
+                  telemetry=config.NO_TELEMETRY)
     app.state.joiner = joiner
     auth = [Depends(require_token)]
     metrics = Sink()
