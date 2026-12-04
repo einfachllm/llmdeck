@@ -4,6 +4,7 @@ import re
 import httpx
 
 from local_llm_manager import config
+from local_llm_manager.auth import hash_password
 from local_llm_manager.joining import Joiner, join_code
 
 TOKEN = "a" * 40
@@ -19,8 +20,8 @@ def test_join_code():
     assert join_code(TOKEN) == join_code(TOKEN) != join_code("b" * 40)
 
 
-def test_join_approve_and_move(client, monkeypatch):
-    monkeypatch.setattr(config, "AUTH_PASSWORD", "s3cret-password-123")
+def test_join_approve_and_move(client):
+    client.app.state.db.create_user("admin", hash_password("s3cret-password-123"), "admin")
     login = {"Authorization": "Basic " + __import__("base64").b64encode(b"admin:s3cret-password-123").decode()}
 
     # Agents need no login to ask; the list needs one and never shows the token.

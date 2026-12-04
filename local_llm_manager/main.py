@@ -1,7 +1,6 @@
 """FastAPI application: REST API + static web UI."""
 
 import asyncio
-import base64
 import ipaddress
 import logging
 import os
@@ -17,13 +16,14 @@ from typing import Any, NoReturn, Optional
 from urllib.parse import urlsplit
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import (FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response,
+                               StreamingResponse)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
-from . import __version__, config, system
-from .db import Database, WeightExists, canon_weight_path, normalize_tags, weights_ids_of
+from . import __version__, auth, config, system
+from .db import Database, LastAdmin, WeightExists, canon_weight_path, normalize_tags, weights_ids_of
 from .docker import Docker
 from .importer import ScriptImportError, import_script
 from .recipefile import RecipeFileError, compact_recipe, dump_recipe_file, parse_recipe_file, recipe_from_file
@@ -367,6 +367,50 @@ def seed_examples(db: Database) -> None:
     db.create_recipe(recipe)
 
 
+class LoginIn(BaseModel):
+    username: str = Field(max_length=200)
+    password: str = Field(max_length=1000)
+    remember: bool = False  # "Stay logged in": a cookie for 30 days instead of until the browser closes
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(max_length=1000)
+    new_password: str = Field(max_length=1000)
+
+
+class UserIn(BaseModel):
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=1000)
+    role: str = "member"
+
+    @field_validator("username")
+    @classmethod
+    def valid_name(cls, v: str) -> str:
+        v = v.strip()
+        if problem := auth.username_problem(v):
+            raise ValueError(f"User name {problem}")
+        return v
+
+    @field_validator("role")
+    @classmethod
+    def known_role(cls, v: str) -> str:
+        if v not in auth.ROLES:
+            raise ValueError(f"Role must be one of {', '.join(auth.ROLES)}")
+        return v
+
+
+class UserUpdateIn(BaseModel):
+    role: Optional[str] = None
+    password: Optional[str] = Field(default=None, max_length=1000)  # None/"" = keep
+
+    @field_validator("role")
+    @classmethod
+    def known_role(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in auth.ROLES:
+            raise ValueError(f"Role must be one of {', '.join(auth.ROLES)}")
+        return v
+
+
 def sse_text(line: str) -> str:
     """One log line as the payload of a single SSE `data:` field.
 
@@ -475,19 +519,19 @@ def _is_private_name(host: str) -> bool:
         return False
 
 
-def request_guard(request: Request) -> Optional[Response]:
+def request_guard(request: Request, login_required: bool) -> Optional[Response]:
     """Reject requests a browser could be tricked into sending on the user's behalf.
 
     - Cross-site requests that change something (CSRF): browsers send the saved Basic-auth login with
       a form POST from any website, so state-changing requests must come from the dashboard's own origin.
       Clients without an Origin header (curl, scripts, the hub's agent calls) are not affected.
-    - DNS rebinding when no password is set: an attacker's domain that resolves to this machine. Without
-      a password only IP addresses, localhost and local names (MagicDNS, *.local, *.ts.net) are accepted.
+    - DNS rebinding when there are no users (no login): an attacker's domain that resolves to this machine.
+      Without a login only IP addresses, localhost and local names (MagicDNS, *.local, *.ts.net) are accepted.
     """
     host = request.headers.get("host", "")
-    if not config.AUTH_PASSWORD and host and not _is_private_name(_hostname(host)):
-        return PlainTextResponse("Open the dashboard by IP address or local/Tailscale name, or set "
-                                 "DGXM_PASSWORD to use other host names.", status_code=403)
+    if not login_required and host and not _is_private_name(_hostname(host)):
+        return PlainTextResponse("Open the dashboard by IP address or local/Tailscale name, or add a user "
+                                 "(or set DGXM_PASSWORD) to use other host names.", status_code=403)
     if request.method not in SAFE_METHODS:
         origin = request.headers.get("origin")
         if origin is not None:
@@ -522,52 +566,96 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         await health.stop()
         await scheduler.stop()
 
-    app = FastAPI(title="Local LLM Manager", version=__version__, lifespan=lifespan)
+    auth.bootstrap(db, config.AUTH_USER, config.AUTH_PASSWORD)
+
+    async def authorize(request: Request) -> None:
+        """Role check for every API route (after routing, so the route's path pattern is known)."""
+        role = getattr(request.state, "role", None)
+        route = request.scope.get("route")
+        if role and route is not None and not auth.allowed(role, request.method, route.path):
+            raise HTTPException(403, "Only admins can do this")
+
+    app = FastAPI(title="Local LLM Manager", version=__version__, lifespan=lifespan,
+                  dependencies=[Depends(authorize)])
     app.state.db, app.state.manager, app.state.scheduler = db, manager, scheduler
     app.state.health = health
     app.state.metrics = Sink()
 
     throttle = LoginThrottle()
     app.state.login_throttle = throttle
+    basic_cache = auth.BasicAuthCache()
+
+    def client_ip(request: Request) -> str:
+        return request.client.host if request.client else "unknown"
+
+    def too_many(client: str) -> Optional[Response]:
+        if wait := throttle.retry_after(client):
+            return secured(PlainTextResponse(f"Too many failed logins - try again in {wait} s", status_code=429,
+                                             headers={"Retry-After": str(wait)}))
+        return None
 
     @app.middleware("http")
-    async def basic_auth(request: Request, call_next):
+    async def authenticate(request: Request, call_next):
+        path = request.url.path
+        request.state.user, request.state.role = None, None
         # Liveness / self-metrics for external scrapers: no login, no request guards, not counted.
         # Shares are read by other machines copying weights: they carry their own ticket (shares.py).
         # Agents asking to join prove nothing yet: they only land in the list someone has to approve.
-        if request.url.path in ("/healthz", "/metrics") or (
-                request.url.path.startswith("/agent/v1/shares/") and request.method in ("GET", "HEAD")) or (
-                request.url.path == "/api/join" and request.method == "POST"):
+        if path in ("/healthz", "/metrics") or (
+                path.startswith("/agent/v1/shares/") and request.method in ("GET", "HEAD")) or (
+                path == "/api/join" and request.method == "POST"):
             return await call_next(request)
-        if blocked := request_guard(request):
+        login_required = db.has_users()
+        if blocked := request_guard(request, login_required):
             return secured(blocked)
-        if config.AUTH_PASSWORD:
-            client = request.client.host if request.client else "unknown"
-            if wait := throttle.retry_after(client):
-                return secured(PlainTextResponse(f"Too many failed logins - try again in {wait} s", status_code=429,
-                                                 headers={"Retry-After": str(wait)}))
-            ok = False
-            header = request.headers.get("authorization", "")
-            if header.lower().startswith("basic "):
-                try:
-                    user, _, pw = base64.b64decode(header[6:]).decode().partition(":")
-                    ok = (secrets.compare_digest(user.encode(), config.AUTH_USER.encode())
-                          & secrets.compare_digest(pw.encode(), config.AUTH_PASSWORD.encode()))
-                except (ValueError, UnicodeDecodeError):
-                    ok = False
-            if not ok:
-                if header:  # a wrong login, not just the browser's first request without credentials
-                    throttle.failed(client)
-                    logging.warning("Failed dashboard login from %s", client)
-                return secured(Response(status_code=401,
-                                        headers={"WWW-Authenticate": 'Basic realm="Local LLM Manager"'}))
-            throttle.succeeded(client)
+        if not login_required:
+            request.state.role = "admin"  # no users yet: open dashboard (request_guard limits host names)
+        else:
+            user = auth.session_user(db, request.cookies.get(auth.SESSION_COOKIE, ""))
+            attempted = False
+            if not user and request.headers.get("authorization"):
+                client = client_ip(request)
+                if locked := too_many(client):
+                    return locked
+                user, attempted = auth.basic_user(db, request.headers["authorization"], basic_cache)
+                if attempted:
+                    if user:
+                        throttle.succeeded(client)
+                    else:
+                        throttle.failed(client)
+                        logging.warning("Failed dashboard login (Basic auth) from %s", client)
+            if user:
+                request.state.user, request.state.role = user, user["role"]
+                # A password set by someone else (DGXM_PASSWORD, an admin): choose your own before anything else.
+                if user["must_change_password"] and not (
+                        path in auth.PASSWORD_CHANGE_PATHS or path.startswith("/static/")):
+                    if path == "/" and request.method == "GET":
+                        return secured(RedirectResponse("/login", status_code=303))
+                    return secured(JSONResponse(
+                        {"detail": "Choose your own password first: log in on the dashboard's login page"},
+                        status_code=403))
+            # The login page and what it needs; the static files are the public app code, no data.
+            elif not (path in ("/login", "/api/auth/me") or path.startswith("/static/")
+                      or (path == "/api/auth/login" and request.method == "POST")):
+                if path == "/" and request.method == "GET":
+                    return secured(RedirectResponse("/login", status_code=303))
+                # A WWW-Authenticate header only for Basic-auth scripts, never for a browser (it sends
+                # Sec-Fetch-Mode): there it would open the native login popup instead of the login page -
+                # also when the browser still holds an old Basic login from before the login page existed.
+                headers = ({"WWW-Authenticate": 'Basic realm="Local LLM Manager"'}
+                           if attempted and "sec-fetch-mode" not in request.headers else None)
+                return secured(JSONResponse({"detail": "Login required"}, status_code=401, headers=headers))
         response = secured(await call_next(request))
         route = request.scope.get("route")  # the matched API path, with ids already collapsed
         if route is not None and getattr(route, "path", None):
             app.state.metrics.add("dgxm_api_requests_total", "API requests, by method, route and status.",
                                   method=request.method, path=route.path, status=str(response.status_code))
         return response
+
+    def actor(request: Request) -> str:
+        """Event source for an action someone took in the dashboard: "user:<name>", or "user" without login."""
+        user = request.state.user
+        return f"user:{user['username']}" if user else "user"
 
     @app.exception_handler(ActionError)
     async def action_error(_: Request, exc: ActionError):
@@ -592,6 +680,139 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         if not r:
             raise HTTPException(404, "Recipe not found")
         return r
+
+    # ---- login, own account and users -------------------------------------
+
+    def check_password(password: str, username: str) -> None:
+        if problem := password_problem(password, username):
+            raise HTTPException(422, f"The password {problem}")
+
+    def session_cookie_secure(request: Request) -> bool:
+        return request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+
+    @app.post("/api/auth/login")
+    async def login(body: LoginIn, request: Request):
+        if not db.has_users():
+            raise HTTPException(409, "There are no users yet: the dashboard is open without a login")
+        client = client_ip(request)
+        if locked := too_many(client):
+            return locked
+        user, verified = await asyncio.to_thread(auth.verify_login, db, body.username.strip(), body.password)
+        # No session when the password changed while it was being checked (checking takes a moment).
+        token = auth.new_session(db, user["id"], client, body.remember, verified) if user else None
+        if not token:
+            throttle.failed(client)
+            logging.warning("Failed dashboard login from %s", client)
+            raise HTTPException(401, "Wrong user name or password")
+        throttle.succeeded(client)
+        response = JSONResponse({"username": user["username"], "role": user["role"],
+                                 "must_change_password": user["must_change_password"]})
+        # Without max_age the browser drops the cookie when it closes (the hub ends it after 12 h anyway).
+        response.set_cookie(auth.SESSION_COOKIE, token, max_age=auth.SESSION_DAYS * 86400 if body.remember else None,
+                            httponly=True, samesite="lax", secure=session_cookie_secure(request), path="/")
+        return response
+
+    @app.post("/api/auth/logout", status_code=204)
+    async def logout(request: Request):
+        if token := request.cookies.get(auth.SESSION_COOKIE):
+            db.delete_session(auth.token_hash(token))
+        response = Response(status_code=204)
+        response.delete_cookie(auth.SESSION_COOKIE, path="/")
+        return response
+
+    @app.get("/api/auth/me")
+    async def me(request: Request):
+        """Who is logged in. `login_required` false = no users yet, everyone is an admin."""
+        user = request.state.user
+        if not db.has_users():
+            return {"login_required": False, "username": None, "role": "admin", "must_change_password": False}
+        if not user:
+            raise HTTPException(401, "Login required")
+        return {"login_required": True, "username": user["username"], "role": user["role"],
+                "must_change_password": user["must_change_password"]}
+
+    @app.put("/api/auth/password", status_code=204)
+    async def change_own_password(body: PasswordChangeIn, request: Request):
+        user = request.state.user
+        if not user:
+            raise HTTPException(409, "There are no users yet: add one under Users first")
+        ok, verified = await asyncio.to_thread(auth.verify_login, db, user["username"], body.current_password)
+        if not ok:
+            raise HTTPException(403, "The current password is wrong")
+        if body.new_password == body.current_password:
+            raise HTTPException(422, "Choose a new password, different from the current one")
+        check_password(body.new_password, user["username"])
+        # Clears must-change, logs out everywhere else (this session stays) - unless an admin reset the
+        # password while the current one was being checked: then the reset wins.
+        if not db.update_user(user["id"], password_hash=auth.hash_password(body.new_password),
+                              expected_hash=verified,
+                              keep_session=auth.token_hash(request.cookies.get(auth.SESSION_COOKIE, ""))):
+            raise HTTPException(409, "Your password was just changed elsewhere (e.g. reset by an admin): log in again")
+        basic_cache.clear()
+        db.add_event(actor(request), "user", True, "Changed own password", target=user["username"])
+        return Response(status_code=204)
+
+    def get_user_or_404(user_id: int) -> dict:
+        u = db.get_user(user_id)
+        if not u:
+            raise HTTPException(404, "User not found")
+        return u
+
+    @app.get("/api/users")
+    async def list_users():
+        return db.list_users()
+
+    @app.post("/api/users", status_code=201)
+    async def create_user(body: UserIn, request: Request):
+        if not db.has_users() and body.role != "admin":
+            raise HTTPException(422, "The first user must be an admin (adding it turns on the login)")
+        if db.get_user_login(body.username):
+            raise HTTPException(409, "A user with this name already exists")
+        check_password(body.password, body.username)
+        # The new user picks their own password at the first login, so the admin does not keep knowing it.
+        # Not for the very first user of an open dashboard: that is the person creating it.
+        uid = db.create_user(body.username, auth.hash_password(body.password), body.role,
+                             must_change=db.has_users())
+        db.add_event(actor(request), "user", True, f"Added {body.role} {body.username}", target=body.username)
+        return db.get_user(uid)
+
+    @app.put("/api/users/{user_id}")
+    async def update_user(user_id: int, body: UserUpdateIn, request: Request):
+        u = get_user_or_404(user_id)
+        # Everything is checked before anything changes, and role and password change together or not at all.
+        role = body.role if body.role and body.role != u["role"] else None
+        if body.password:
+            check_password(body.password, u["username"])
+        me_ = request.state.user
+        own = bool(me_ and me_["id"] == user_id)
+        try:
+            # Someone else's new password works once: they choose their own at the next login. A new
+            # password logs the user out everywhere (but keeps the admin's own session).
+            db.update_user(user_id, role=role,
+                           password_hash=auth.hash_password(body.password) if body.password else None,
+                           must_change=not own,
+                           keep_session=auth.token_hash(request.cookies.get(auth.SESSION_COOKIE, "")) if own else "")
+        except LastAdmin:
+            raise HTTPException(409, "This is the last admin: make another user an admin first")
+        changes = ([f"role {role}"] if role else []) + (["new password"] if body.password else [])
+        basic_cache.clear()
+        if changes:
+            db.add_event(actor(request), "user", True, f"Changed {u['username']}: {', '.join(changes)}",
+                         target=u["username"])
+        return db.get_user(user_id)
+
+    @app.delete("/api/users/{user_id}", status_code=204)
+    async def delete_user(user_id: int, request: Request):
+        u = get_user_or_404(user_id)
+        if request.state.user and request.state.user["id"] == user_id:
+            raise HTTPException(409, "You cannot delete yourself: log in as another admin to do that")
+        try:
+            db.delete_user(user_id)
+        except LastAdmin:
+            raise HTTPException(409, "This is the last admin")
+        basic_cache.clear()
+        db.add_event(actor(request), "user", True, f"Deleted {u['username']}", target=u["username"])
+        return Response(status_code=204)
 
     # ---- self-monitoring (no login: liveness for scrapers, no sensitive data) ----
 
@@ -668,16 +889,16 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         return await system.snapshot()
 
     @app.post("/api/system/free-memory")
-    async def free_memory(host_id: Optional[int] = None):
+    async def free_memory(request: Request, host_id: Optional[int] = None):
         if host_id is not None:
             get_host_or_404(host_id)
-        return {"message": await manager.free_memory(host_id=host_id)}
+        return {"message": await manager.free_memory(actor(request), host_id=host_id)}
 
     @app.post("/api/system/stop-all")
-    async def stop_all(host_id: Optional[int] = None):
+    async def stop_all(request: Request, host_id: Optional[int] = None):
         if host_id is not None:
             get_host_or_404(host_id)
-        return {"message": await manager.stop_all(host_id=host_id)}
+        return {"message": await manager.stop_all(actor(request), host_id=host_id)}
 
     # ---- hosts ---------------------------------------------------------
 
@@ -936,6 +1157,14 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 if old.get(field) != data.get(field):
                     raise HTTPException(409, f"Stop the model before changing {field} "
                                              "(the running container keeps the old settings)")
+        # After the awaits above (a start may have begun meanwhile), with none before the write.
+        pending = manager.pull_job_for(recipe_id)
+        if pending and not pending["spec"].get("cancelled"):
+            # It starts with what was pulled: another image or host would start something never pulled.
+            for field in ("image", "host_id", "runtime"):
+                if old.get(field) != data.get(field):
+                    raise HTTPException(409, f"Wait until the image pull for this model is done (or stop it) "
+                                             f"before changing its {field.replace('_id', '')}")
         db.update_recipe(recipe_id, data)
         return db.get_recipe(recipe_id)
 
@@ -1030,11 +1259,11 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     # ---- background jobs: keep running on the hub when the browser is closed -------------------
 
     @app.post("/api/jobs/restart", status_code=202)
-    async def restart_job(body: RestartJobIn):
+    async def restart_job(body: RestartJobIn, request: Request):
         """Restart several recipes (e.g. the copies of one) in the background: hosts in parallel."""
         for rid in body.recipe_ids:
             get_recipe_or_404(rid)
-        return manager.start_restart_job(body.recipe_ids, title=body.title)
+        return manager.start_restart_job(body.recipe_ids, actor(request), title=body.title)
 
     @app.post("/api/jobs/pull", status_code=202)
     async def pull_job(body: PullJobIn):
@@ -1282,20 +1511,20 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         return Response(text, media_type="application/json" if fmt == "json" else "text/yaml")
 
     @app.post("/api/recipes/{recipe_id}/start")
-    async def start(recipe_id: int, force: bool = False):
-        return {"message": await manager.start(recipe_id, force=force)}
+    async def start(recipe_id: int, request: Request, force: bool = False):
+        return {"message": await manager.start(recipe_id, actor(request), force=force)}
 
     @app.post("/api/recipes/{recipe_id}/stop")
-    async def stop(recipe_id: int):
-        return {"message": await manager.stop(recipe_id)}
+    async def stop(recipe_id: int, request: Request):
+        return {"message": await manager.stop(recipe_id, actor(request))}
 
     @app.post("/api/recipes/{recipe_id}/restart")
-    async def restart(recipe_id: int, force: bool = False):
-        return {"message": await manager.restart(recipe_id, force=force)}
+    async def restart(recipe_id: int, request: Request, force: bool = False):
+        return {"message": await manager.restart(recipe_id, actor(request), force=force)}
 
     @app.post("/api/recipes/{recipe_id}/switch")
-    async def switch(recipe_id: int):
-        return {"message": await manager.switch(recipe_id)}
+    async def switch(recipe_id: int, request: Request):
+        return {"message": await manager.switch(recipe_id, actor(request))}
 
     @app.get("/api/recipes/{recipe_id}/logs", response_class=PlainTextResponse)
     async def logs(recipe_id: int, tail: int = 500):
@@ -1432,6 +1661,13 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     async def index():
         return FileResponse(STATIC_DIR / "index.html")
 
+    @app.get("/login", include_in_schema=False)
+    async def login_page(request: Request):
+        user = request.state.user
+        if (user and not user["must_change_password"]) or not db.has_users():
+            return RedirectResponse("/", status_code=303)
+        return FileResponse(STATIC_DIR / "login.html")
+
     return app
 
 
@@ -1462,9 +1698,6 @@ def run() -> None:
     if config.AUTH_PASSWORD and (problem := password_problem(config.AUTH_PASSWORD, config.AUTH_USER)):
         config_error(f"DGXM_PASSWORD {problem}. Set a stronger one (at least {MIN_PASSWORD_LENGTH} characters, "
                      "e.g. from: openssl rand -base64 18) in .env, then restart the service")
-    if not config.AUTH_PASSWORD:
-        logging.warning("DGXM_PASSWORD is not set - the dashboard is open to anyone who can reach port %s "
-                        "(only by IP address or local/Tailscale name)", config.PORT)
     uvicorn.run(create_app(), host=config.HOST, port=config.PORT, log_level="info")
 
 

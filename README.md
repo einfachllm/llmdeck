@@ -263,8 +263,14 @@ Tailscale binary and daemon socket (both paths must exist on the host).
 Run the two installers as your normal user, **not with `sudo`** - they ask for `sudo` themselves where
 the service file needs it; under sudo the service would run as root.
 
-Then open `http://<machine>:8090` and log in as `admin` with that password. To change it, edit the env file
-(at least 12 characters, no well-known passwords) and restart the service.
+Then open `http://<machine>:8090` and log in as `admin` with that password on the login page. That password
+works once: right after logging in you choose your own, and from then on only yours works (the database keeps
+just its hash, never the password). The same goes for passwords an admin sets for others. Add more people
+under **Users**: **admins** can do everything, **members** see everything and start, stop, restart and switch
+models, but cannot edit recipes, hosts, weights, images, schedules or users. Everyone changes their own
+password under 👤 in the sidebar. Forgot the admin password? Put a new `DGXM_PASSWORD` in the env file and
+restart: a changed `DGXM_PASSWORD` resets that user's password (an unchanged one leaves the users alone).
+Scripts can keep using HTTP Basic auth (`curl -u name:password`) with any user; they get that user's role.
 
 ## Upgrading
 
@@ -463,7 +469,7 @@ under 12 characters or a well-known one (`change-me`, `admin`, …), an agent wi
 after 10 wrong logins within 10 minutes an address is locked out for the rest of that window (logged);
 the database (it stores agent tokens) is readable by its owner only; requests that change
 something are only accepted from the dashboard itself (other websites cannot use your browser's saved
-login), and the dashboard cannot be embedded in other sites. Without a password it only answers when
+login), and the dashboard cannot be embedded in other sites. Without any users it only answers when
 opened by IP address, `localhost` or a local/Tailscale name. Behind a reverse proxy, pass the original host (`X-Forwarded-Host`).
 
 ## Configuration
@@ -473,7 +479,7 @@ service after changes (`sudo systemctl restart local-llm-manager`, or rerun the 
 
 | Variable | Default | |
 |---|---|---|
-| `DGXM_PASSWORD` / `DGXM_USER` | *(empty = no login; requests must be addressed to an IP, `localhost` or a local/Tailscale name)* / `admin` | Dashboard login, at least 12 characters |
+| `DGXM_PASSWORD` / `DGXM_USER` | *(empty and no users = no login; requests must be addressed to an IP, `localhost` or a local/Tailscale name)* / `admin` | First admin, at least 12 characters; changing the password resets it |
 | `DGXM_PORT` / `DGXM_HOST` | `8090` / `0.0.0.0` | Listen address; `tailscale` = Tailscale IP only |
 | `DGXM_PUBLISH_IP` | *(empty = all interfaces)* | Address model ports are published on; `tailscale` = Tailscale IP |
 | `DGXM_MODE` | `hub` | `agent`: no dashboard, controlled by a hub |

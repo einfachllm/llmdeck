@@ -84,6 +84,14 @@ class FakeDocker:
         return CommandResult(0, "", "")
 
 
+@pytest.fixture(autouse=True)
+def start_without_pull_job(monkeypatch):
+    """FakeDocker lists no images, so every start would pull first (manager.pull_first). Most tests are about
+    the start itself; test_pull_first.py turns it back on."""
+    from local_llm_manager.manager import Manager
+    monkeypatch.setattr(Manager, "PULL_FIRST", False)
+
+
 @pytest.fixture
 def fake_docker():
     return FakeDocker()
