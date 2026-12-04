@@ -92,20 +92,25 @@ download / copy weights for you (Images and Weights tabs), or you put them there
 
 ## Latest version changelog
 
+### Version 0.6.0
+
+- **Live playground:** enter one prompt, choose up to 128 agents and watch live tok/s, TTFT and prefill
+  speed per agent — a benchmark-style capture with a Stop button and optional thinking display.
+- **Login and roles:** a real login page replaces the browser popup; admins manage users, members can
+  start and stop models but cannot edit. First-logins must choose their own password.
+- **Image pulls as background jobs:** starting a model with a missing image shows live pull progress,
+  survives a reload, and no longer stops running models before a long pull.
+- **Correct live tok/s** (no bogus 0.6 at the end), prefill estimates marked `~`, and muted health
+  findings that really disappear.
+
 ### Version 0.5.1
 
 - **A calmer dashboard:** a first-run guide replaces the empty page, one plain-language "next step" tip
   sits above the cards, and grouping, sorting, list view, filters and saved views moved behind a single
   **⚙ View options** button instead of filling the toolbar. A recipe that needs weights but has none
   selected shows **⛁ Pick weights** rather than a Start button the hub could only refuse.
-- **Hardened script import:** quoting an absolute program path, naming a program by a variable, building
-  a command array from a variable or hiding code in a nested `bash` no longer slips past the "I trust
-  this script" check — all of it is a blocking finding now.
-- **Fixes across the manager:** live logs render carriage-return progress bars correctly and survive
-  lines over 64 KB; native-process logs keep following after rotation; the Docker image's health check
-  probes the address and port the manager really listens on (including `tailscale`); stopping a native
-  process can no longer report success while it still runs; and an agent whose hub answers HTML keeps
-  retrying instead of giving up.
+- **Hardened script import** and fixes across the manager (live logs, native-process logs, health check
+  address, stopping native processes, agents whose hub answers HTML).
 - **Example recipes verified on real hardware:** all of them were started on a DGX Spark, which turned up
   three that could not start — `nemotron-3.5-super-vl.yaml`, `qwen38-tensorfold.yaml` and
   `qwen38-flash-next-fp4-b12x.yaml` are fixed.
@@ -282,7 +287,7 @@ models keep running while the manager restarts.
 
 ```bash
 cd local-llm-manager
-git pull                  # or a release: git fetch --tags && git checkout v0.5.1
+git pull                  # or a release: git fetch --tags && git checkout v0.6.0
 ./install.sh              # Linux; on macOS: ./install-macos.sh
 ```
 

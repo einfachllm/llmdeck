@@ -6,48 +6,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed
-- **Starting a model whose image is missing no longer gets lost.** The image was pulled inside the start
-  request: nothing showed what was going on, the activity log stayed empty until the end, the card fell
-  back to *Start* when a phone slept or the connection dropped, and a switch stopped the running models
-  before a long pull. Now the hub first checks the start would be allowed (port, memory, weights), then
-  pulls the image as a background job (progress as "7/23 layers", picked up again after a hub restart),
-  logs the pull and its result, and starts or switches when it is done. The card shows
-  "Pulling image… 40%" from the hub, also after a reload, and a second Start does not pull twice.
+## [0.6.0] - 2026-12-04
 
 ### Added
-- **Live playground tab.** Pick a running model, paste up to 16 prompts (one per line) and run
-  them against its OpenAI-compatible endpoint. A **concurrency** setting chooses how many agents
-  (1–8) run at once. Each prompt gets a card with its own live tokens/second while it streams, plus a
-  capture-style summary (total tok/s, tokens, elapsed, sparkline) and a **Stop** button.
-  Prompts are never stored by the manager. The hub derives the
-  endpoint from the recipe id the browser sends (or accepts an explicitly local/private endpoint),
-  so the feature cannot be used as an open proxy.
-- **Live playground: progress is now streamed as it happens.** The generator used to buffer every
-  event until the last prompt finished, so the page showed "Running…" with 0 tok/s until the end;
-  cards now update live while tokens arrive.
-- **Live playground: one prompt, many agents.** A single prompt is entered once and sent to every
-  agent (1–16); a separate setting chooses how many run at once (1–8). Token speed is smoothed with
-  a moving average and the sparkline is now a smooth filled curve.
-- **Live playground: up to 128 agents start together, with TTFT and prefill metrics.** The separate
-  "run at once" throttle is gone. Each card shows time to first token and the engine's prefill token
-  count; the summary averages TTFT and prefill tok/s. Finished agents now show their average tok/s
-  over the whole answer, so quick answers no longer display a bogus 0.0.
-- **Muted health findings disappear completely.** Muting a finding used to leave a dimmed chip and
-  box on the card; now there is nothing to see until the mute expires.
-- **Live playground: prefill always has a value.** Engines that stream without a `usage` chunk now
-  get an estimated prompt-token count (shown with `~`) instead of a blank `… tok` / `0.0`.
-- **Live playground: optional thinking display.** Reasoning tokens now have their own field on each
-  card; the **💭 Thinking** button shows or hides them. Token speed still counts thinking + answer.
-- **Fixed wrong per-agent tok/s (e.g. 0.6 for a 500-token answer).** Speed is now tokens produced
-  divided by the time from first to last token; the pause before `usage` / `[DONE]` no longer drags
-  it down, and a rolling window no longer collapses to zero when generation ends. Verified against
-  a real 6-agent run: all agents reported their true ~55–60 tok/s. `max_tokens` now accepts up to
-  32768 (large-context engines such as the 8126 field no longer fail).
-- New example recipe `qwen4-35b-a3b-sglang.yaml`: Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter on
-  SGLang — fp8 indexer, flashinfer linear-attention prefill/decode, DFLASH block verification, the
-  `qwen4` reasoning and tool parsers. Model and drafter are two registered weights entries mounted
-  by name (`{weights:Name}`), so each can live in its own folder on every host.
+- **Live playground tab.** Enter one prompt, choose up to 128 agents and run them all at once against a
+  running model's OpenAI-compatible endpoint. Each agent gets a card with live tok/s, TTFT, prefill
+  tokens, output (and optional separate thinking), with a capture-style summary and a Stop button.
+  Prompts are not stored; the hub derives the endpoint from the recipe so the feature cannot be used
+  as an open proxy. The dashboard documents it on a new **Live playground** page.
 - **Users, roles and a login page.** The browser's login popup is gone: the dashboard has its own login
   page (works on phones too) and a session cookie, with 👤 in the sidebar to change your password or log
   out. Admins manage people under **Users**; **members** see everything and start, stop, restart and
@@ -58,6 +24,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   others, only work for the first login: the login page then asks for your own password, which is the
   only one stored (as a hash) and the only one that works afterwards. "Stay logged in on this device"
   keeps a phone logged in for 30 days; without it the login ends with the browser (at most 12 hours).
+- New example recipe `qwen4-35b-a3b-sglang.yaml`: Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter on
+  SGLang — fp8 indexer, flashinfer linear-attention prefill/decode, DFLASH block verification, the
+  `qwen4` reasoning and tool parsers. Model and drafter are two registered weights entries mounted
+  by name (`{weights:Name}`), so each can live in its own folder on every host.
+
+### Changed
+- **Pulling a missing image is now a background job before start / switch.** The hub first checks the
+  start would be allowed (port, memory, weights), then pulls the image, logs the pull and its result,
+  and starts or switches when it is done. The card shows "Pulling image… 40%" from the hub, also after
+  a reload; a switch no longer stops the running models before a long pull, and a second Start does not
+  pull twice.
+- **Muted health findings disappear completely** instead of leaving a dimmed chip and box on the card.
+
+### Fixed
+- **Live tok/s readings are correct.** Speed is tokens divided by the time from first to last token, so
+  the pause before `usage` / `[DONE]` no longer shows a bogus 0.6 tok/s on a card with 500+ tokens.
+  Engines that omit `prompt_tokens` get an estimated prefill count (marked `~`). `max_tokens` accepts
+  up to 32768 for large-context engines.
+- **Live progress is streamed as it happens** — the page no longer freezes at 0 tok/s until the last
+  agent finishes.
 
 ## [0.5.1] - 2026-12-03
 
