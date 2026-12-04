@@ -39,8 +39,8 @@ def c(app):
         yield client
 
 
-def login(c, user="admin", pw=ADMIN_PW):
-    res = c.post("/api/auth/login", json={"username": user, "password": pw})
+def login(c, user="admin", pw=ADMIN_PW, remember=True):
+    res = c.post("/api/auth/login", json={"username": user, "password": pw, "remember": remember})
     assert res.status_code == 200, res.text
     return res
 
@@ -218,3 +218,14 @@ def test_cross_site_login_is_blocked(c):
     res = c.post("/api/auth/login", json={"username": "admin", "password": ADMIN_PW},
                  headers={"Origin": "http://evil.example"})
     assert res.status_code == 403
+
+
+def test_stay_logged_in_or_only_until_the_browser_closes(c):
+    from datetime import datetime
+    short = login(c, remember=False).headers["set-cookie"].lower()
+    assert "max-age" not in short and "expires" not in short  # a browser-session cookie
+    long_ = login(c, remember=True).headers["set-cookie"].lower()
+    assert f"max-age={auth.SESSION_DAYS * 86400}" in long_
+    ends = sorted(datetime.fromisoformat(r[0]) for r in
+                  c.app.state.db._conn.execute("SELECT expires_at FROM sessions").fetchall())
+    assert (ends[1] - ends[0]).days >= auth.SESSION_DAYS - 1  # the short one ends after 12 h on the hub too

@@ -29,7 +29,9 @@ from .db import Database
 
 ROLES = ("admin", "member")
 SESSION_COOKIE = "llm_session"
-SESSION_DAYS = 30
+SESSION_DAYS = 30  # "Stay logged in" ticked: the cookie outlives the browser
+# Not ticked: the cookie ends with the browser - and at the latest after this, since phones rarely close it.
+SHORT_SESSION_HOURS = 12
 # last_seen of a session is written at most this often (not on every poll of the dashboard).
 SESSION_TOUCH_SECONDS = 300
 USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.@-]{0,63}$")
@@ -96,10 +98,11 @@ def check_login(db: Database, username: str, password: str) -> Optional[dict]:
     return {k: user[k] for k in ("id", "username", "role")}
 
 
-def new_session(db: Database, user_id: int, ip: str) -> str:
+def new_session(db: Database, user_id: int, ip: str, remember: bool = True) -> str:
     """Create a login session; returns the token for the cookie (only its hash is stored)."""
     token = secrets.token_urlsafe(32)
-    expires = (datetime.now().astimezone() + timedelta(days=SESSION_DAYS)).isoformat(timespec="seconds")
+    lifetime = timedelta(days=SESSION_DAYS) if remember else timedelta(hours=SHORT_SESSION_HOURS)
+    expires = (datetime.now().astimezone() + lifetime).isoformat(timespec="seconds")
     db.create_session(token_hash(token), user_id, expires, ip)
     db.record_login(user_id)
     return token

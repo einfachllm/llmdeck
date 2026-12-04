@@ -13,7 +13,8 @@ form.addEventListener("submit", async (ev) => {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: form.elements.username.value, password: form.elements.password.value }),
+      body: JSON.stringify({ username: form.elements.username.value, password: form.elements.password.value,
+                             remember: form.elements.remember.checked }),
     });
     if (res.ok || res.status === 409) {  // 409: no users (any more) - the dashboard is open
       location.replace("/");

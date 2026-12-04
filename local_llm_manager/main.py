@@ -370,6 +370,7 @@ def seed_examples(db: Database) -> None:
 class LoginIn(BaseModel):
     username: str = Field(max_length=200)
     password: str = Field(max_length=1000)
+    remember: bool = False  # "Stay logged in": a cookie for 30 days instead of until the browser closes
 
 
 class PasswordChangeIn(BaseModel):
@@ -694,10 +695,11 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
             logging.warning("Failed dashboard login from %s", client)
             raise HTTPException(401, "Wrong user name or password")
         throttle.succeeded(client)
-        token = auth.new_session(db, user["id"], client)
+        token = auth.new_session(db, user["id"], client, remember=body.remember)
         response = JSONResponse({"username": user["username"], "role": user["role"]})
-        response.set_cookie(auth.SESSION_COOKIE, token, max_age=auth.SESSION_DAYS * 86400, httponly=True,
-                            samesite="lax", secure=session_cookie_secure(request), path="/")
+        # Without max_age the browser drops the cookie when it closes (the hub ends it after 12 h anyway).
+        response.set_cookie(auth.SESSION_COOKIE, token, max_age=auth.SESSION_DAYS * 86400 if body.remember else None,
+                            httponly=True, samesite="lax", secure=session_cookie_secure(request), path="/")
         return response
 
     @app.post("/api/auth/logout", status_code=204)
