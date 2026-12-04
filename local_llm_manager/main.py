@@ -1143,13 +1143,6 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     async def update_recipe(recipe_id: int, body: RecipeIn):
         old = get_recipe_or_404(recipe_id)
         data = recipe_data(body)
-        pending = manager.pull_job_for(recipe_id)
-        if pending and not pending["spec"].get("cancelled"):
-            # It starts with what was pulled: another image or host would start something never pulled.
-            for field in ("image", "host_id", "runtime"):
-                if old.get(field) != data.get(field):
-                    raise HTTPException(409, f"Wait until the image pull for this model is done (or stop it) "
-                                             f"before changing its {field.replace('_id', '')}")
         status = await manager.recipe_status(recipe_id)
         running = status["status"] in ("ready", "loading", "starting")
         if running and old["container_name"] != body.container_name:
@@ -1164,6 +1157,14 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 if old.get(field) != data.get(field):
                     raise HTTPException(409, f"Stop the model before changing {field} "
                                              "(the running container keeps the old settings)")
+        # After the awaits above (a start may have begun meanwhile), with none before the write.
+        pending = manager.pull_job_for(recipe_id)
+        if pending and not pending["spec"].get("cancelled"):
+            # It starts with what was pulled: another image or host would start something never pulled.
+            for field in ("image", "host_id", "runtime"):
+                if old.get(field) != data.get(field):
+                    raise HTTPException(409, f"Wait until the image pull for this model is done (or stop it) "
+                                             f"before changing its {field.replace('_id', '')}")
         db.update_recipe(recipe_id, data)
         return db.get_recipe(recipe_id)
 

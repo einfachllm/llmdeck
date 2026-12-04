@@ -210,3 +210,80 @@ def test_image_cannot_change_while_it_is_pulled(hub, gate):
     assert res.status_code == 409 and "image" in res.json()["detail"]
     assert hub.put(f"/api/recipes/{rid}", json=recipe_body(description="still editable")).status_code == 200
     gate.set()
+
+
+def present(fake_docker, repo, tag):
+    fake_docker.images.append({"repository": repo, "tag": tag, "id": "z", "created": "", "size": ""})
+
+
+def test_switch_to_a_model_whose_start_is_pulling_becomes_a_switch(hub, fake_docker, gate):
+    present(fake_docker, "old/image", "1")
+    a = hub.post("/api/recipes", json=recipe_body(name="A", image="old/image:1", host_port=8101,
+                                                 container_name="a")).json()["id"]
+    hub.post(f"/api/recipes/{a}/start")
+    b = hub.post("/api/recipes", json=recipe_body(name="B")).json()["id"]
+    hub.post(f"/api/recipes/{b}/start")
+    assert hub.post(f"/api/recipes/{b}/switch").json()["message"].startswith("Still pulling")
+    assert pull_job(hub)["spec"]["action"] == "switch"
+    gate.set()
+    wait(hub, pull_job(hub)["id"])
+    assert fake_docker.containers["a"]["state"] == "exited"  # switched, not started next to A
+
+
+def test_stop_while_the_start_still_checks_its_image(hub, fake_docker):
+    """The stop comes before the pull job exists: the start must not happen afterwards."""
+    import asyncio
+    m = hub.app.state.manager
+    rid = hub.post("/api/recipes", json=recipe_body()).json()["id"]
+    real = m.image_status
+
+    async def slow_status(image, host_id):
+        await asyncio.sleep(0.2)
+        return await real(image, host_id)
+
+    m.image_status = slow_status
+
+    async def start_then_stop():
+        start = asyncio.create_task(m.start(rid))
+        await asyncio.sleep(0.05)
+        await m.stop(rid)
+        return await start
+
+    assert "was not started" in hub.portal.call(start_then_stop)
+    assert not [j for j in m.jobs.values() if j["kind"] == "pull_start"] and not fake_docker.containers
+
+
+def test_an_edited_recipe_does_not_revive_the_old_pull(hub, fake_docker, gate):
+    rid = hub.post("/api/recipes", json=recipe_body()).json()["id"]
+    hub.post(f"/api/recipes/{rid}/start")
+    hub.post(f"/api/recipes/{rid}/stop")
+    present(fake_docker, "other/image", "2")
+    assert hub.put(f"/api/recipes/{rid}", json=recipe_body(image="other/image:2")).status_code == 200
+    assert hub.post(f"/api/recipes/{rid}/start").json()["message"].startswith("Started")
+    assert pull_job(hub)["spec"]["cancelled"]  # the old pull goes on, but starts nothing
+    gate.set()
+
+
+def test_a_refused_agent_switch_cancels_nothing(hub, gate):
+    b = hub.post("/api/recipes", json=recipe_body(name="B")).json()["id"]
+    hub.post(f"/api/recipes/{b}/start")
+    agent = hub.post("/api/recipes", json=recipe_body(name="Bot", kind="agent", host_port=8102,
+                                                     container_name="bot")).json()["id"]
+    assert hub.post(f"/api/recipes/{agent}/switch").status_code == 409
+    assert not pull_job(hub)["spec"].get("cancelled")
+    gate.set()
+
+
+def test_a_resumed_switch_whose_target_runs_already_stops_nothing(hub, fake_docker, gate):
+    present(fake_docker, "old/image", "1")
+    a = hub.post("/api/recipes", json=recipe_body(name="A", image="old/image:1", host_port=8101,
+                                                 container_name="a")).json()["id"]
+    hub.post(f"/api/recipes/{a}/start")
+    b = hub.post("/api/recipes", json=recipe_body(name="B")).json()["id"]
+    hub.post(f"/api/recipes/{b}/switch")
+    m = hub.app.state.manager
+    # As if the switch had run before a hub restart: B runs already when the job gets to it.
+    hub.portal.call(lambda: m._locked_recipe(b, lambda r: m._start(r, "user", True), "start"))
+    gate.set()
+    (item,) = wait(hub, pull_job(hub)["id"])["items"]
+    assert item["message"].endswith("already running") and fake_docker.containers["a"]["state"] == "running"
