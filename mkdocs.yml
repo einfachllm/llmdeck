@@ -56,7 +56,9 @@ nav:
   - Live playground: live.md
   - Weights: weights.md
   - Several machines: several-machines.md
+  - Schedules: schedules.md
   - Health findings: health.md
+  - Security & users: security.md
   - How it works: how-it-works.md
   - Configuration: configuration.md
 
