@@ -96,7 +96,7 @@ and restart the service.
    model moves into the dashboard's **Now serving** section with its endpoint and live speed, requests
    and KV-cache use:
 
-    ![Recipes dashboard: host memory, Now serving and the model library](screenshots/recipes-dark.png)
+    ![Recipes dashboard: host memory, Now serving and the model library](screenshots/recipes-light.png)
 
 A second model with the same settings: **⧉ Duplicate** in the card's **⋯** menu, then change the model. In
 the editor, **Recipe file…** exports a recipe as YAML.

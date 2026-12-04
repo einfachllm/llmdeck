@@ -11,7 +11,7 @@ that Linux box under the desk. Save each working setup once as a **recipe** for 
 MLX or any other engine. Then start, stop or **switch** models with one click, from any browser on your
 network, including your phone.
 
-![Recipes dashboard, dark theme](docs/screenshots/recipes-dark.png)
+![Recipes dashboard: host memory, Now serving and the model library](docs/screenshots/recipes-light.png)
 
 ## Try it in 30 seconds
 
@@ -73,9 +73,7 @@ All built-in engines serve an OpenAI-compatible API, so your apps don't care whi
 |---|---|
 | ![Recipe editor](docs/screenshots/recipe-editor-dark.png) | ![Schedules](docs/screenshots/schedules-dark.png) |
 
-![Light theme, recipes dashboard](docs/screenshots/recipes-light.png)
-
-Screenshots are taken with the **🙈 Blur** toggle on, which hides host names and IPs for screen shares.
+These screenshots use the **🙈 Blur** toggle, which hides host names and IPs for screen shares.
 </details>
 
 ## Made for setups like these
