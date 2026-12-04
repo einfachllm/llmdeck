@@ -16,7 +16,7 @@
         <link rel="prev" href="../quick-start/">
       
       
-        <link rel="next" href="../weights/">
+        <link rel="next" href="../live/">
       
       
         
@@ -486,6 +486,33 @@
   
 </nav>
       
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../live/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -980,6 +1007,11 @@ every machine that has the model.</p>
 <td>Thinking Machines Inkling 2 Mini (26B MoE, multimodal) on a DGX Spark: vLLM nightly, DSpark speculative decoding, reasoning + tool parser, 262k window.</td>
 </tr>
 <tr>
+<td><a href="https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/qwen4-35b-a3b-sglang.yaml"><code>qwen4-35b-a3b-sglang.yaml</code></a></td>
+<td>SGLang</td>
+<td>Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter: fp8 indexer, flashinfer linear-attention backends, DFLASH speculative decoding, reasoning + tool parsers.</td>
+</tr>
+<tr>
 <td><a href="https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/hermes-agent-docker.yaml"><code>hermes-agent-docker.yaml</code></a></td>
 <td>-</td>
 <td>A Hermes Agent gateway as an agent recipe: its own port and data volume, no model or GPU.</td>
@@ -1111,13 +1143,13 @@ deleted recipe (its schedules are gone for good), or switches back.</p>
         
         
           
-          <a href="../weights/" class="md-footer__link md-footer__link--next" aria-label="Next: Weights">
+          <a href="../live/" class="md-footer__link md-footer__link--next" aria-label="Next: Live playground">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Weights
+                Live playground
               </div>
             </div>
             <div class="md-footer__button md-icon">
