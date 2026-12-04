@@ -51,6 +51,11 @@ def password(monkeypatch):
     monkeypatch.setattr(config, "AUTH_USER", "admin")
 
 
+def own_password_chosen(app):
+    """The env admin already replaced the DGXM_PASSWORD it started with (see test_auth)."""
+    app.state.db._execute("UPDATE users SET must_change_password = 0")
+
+
 def basic(user, pw):
     return {"Authorization": "Basic " + base64.b64encode(f"{user}:{pw}".encode()).decode()}
 
@@ -58,6 +63,7 @@ def basic(user, pw):
 def test_basic_auth_with_password(password, fake_docker, tmp_path):
     from local_llm_manager.db import Database
     app = create_app(db=Database(str(tmp_path / "t.db")), docker=fake_docker, run_scheduler=False)
+    own_password_chosen(app)
     with TestClient(app, base_url="http://spark.lan:8090") as c:
         assert c.get("/api/meta").status_code == 401
         assert c.get("/api/meta", headers=basic("admin", "wrong")).status_code == 401
@@ -94,6 +100,7 @@ def test_failed_logins_are_throttled(password, fake_docker, tmp_path):
     from local_llm_manager.db import Database
     app = create_app(db=Database(str(tmp_path / "t.db")), docker=fake_docker, run_scheduler=False)
     app.state.login_throttle.max_failures = 3
+    own_password_chosen(app)
     with TestClient(app, base_url="http://127.0.0.1") as c:
         assert c.get("/api/meta").status_code == 401  # no credentials yet: not counted
         for _ in range(3):

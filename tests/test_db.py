@@ -151,7 +151,7 @@ def test_db_path_default_is_cwd_relative(monkeypatch, tmp_path):
 
 def test_schema_version_is_recorded(tmp_path):
     db = Database(tmp_path / "m.db")
-    assert db._conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 2
+    assert db._conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 3
 
 
 def test_weights_ids_backfilled_from_weights_id_on_open(tmp_path):

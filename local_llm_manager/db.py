@@ -129,11 +129,34 @@ CREATE TABLE IF NOT EXISTS jobs (
     json     TEXT NOT NULL,
     updated  TEXT NOT NULL
 );
+
+-- Dashboard users (auth.py). No users = no login (the dashboard is open, see request_guard).
+-- password_hash '' = no local password (reserved for single sign-on users).
+CREATE TABLE IF NOT EXISTS users (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    username       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash  TEXT NOT NULL DEFAULT '',
+    role           TEXT NOT NULL DEFAULT 'member',   -- admin | member
+    -- 1 = the password was set by someone else (DGXM_PASSWORD or an admin): choose your own at the next login
+    must_change_password  INTEGER NOT NULL DEFAULT 0,
+    created_at     TEXT NOT NULL,
+    last_login     TEXT
+);
+
+-- Login sessions (the dashboard's cookie). Only a SHA-256 of the token is stored.
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash  TEXT PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at  TEXT NOT NULL,
+    expires_at  TEXT NOT NULL,
+    last_seen   TEXT NOT NULL,
+    ip          TEXT NOT NULL DEFAULT ''
+);
 """
 
 # Stored in SQLite's user_version pragma so a future migration pass can tell which databases
 # already have the current layout. Bump when the schema (not just a column) changes.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 RECIPE_FIELDS = (
     "name", "description", "framework", "image", "model", "container_name", "host_port",
@@ -162,6 +185,8 @@ MIGRATIONS = {
     # The recipe this one is a copy of on another host ("Copy to hosts"); NULL = an original. Not in
     # RECIPE_FIELDS: editing a copy keeps the link, set_copy_of() changes it.
     ("recipes", "copy_of"): "ALTER TABLE recipes ADD COLUMN copy_of INTEGER",
+    ("users", "must_change_password"):
+        "ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0",
 }
 
 SCHEDULE_FIELDS = ("name", "action", "recipe_id", "cron", "run_at", "enabled", "host_id")
@@ -287,6 +312,10 @@ def _recipe_out(row: dict, local_host_id: int) -> dict:
     return row
 
 
+class LastAdmin(Exception):
+    """The change would leave no admin."""
+
+
 class Database:
     def __init__(self, path: Path | str, retention_days: Optional[int] = None):
         self.path = str(path)
@@ -345,6 +374,7 @@ class Database:
         cutoff = (datetime.now().astimezone() - timedelta(days=self.retention_days)).isoformat(timespec="seconds")
         self._conn.execute("DELETE FROM events WHERE ts < ?", (cutoff,))
         self._conn.execute("DELETE FROM start_times WHERE ts < ?", (cutoff,))
+        self._conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now_iso(),))
 
     def _query(self, sql: str, params: tuple = ()) -> list[dict]:
         with self._lock:
@@ -626,6 +656,119 @@ class Database:
 
     def delete_job(self, job_id: str) -> None:
         self._execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+
+    # ---- users and login sessions -----------------------------------------
+
+    USER_COLUMNS = "id, username, role, must_change_password, created_at, last_login"
+
+    def has_users(self) -> bool:
+        return bool(self._query("SELECT 1 FROM users LIMIT 1"))
+
+    @staticmethod
+    def _user_out(row: dict) -> dict:
+        row["must_change_password"] = bool(row["must_change_password"])
+        return row
+
+    def list_users(self) -> list[dict]:
+        """All users, without password hashes."""
+        return [self._user_out(r) for r in
+                self._query(f"SELECT {self.USER_COLUMNS} FROM users ORDER BY username COLLATE NOCASE")]
+
+    def get_user(self, user_id: int) -> Optional[dict]:
+        rows = self._query(f"SELECT {self.USER_COLUMNS} FROM users WHERE id = ?", (user_id,))
+        return self._user_out(rows[0]) if rows else None
+
+    def get_user_login(self, username: str) -> Optional[dict]:
+        """The user with this name (any case), including the password hash - for checking a login only."""
+        rows = self._query(f"SELECT {self.USER_COLUMNS}, password_hash FROM users WHERE username = ?", (username,))
+        return self._user_out(rows[0]) if rows else None
+
+    def count_admins(self) -> int:
+        return self._query("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")[0]["n"]
+
+    def create_user(self, username: str, password_hash: str, role: str, must_change: bool = False) -> int:
+        return self._execute("INSERT INTO users (username, password_hash, role, must_change_password, created_at) "
+                             "VALUES (?, ?, ?, ?, ?)", (username, password_hash, role, int(must_change), now_iso()))
+
+    def set_user_role(self, user_id: int, role: str) -> None:
+        self._execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+
+    def set_user_password(self, user_id: int, password_hash: str, must_change: bool = False) -> None:
+        """New password; must_change = set by someone else, so the user picks their own at the next login."""
+        self._execute("UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?",
+                      (password_hash, int(must_change), user_id))
+
+    def record_login(self, user_id: int) -> None:
+        self._execute("UPDATE users SET last_login = ? WHERE id = ?", (now_iso(), user_id))
+
+    def update_user(self, user_id: int, role: Optional[str] = None, password_hash: Optional[str] = None,
+                    must_change: bool = False, expected_hash: Optional[str] = None, keep_session: str = "") -> bool:
+        """Change role and/or password in one transaction. A new password also logs the user out everywhere
+        except the session whose token hash is `keep_session`, so a crash cannot leave old sessions behind.
+
+        expected_hash: change only if the stored password hash is still this one (the password was verified a
+        moment ago; an admin's reset in between wins). Returns False, changing nothing, if not (or no such
+        user). Raises LastAdmin, changing nothing, when the last admin would lose the role."""
+        with self._lock:
+            conn = self._conn
+            try:
+                row = conn.execute("SELECT role, password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+                if not row or (expected_hash is not None and row["password_hash"] != expected_hash):
+                    return False
+                if role and role != row["role"]:
+                    if row["role"] == "admin" and \
+                            conn.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0] <= 1:
+                        raise LastAdmin()
+                    conn.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+                if password_hash is not None:
+                    conn.execute("UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?",
+                                 (password_hash, int(must_change), user_id))
+                    conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", (user_id, keep_session))
+                conn.commit()
+                return True
+            except BaseException:
+                conn.rollback()
+                raise
+
+    def delete_user(self, user_id: int) -> None:
+        """Delete a user (their sessions go with it). Raises LastAdmin for the last admin."""
+        with self._lock:
+            row = self._conn.execute("SELECT role FROM users WHERE id = ?", (user_id,)).fetchone()
+            if row and row["role"] == "admin" and \
+                    self._conn.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0] <= 1:
+                raise LastAdmin()
+            self._conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+            self._conn.commit()
+
+    def create_session(self, token_hash: str, user_id: int, expires_at: str, ip: str,
+                       password_hash: Optional[str] = None) -> bool:
+        """A login session. With password_hash: only while the user's password is still that one (checked
+        and inserted in one statement), so a login verified just before a password change gets no session."""
+        ts = now_iso()
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen, ip) "
+                "SELECT ?, id, ?, ?, ?, ? FROM users WHERE id = ? AND (? IS NULL OR password_hash = ?)",
+                (token_hash, ts, expires_at, ts, ip, user_id, password_hash, password_hash))
+            self._conn.commit()
+            return cur.rowcount == 1
+
+    def session_user(self, token_hash: str) -> Optional[dict]:
+        """The user of an unexpired session, with the session's last_seen; None if unknown or expired."""
+        rows = self._query(
+            "SELECT u.id, u.username, u.role, u.must_change_password, s.last_seen AS session_seen FROM sessions s "
+            "JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?", (token_hash, now_iso()))
+        return self._user_out(rows[0]) if rows else None
+
+    def touch_session(self, token_hash: str) -> None:
+        self._execute("UPDATE sessions SET last_seen = ? WHERE token_hash = ?", (now_iso(), token_hash))
+
+    def delete_session(self, token_hash: str) -> None:
+        self._execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+    def delete_user_sessions(self, user_id: int, keep: str = "") -> None:
+        """Log a user out everywhere, except the session with token hash `keep` (the one in use)."""
+        self._execute("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", (user_id, keep))
 
     # ---- events --------------------------------------------------------
 

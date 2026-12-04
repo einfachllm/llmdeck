@@ -43,8 +43,10 @@
         <button class="tab" data-tab="hosts">Hosts<span class="tab-count hidden" id="join-count" title="Machines asking to be added"></span></button>
         <button class="tab" data-tab="images">Images</button>
         <button class="tab" data-tab="models" title="Whether each host has the model weights your recipes use">Weights</button>
+        <button class="tab admin-only" data-tab="users" title="Who can log in, and as admin or member">Users</button>
       </nav>
       <div class="sidebar-foot">
+        <button id="btn-account" class="blur-toggle account-btn hidden" title="Your account: change password, log out">👤 <span id="account-name"></span></button>
         <button id="btn-blur" class="blur-toggle" title="Blur IP addresses and host names" aria-pressed="true">🙈 Blur</button>
         <button id="btn-theme" class="blur-toggle" title="Switch between dark and light theme">🌙 Dark</button>
       </div>
@@ -74,7 +76,7 @@
         </div>
         <div class="chips" id="status-filter" role="group" aria-label="Status"></div>
         <button type="button" class="btn ghost small" id="btn-view-opts" aria-expanded="false" aria-controls="view-opts" title="Grouping, sorting, list view, filters and saved views">⚙ View options<span id="view-opts-dot" class="filter-count hidden" title="Some view options are changed from the default">•</span></button>
-        <button class="btn primary" id="btn-add-recipe" title="Paste a YAML recipe or a shell script (shortcut: i)">＋ Add recipe</button>
+        <button class="btn primary admin-only" id="btn-add-recipe" title="Paste a YAML recipe or a shell script (shortcut: i)">＋ Add recipe</button>
         <div class="view-opts hidden" id="view-opts">
         <select id="recipe-group" class="dash-select" aria-label="Group recipes">
           <option value="">Group: none</option>
@@ -176,8 +178,8 @@
       <div class="panel-head">
         <h2>Schedules</h2>
         <div class="sched-actions">
-          <button class="btn" id="btn-sched-pause" title="Pause or resume all scheduled runs">⏸ Pause all</button>
-          <button class="btn primary" id="btn-new-schedule">+ New schedule</button>
+          <button class="btn admin-only" id="btn-sched-pause" title="Pause or resume all scheduled runs">⏸ Pause all</button>
+          <button class="btn primary admin-only" id="btn-new-schedule">+ New schedule</button>
         </div>
       </div>
       <p class="hint">Times are in the hub's time zone<span id="hub-tz"></span>. A "switch" stops every other model on the same host, drops its page cache, then starts the chosen one.</p>
@@ -206,7 +208,7 @@
     <section id="tab-hosts" class="panel hidden">
       <div class="panel-head">
         <h2>Hosts</h2>
-        <button class="btn primary" id="btn-new-host">+ Add host</button>
+        <button class="btn primary admin-only" id="btn-new-host">+ Add host</button>
       </div>
       <p class="hint">Every machine this dashboard controls. Click a machine to edit it, a model to open it.</p>
       <details class="hint-more">
@@ -270,8 +272,8 @@
         <h2>Weights</h2>
         <div class="sched-actions">
           <button class="btn ghost" id="btn-refresh-models" title="Check the hosts again and look for new model folders">Refresh</button>
-          <button class="btn" id="btn-download-weights" title="Download a Hugging Face model on the hosts you tick and add it here">⬇ Download from Hugging Face…</button>
-          <button class="btn primary" id="btn-new-weight">+ Add</button>
+          <button class="btn admin-only" id="btn-download-weights" title="Download a Hugging Face model on the hosts you tick and add it here">⬇ Download from Hugging Face…</button>
+          <button class="btn primary admin-only" id="btn-new-weight">+ Add</button>
         </div>
       </div>
       <p class="hint">One row per model, one column per host: <span class="ok">✓</span> it is there,
@@ -282,6 +284,19 @@
         <thead id="weights-head"></thead>
         <tbody id="weights"></tbody>
       </table></div>
+    </section>
+
+    <section id="tab-users" class="panel hidden">
+      <div class="panel-head">
+        <h2>Users</h2>
+        <button class="btn primary" id="btn-new-user">+ Add user</button>
+      </div>
+      <p class="hint" id="users-hint"><b>Admins</b> can do everything. <b>Members</b> see everything and start, stop,
+        restart and switch models, but cannot add, edit or delete recipes, hosts, weights, images, schedules or users.
+        Scripts can log in with HTTP Basic auth using the same names and passwords.</p>
+      <p class="hint hidden" id="users-open-hint">⚠ There are no users yet, so anyone who can open this dashboard is an
+        admin. Add an admin to turn on the login (you will log in with it right after).</p>
+      <table class="users-table" id="users-table"></table>
     </section>
 
     <section id="tab-activity" class="panel hidden">
@@ -302,7 +317,7 @@
             </select>
           </label>
           <button class="btn ghost" id="btn-refresh-events">Refresh</button>
-          <button class="btn ghost danger" id="btn-clear-events">Clear log</button>
+          <button class="btn ghost danger admin-only" id="btn-clear-events">Clear log</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -569,6 +584,50 @@
       <div class="dialog-foot">
         <button type="button" class="btn ghost" data-close>Cancel</button>
         <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- User editor (admins) -->
+  <dialog id="dlg-user" class="dialog" aria-labelledby="user-title">
+    <form id="form-user" method="dialog">
+      <div class="dialog-head"><h3 id="user-title">User</h3><button type="button" class="x" data-close>&times;</button></div>
+      <div class="form-grid">
+        <label class="span2">User name<input name="username" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64"></label>
+        <label class="span2">Role
+          <select name="role">
+            <option value="member">Member: sees everything, starts and stops models</option>
+            <option value="admin">Admin: everything, including users</option>
+          </select>
+        </label>
+        <label class="span2"><span id="user-pw-label">Password</span><input name="password" type="password" autocomplete="new-password" minlength="12"></label>
+        <p class="hint span2" id="user-pw-hint">At least 12 characters. Setting a new password logs this user out everywhere.</p>
+      </div>
+      <div class="error" id="user-error"></div>
+      <div class="dialog-foot">
+        <button type="button" class="btn ghost danger hidden" id="btn-user-delete">Delete user</button>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Own account: change password, log out -->
+  <dialog id="dlg-account" class="dialog" aria-labelledby="account-title">
+    <form id="form-account" method="dialog">
+      <div class="dialog-head"><h3 id="account-title">Account</h3><button type="button" class="x" data-close>&times;</button></div>
+      <div class="form-grid">
+        <p class="span2">Logged in as <b id="account-user"></b> <span class="role-badge" id="account-role"></span></p>
+        <label class="span2">Current password<input name="current_password" type="password" autocomplete="current-password" required></label>
+        <label class="span2">New password<input name="new_password" type="password" autocomplete="new-password" minlength="12" required></label>
+        <label class="span2">Repeat new password<input name="repeat" type="password" autocomplete="new-password" minlength="12" required></label>
+        <p class="hint span2">Changing the password logs you out on your other devices.</p>
+      </div>
+      <div class="error" id="account-error"></div>
+      <div class="dialog-foot">
+        <button type="button" class="btn ghost" id="btn-logout">Log out</button>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Change password</button>
       </div>
     </form>
   </dialog>
