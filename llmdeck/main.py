@@ -35,6 +35,7 @@ from .selfmetrics import Sink
 from .health import RULES as HEALTH_RULES, HealthMonitor
 from .executor import transport_of
 from .joining import join_code
+from .gateway import Gateway, MAX_BODY_BYTES, error as gateway_error
 from .playground import run as run_playground
 from .shares import add_share_routes
 from .recipes import (CARD_COLORS, FRAMEWORKS, KINDS, RUNTIMES, GgufChoiceError, UnknownPlaceholderError,
@@ -580,6 +581,10 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     manager = Manager(db, docker, procs, remote_transport)
     scheduler = Scheduler(db, manager)
     health = HealthMonitor(db, manager)
+    if config.API_KEY and len(config.API_KEY) < 16:
+        config_error("DGXM_API_KEY must be at least 16 characters (openssl rand -hex 24)")
+    gateway = Gateway(db, manager, _served_name, _model_endpoint, config.GATEWAY_AUTOLOAD,
+                      config.GATEWAY_LOAD_TIMEOUT, remote_transport)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -590,6 +595,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         yield
         await health.stop()
         await scheduler.stop()
+        await gateway.close()
 
     auth.bootstrap(db, config.AUTH_USER, config.AUTH_PASSWORD)
 
@@ -604,6 +610,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                   dependencies=[Depends(authorize)], telemetry=config.NO_TELEMETRY)
     app.state.db, app.state.manager, app.state.scheduler = db, manager, scheduler
     app.state.health = health
+    app.state.gateway = gateway
     app.state.metrics = Sink()
 
     throttle = LoginThrottle()
@@ -649,6 +656,10 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                     else:
                         throttle.failed(client)
                         logging.warning("Failed dashboard login (Basic auth) from %s", client)
+            if not user and path.startswith("/v1/") and config.API_KEY and secrets.compare_digest(
+                    request.headers.get("authorization", "").encode(), f"Bearer {config.API_KEY}".encode()):
+                # The gateway's API key: a member, and only for /v1/... (every other path still needs a login).
+                user = {"id": 0, "username": "api-key", "role": "member", "must_change_password": False}
             if user:
                 request.state.user, request.state.role = user, user["role"]
                 # A password set by someone else (DGXM_PASSWORD, an admin): choose your own before anything else.
@@ -669,6 +680,10 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 # also when the browser still holds an old Basic login from before the login page existed.
                 headers = ({"WWW-Authenticate": 'Basic realm="LLMDeck"'}
                            if attempted and "sec-fetch-mode" not in request.headers else None)
+                if path.startswith("/v1/"):
+                    return secured(gateway_error(401, "Missing or wrong API key (Authorization: Bearer <DGXM_API_KEY>)",
+                                                 kind="authentication_error", code="invalid_api_key",
+                                                 headers=headers))
                 return secured(JSONResponse({"detail": "Login required"}, status_code=401, headers=headers))
         response = secured(await call_next(request))
         route = request.scope.get("route")  # the matched API path, with ids already collapsed
@@ -967,6 +982,21 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 raise HTTPException(422, "The endpoint must be a local/private address")
         return StreamingResponse(run_playground(data), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    # ---- OpenAI-compatible gateway: /v1/... in front of every running model ------------------
+
+    @app.get("/v1/models")
+    async def gateway_models():
+        return await gateway.list_models()
+
+    @app.api_route("/v1/{path:path}", methods=["GET", "POST", "DELETE"])
+    async def gateway_any(path: str, request: Request):
+        if int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES:
+            return gateway_error(413, "The request is too large", code="request_too_large")
+        body = await request.body()
+        if len(body) > MAX_BODY_BYTES:
+            return gateway_error(413, "The request is too large", code="request_too_large")
+        return await gateway.handle(request.method, path, request.url.query, dict(request.headers), body)
 
     @app.post("/api/system/free-memory")
     async def free_memory(request: Request, host_id: Optional[int] = None):

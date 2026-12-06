@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **OpenAI-compatible gateway at `/v1`.** One endpoint for every running model on every host: the hub
+  routes by the request's `model` and passes the rest through unchanged, streaming included -
+  `chat/completions`, `completions`, `responses`, `embeddings` and any other `/v1/...` the engine has.
+  `GET /v1/models` lists what runs. `/v1/responses` follow-ups (`previous_response_id`, GET, DELETE) reach
+  the engine that holds the response. An optional `DGXM_API_KEY` lets apps log in with a Bearer key
+  (only for `/v1`), and `DGXM_GATEWAY_AUTOLOAD=1` starts a requested model on demand, never over a model
+  that is answering requests.
+
 ## [0.7.0] - 2026-12-06
 
 ### Changed

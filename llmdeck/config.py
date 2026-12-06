@@ -29,6 +29,14 @@ AGENT_NAME = os.environ.get("DGXM_AGENT_NAME", "").strip()
 AUTH_USER = os.environ.get("DGXM_USER", "admin")
 AUTH_PASSWORD = os.environ.get("DGXM_PASSWORD", "")
 
+# Gateway (/v1/...): an API key OpenAI-style clients can send as `Authorization: Bearer <key>` instead of a
+# dashboard login (at least 16 characters; empty = off). It only opens /v1/..., never the dashboard.
+API_KEY = os.environ.get("DGXM_API_KEY", "")
+# Start a model that is not running when a request names it (switching away from what runs on that host),
+# and wait up to this many seconds for it. Off by default: a request must not evict a model unasked.
+GATEWAY_AUTOLOAD = os.environ.get("DGXM_GATEWAY_AUTOLOAD", "").strip().lower() in ("1", "true", "yes")
+GATEWAY_LOAD_TIMEOUT = float(os.environ.get("DGXM_GATEWAY_LOAD_TIMEOUT", "600"))
+
 # Address model ports are published on: `docker run -p <ip>:<port>:...` and {bind_host} in commands of
 # native / host-network recipes. Empty = all interfaces; "tailscale" = this machine's Tailscale IPv4.
 PUBLISH_IP = os.environ.get("DGXM_PUBLISH_IP", "").strip()
