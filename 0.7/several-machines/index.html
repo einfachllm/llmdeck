@@ -1,0 +1,1129 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Manage your best LLM recipes in one place and run them on all your machines - vLLM, SGLang, llama.cpp, MLX and TensorFold (experimental).">
+      
+      
+      
+        <link rel="canonical" href="https://einfachllm.github.io/llmdeck/0.7/several-machines/">
+      
+      
+        <link rel="prev" href="../weights/">
+      
+      
+        <link rel="next" href="../schedules/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Several machines - LLMDeck</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#several-machines" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="LLMDeck" class="md-header__button md-logo" aria-label="LLMDeck" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LLMDeck
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Several machines
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/einfachllm/llmdeck" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    einfachllm/llmdeck
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="LLMDeck" class="md-nav__button md-logo" aria-label="LLMDeck" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LLMDeck
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/einfachllm/llmdeck" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    einfachllm/llmdeck
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../live/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../weights/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Weights
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Several machines
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Several machines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#hub-and-agents-in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hub and agents in short
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-a-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add a machine
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-hosts-tab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Hosts tab
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-same-recipe-on-several-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The same recipe on several machines
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#network-access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network access
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recommended-tailscale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recommended: Tailscale
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../schedules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schedules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health findings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security & users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#hub-and-agents-in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hub and agents in short
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-a-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add a machine
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-hosts-tab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Hosts tab
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-same-recipe-on-several-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The same recipe on several machines
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#network-access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network access
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recommended-tailscale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recommended: Tailscale
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/einfachllm/llmdeck/edit/main/docs/several-machines.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="several-machines">Several machines<a class="headerlink" href="#several-machines" title="Permanent link">&para;</a></h1>
+<p>One installation is the <strong>hub</strong>: it serves the dashboard and stores recipes, schedules and the activity
+log. Every other machine runs the same app as an <strong>agent</strong>, which only carries out what the hub tells
+it to. Only two things go the other way: an agent can <em>ask</em> the hub to add it, and machines copy weights
+straight from each other once the hub has arranged it.</p>
+<div class="highlight"><pre><span></span><code> your browser ──:8090──▶  HUB (dashboard, recipes, schedules)
+                           │
+                           ├──:8090──▶  AGENT  e.g. Mac Studio
+                           └──:8090──▶  AGENT  e.g. second Spark
+
+ apps using a model ──recipe port, e.g. :8100──▶  the machine running it
+</code></pre></div>
+<h2 id="hub-and-agents-in-short">Hub and agents in short<a class="headerlink" href="#hub-and-agents-in-short" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Hub</th>
+<th>Agent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Runs</td>
+<td>the dashboard, the database (recipes, weights, schedules, activity)</td>
+<td>only what the hub asks: start/stop, status, logs, pulls and copies</td>
+</tr>
+<tr>
+<td><code>.env</code></td>
+<td><code>DGXM_PASSWORD</code> (the installer sets it)</td>
+<td><code>DGXM_MODE=agent</code>, <code>DGXM_AGENT_TOKEN</code> (≥ 32 characters, the installer generates it), optionally <code>DGXM_HUB_URL</code></td>
+</tr>
+<tr>
+<td>You open it</td>
+<td>in the browser, <code>http://&lt;hub&gt;:8090</code></td>
+<td>never - its start page only shows its join code</td>
+</tr>
+</tbody>
+</table>
+<p>There are two ways to connect an agent, both protected by the agent's <strong>token</strong>:</p>
+<ul>
+<li><strong>You add it on the hub:</strong> <strong>Hosts → + Add host</strong> with the agent's URL and its token.</li>
+<li><strong>It asks to join:</strong> the agent gets <code>DGXM_HUB_URL</code> and announces itself; the hub lists it under
+  <strong>Asking to be added</strong> with a <strong>join code</strong> derived from its token, and you approve it when the code is
+  the same as on the agent. The token itself never has to be typed or copied.</li>
+</ul>
+<h2 id="add-a-machine">Add a machine<a class="headerlink" href="#add-a-machine" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Install the manager on the new machine as in the <a href="../quick-start/">Quick start</a>.</li>
+<li>
+<p>In that machine's <code>.env</code>, uncomment these two lines and run the installer again. The installer has
+   already filled in a random token of at least 32 characters.</p>
+<div class="highlight"><pre><span></span><code><span class="nv">DGXM_MODE</span><span class="o">=</span>agent
+<span class="nv">DGXM_AGENT_TOKEN</span><span class="o">=</span>3f9c…<span class="w">   </span><span class="c1"># generated</span>
+</code></pre></div>
+</li>
+<li>
+<p>In the hub's dashboard, open <strong>Hosts → + Add host</strong>. Enter the agent's URL (e.g.
+   <code>http://mac-studio:8090</code>) and the same token.</p>
+</li>
+</ol>
+<div class="admonition tip">
+<p class="admonition-title">Or let the machine ask to be added</p>
+<p>Instead of step 3, also set <code>DGXM_HUB_URL=http://&lt;hub&gt;:8090</code> in the new machine's <code>.env</code> and run the
+installer again. It prints a <strong>join code</strong> (e.g. <code>K7Q2-X9PM</code>), and the machine appears on the hub under
+<strong>Hosts → Asking to be added</strong> with a code. Click <strong>Codes match – add</strong> only if both codes are the
+same: another machine announcing the same name has a different code. Rejected machines are blocked for a
+week; requests nobody answers expire after an hour without news from the machine. The machine shows its
+code also on its start page (<code>http://&lt;machine&gt;:8090</code>) and in its log. Optional: <code>DGXM_AGENT_URL</code> (how
+the hub reaches it, default <code>http://&lt;its name&gt;:8090</code>) and <code>DGXM_AGENT_NAME</code>. If its address changes
+later, the machine tells the hub itself.</p>
+</div>
+<p>The new machine appears in the host strip at the top and in the Hosts graph. Recipes now have a <strong>Host</strong>
+field that decides where they run.</p>
+<h2 id="the-hosts-tab">The Hosts tab<a class="headerlink" href="#the-hosts-tab" title="Permanent link">&para;</a></h2>
+<p><img alt="Hosts tab: your machines as a graph, with ports, endpoints and live metrics" src="../screenshots/hosts-light.png" /></p>
+<p>The tab opens with a <strong>graph of your setup</strong>: the hub and every agent PC, side by side when they fit in
+one line (the hub on top with the agents below when the window is narrow) and each link on its own track
+so the colours stay readable. Each machine shows what matters at a glance:</p>
+<ul>
+<li><strong>online / offline</strong>, operating system and CPU architecture (e.g. <code>Linux · aarch64</code>);</li>
+<li>a <strong>memory bar</strong> (used / total GB), <strong>GPU load</strong> and <strong>GPU and CPU temperature</strong> (the CPU value turns yellow from 85 °C, red
+  from 90 °C - the health-finding thresholds);</li>
+<li>what <strong>runs there</strong>: models (🧠, with their port) and agents (🤖) with a live status dot, plus the number
+  of stopped recipes (hover for their names).</li>
+</ul>
+<p>The line colour shows the connection: <strong>green</strong> for Tailscale / HTTPS, <strong>yellow</strong> for plain HTTP,
+<strong>red dotted</strong> for a machine that does not answer. Click a machine to edit or remove it, or a recipe to
+open it. On a phone the machines stack along one line.</p>
+<p>Below the graph:</p>
+<ul>
+<li><strong>Table view · stop all, free memory, remove</strong> (collapsed): the host table with status, platform,
+  memory, GPU / CPU and models, plus <strong>Stop all</strong> and <strong>Free memory</strong> (stop all models and drop the page
+  cache) per machine.</li>
+<li><strong>Ports &amp; endpoints:</strong> by default the ports of the models that are <em>running</em> (a <strong>Show all (n not
+  running)</strong> switch adds the stopped ones) with their status, the live <strong>metrics</strong> of running models
+  (output/input tokens per second, running requests, KV-cache use) and the endpoint
+  <code>http://&lt;host&gt;:&lt;port&gt;/v1</code> with a <strong>Copy</strong> button. Recipes that share a port on one host are marked
+  <em>shared</em> - only one of them can run at a time, which is exactly what <strong>Switch to</strong> uses.</li>
+</ul>
+<div class="admonition info">
+<p class="admonition-title">Keep versions in sync</p>
+<p>Upgrade the hub and all agents to the same version.</p>
+</div>
+<h2 id="the-same-recipe-on-several-machines">The same recipe on several machines<a class="headerlink" href="#the-same-recipe-on-several-machines" title="Permanent link">&para;</a></h2>
+<p>E.g. a company where every employee has their own DGX Spark: set the recipe up once, then roll it out.</p>
+<ol>
+<li>Make sure the model is on those machines: <a href="../weights/">Weights</a> downloads it once and copies it to
+   the others.</li>
+<li>In the recipe's <strong>⋯</strong> menu click <strong>⇉ Copy to hosts</strong> and tick the machines. For each one the dialog
+   checks first whether the weights (Weights tab) and the Docker image are there, and whether another
+   recipe uses the same port.</li>
+<li><strong>Copy</strong>: every machine gets its own copy, named <code>&lt;recipe&gt; · &lt;host&gt;</code>, with the same settings and port -
+   so every employee has the same endpoint <code>http://&lt;their-spark&gt;:&lt;port&gt;/v1</code> and the same model name.</li>
+<li>Later, edit the <strong>original</strong> (new image, other flags) and save: the manager offers to update all copies.
+   Running copies are listed and can be restarted right away: the hub restarts them on all machines at
+   the same time, also if you close the browser, and a panel shows the progress per machine. Cards show <strong>✓ in sync</strong> or <strong>⟳ differs</strong>,
+   with <strong>sync</strong> to catch up.</li>
+</ol>
+<p><strong>Images and weights on every machine:</strong></p>
+<ul>
+<li><strong>Images:</strong> in the <strong>Images</strong> tab, <strong>⤓ Pull…</strong> on an image runs <code>docker pull</code> on the machines you tick,
+  all at once (private registries: <code>docker login</code> on each machine once).</li>
+<li><strong>Weights from Hugging Face:</strong> in the <strong>Weights</strong> tab, <strong>⬇ Download from Hugging Face…</strong>. By default only the first
+  ticked machine downloads; the others then copy from it over your network, so the model comes over the
+  internet once. Needs the <code>hf</code> command there (<code>pip install -U huggingface_hub</code>); gated models need
+  <code>HF_TOKEN</code> in that machine's <code>.env</code>.</li>
+<li><strong>Weights already on a machine</strong> (e.g. from your SSD): <strong>⇉ Copy to other hosts…</strong> on the model's row. Machines copy
+  straight from each other - the hub only arranges it - like a snowball: each machine that has the weights
+  serves one copy at a time and every finished machine joins in, so 5 machines are done in 3 rounds.
+  Every file is checked with SHA-256, files a machine already has are skipped, an interrupted copy
+  continues where it stopped, and free disk space is checked first. The jobs panel shows GB, MB/s and
+  the time left per machine.</li>
+</ul>
+<p>The machines must reach each other at the addresses in the Hosts tab. To copy <em>from</em> the hub's own
+machine, open the dashboard by its network name (not <code>localhost</code>) or set <code>DGXM_PUBLIC_URL</code>. Use Tailscale
+names as addresses so copies are encrypted - the copy dialog warns about hosts reached over plain HTTP.</p>
+<p>A copy keeps only its name, container name, host and pin; everything else follows the original. To change
+one copy for good, <strong>unlink</strong> it: it becomes a recipe of its own. Deleting the original unlinks its copies.</p>
+<h2 id="network-access">Network access<a class="headerlink" href="#network-access" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>From</th>
+<th>To</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Your browser</td>
+<td>hub, port <code>8090</code></td>
+<td>The dashboard</td>
+</tr>
+<tr>
+<td>Hub</td>
+<td>each agent, port <code>8090</code></td>
+<td>Start and stop models, status, logs (plain HTTP plus the token)</td>
+</tr>
+<tr>
+<td>Apps using a model</td>
+<td>the machine running it, the recipe's port (e.g. <code>8100</code>)</td>
+<td>The model's API at <code>http://&lt;machine&gt;:&lt;port&gt;/v1</code></td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>hub, port <code>8090</code></td>
+<td>Only with <code>DGXM_HUB_URL</code>: asking to be added, reporting a changed address</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>other agents, port <code>8090</code></td>
+<td>Copying weights (read-only share with a ticket)</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Keep all of this inside one private network – ideally Tailscale, see below – and never expose these
+ports to the internet. Traffic between hub and agents, and between agents copying weights, is plain HTTP unless you use Tailscale or HTTPS addresses.</p>
+</div>
+<h2 id="recommended-tailscale">Recommended: Tailscale<a class="headerlink" href="#recommended-tailscale" title="Permanent link">&para;</a></h2>
+<p><a href="https://tailscale.com">Tailscale</a> puts all your machines and your phone into one private, encrypted
+network. The dashboard, the agents and the model APIs are then reachable from anywhere, but only by your
+own devices, and the hub-to-agent traffic is encrypted.</p>
+<ol>
+<li>Install Tailscale on every machine (hub and agents) and on your phone, logged in to the same tailnet.</li>
+<li>
+<p>On every machine, add to its <code>.env</code> and restart the manager:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">DGXM_HOST</span><span class="o">=</span>tailscale<span class="w">         </span><span class="c1"># the manager listens only on this machine's Tailscale IP</span>
+<span class="nv">DGXM_PUBLISH_IP</span><span class="o">=</span>tailscale<span class="w">   </span><span class="c1"># model ports too</span>
+</code></pre></div>
+</li>
+<li>
+<p>Add agents under <strong>Hosts → + Add host</strong> by their Tailscale name, e.g. <code>http://mac-studio:8090</code>.</p>
+</li>
+<li>On your phone, open <code>http://&lt;hub-name&gt;:8090</code> and use <em>Add to Home Screen</em>. For HTTPS, run
+   <code>tailscale serve --bg 8090</code> on the hub and open <code>https://&lt;hub-name&gt;.&lt;tailnet&gt;.ts.net</code>.</li>
+</ol>
+<p><code>tailscale</code> is resolved to the machine's Tailscale IPv4 address at start-up. If Tailscale is not up yet,
+the service fails and systemd or launchd retries it. A Docker Compose hub needs the Tailscale override
+so the container can resolve <code>tailscale</code>:
+<code>docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d</code> (mounts the host's
+Tailscale binary and daemon socket; both paths must exist on the host).</p>
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p>Keep <code>DGXM_PASSWORD</code> set anyway: your phone's browser visits other sites too.</p>
+</div>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Host shows "not reachable":</strong> check that the agent runs – on Linux <code>systemctl status llmdeck</code>,
+  its log with <code>journalctl -u llmdeck</code> – and that the hub can reach the agent's port <code>8090</code>.</li>
+<li><strong>"rejected the agent token":</strong> the token under <strong>Hosts</strong> must equal <code>DGXM_AGENT_TOKEN</code> in the agent's
+  <code>.env</code>.</li>
+<li><strong>The service does not start after setting the token:</strong> agent tokens must be at least 32 characters.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../weights/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Weights">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Weights
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../schedules/" class="md-footer__link md-footer__link--next" aria-label="Next: Schedules">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Schedules
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy", "content.tabs.link", "content.action.edit"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "stable", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

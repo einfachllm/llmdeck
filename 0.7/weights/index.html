@@ -1,0 +1,1071 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Manage your best LLM recipes in one place and run them on all your machines - vLLM, SGLang, llama.cpp, MLX and TensorFold (experimental).">
+      
+      
+      
+        <link rel="canonical" href="https://einfachllm.github.io/llmdeck/0.7/weights/">
+      
+      
+        <link rel="prev" href="../live/">
+      
+      
+        <link rel="next" href="../several-machines/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Weights - LLMDeck</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#weights" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="LLMDeck" class="md-header__button md-logo" aria-label="LLMDeck" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LLMDeck
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Weights
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/einfachllm/llmdeck" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    einfachllm/llmdeck
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="LLMDeck" class="md-nav__button md-logo" aria-label="LLMDeck" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LLMDeck
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/einfachllm/llmdeck" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    einfachllm/llmdeck
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../live/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Weights
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Weights
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#one-row-per-model-one-column-per-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One row per model, one column per host
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-weights-in-a-recipe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use weights in a recipe
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#found-on-your-hosts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Found on your hosts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#download-from-hugging-face" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Download from Hugging Face
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#copy-weights-to-other-hosts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Copy weights to other hosts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#machines-with-little-disk-space" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Machines with little disk space
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#typical-flow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Typical flow
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../several-machines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Several machines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../schedules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schedules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health findings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security & users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#one-row-per-model-one-column-per-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One row per model, one column per host
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-weights-in-a-recipe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use weights in a recipe
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#found-on-your-hosts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Found on your hosts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#download-from-hugging-face" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Download from Hugging Face
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#copy-weights-to-other-hosts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Copy weights to other hosts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#machines-with-little-disk-space" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Machines with little disk space
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#typical-flow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Typical flow
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/einfachllm/llmdeck/edit/main/docs/weights.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="weights">Weights<a class="headerlink" href="#weights" title="Permanent link">&para;</a></h1>
+<p>Model weights are big (often 20-200 GB) and must be on the machine that runs the model. The <strong>Weights</strong>
+tab keeps track of where each model is on each machine, finds weights that are already there, downloads
+new ones from Hugging Face and copies them from machine to machine over your own network.</p>
+<p><img alt="Weights tab: one row per model, one column per host, and what was found on the hosts" src="../screenshots/weights-light.png" /></p>
+<h2 id="one-row-per-model-one-column-per-host">One row per model, one column per host<a class="headerlink" href="#one-row-per-model-one-column-per-host" title="Permanent link">&para;</a></h2>
+<p>The tab is a table: one row per model, one column per host.</p>
+<table>
+<thead>
+<tr>
+<th>Cell</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>✓</strong> <code>~/models/Qwen3.8-27B-NVFP4</code> 23.4 GB</td>
+<td>The weights are at that path on that host.</td>
+</tr>
+<tr>
+<td><strong>✗</strong></td>
+<td>A path is set, but nothing is there (deleted, other disk not mounted, …).</td>
+</tr>
+<tr>
+<td><strong>+ set path</strong></td>
+<td>You have not said yet where the model is on that host.</td>
+</tr>
+</tbody>
+</table>
+<p>Click a cell to change the path. The same model is often in a different folder on each machine
+(<code>~/models/Nemotron-VL</code> on one Spark, <code>/mnt/nvme/nemotron-vl</code> on another) - that is fine, each host keeps
+its own path. <code>~</code> is the home directory of the machine that runs the recipe.</p>
+<p><strong>One model is one row</strong>, whatever the case of its name, and <strong>one folder on a host belongs to one row</strong>:
+registering <code>~/models/x</code> again under another name is refused, because the tab would then offer two
+downloads and two copies of the same weights. Several models that sit in one folder (a main model and its
+drafter) get one row for that folder, and the recipe points <code>model:</code> inside it - a folder holding
+everything (<code>~/models</code>) is such a row, and then it is the row for all of them.</p>
+<h2 id="use-weights-in-a-recipe">Use weights in a recipe<a class="headerlink" href="#use-weights-in-a-recipe" title="Permanent link">&para;</a></h2>
+<p>In the recipe editor, pick the model under <strong>Weights</strong> and write <code>{weights}</code> where the path goes - picking
+an entry adds the usual volume <code>{weights}:/model:ro</code> for you; in native recipes <code>{weights}</code> is the model
+argument itself. In a YAML recipe the same is one line:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">qwen3.8</span>
+<span class="nt">framework</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vllm</span>
+<span class="nt">weights</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Qwen3.8-27B-NVFP4</span><span class="w">   </span><span class="c1"># the row's name in the Weights tab</span>
+<span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8101</span>
+</code></pre></div>
+<p><strong>Several entries in one recipe (a model and its drafter):</strong> select more than one row (Ctrl/Cmd-click in the
+editor, or a list under <code>weights:</code> in YAML). The <strong>first</strong> selected entry fills <code>{weights}</code>; every other is
+referenced by its name as <code>{weights:Name}</code>. Each is mounted wherever you write its placeholder, so the model
+and the drafter can live in two separate rows and still be mounted where the engine reads them:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nemotron-3.5-super-vl</span>
+<span class="nt">framework</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vllm</span>
+<span class="nt">weights</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4</span><span class="w">          </span><span class="c1"># first: fills {weights}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr</span><span class="w">  </span><span class="c1"># drafter: {weights:…}</span>
+<span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/models/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4</span>
+<span class="nt">volumes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|-</span>
+<span class="w">  </span><span class="no">{weights:NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4}:/models/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4:ro</span>
+<span class="w">  </span><span class="no">{weights:NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr}:/models/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr:ro</span>
+</code></pre></div>
+<p>Every selected entry is checked on the recipe's host before a start (a missing drafter is refused with its
+name), and each keeps its own per-host path - so the recipe still moves between machines without edits.</p>
+<p><strong>GGUF in a folder (llama.cpp):</strong> llama.cpp loads one <code>.gguf</code> file, but a Hugging Face download is a folder.
+When a <code>llamacpp</code> / <code>llamacpp-native</code> recipe's weights are a folder, the start picks the model file in it on
+that host: vision projectors (<code>mmproj-…</code>) are skipped and of a split model (<code>…-00001-of-00003.gguf</code>) the
+first part is used - llama.cpp loads the rest itself. If the folder holds several models (e.g. <code>Q4_K_M</code> and
+<code>Q8_0</code>), the start is refused with their names: set <strong>Model</strong> to one, e.g. <code>/model/Qwen3-8B-Q4_K_M.gguf</code>
+(Docker) or <code>{weights}/Qwen3-8B-Q4_K_M.gguf</code> (native).</p>
+<p>When the recipe starts, <code>{weights}</code> becomes the path of the host it runs on. So <strong>moving a recipe to another
+host, or copying it to many, needs no edits</strong> - as long as the model has a path there. The editor shows
+right away whether the weights are on the selected host, and a start is refused with a clear message when
+they are not.</p>
+<p><strong>A model and its drafter:</strong> the recommended way is two entries, one per folder, mounted with
+<code>{weights:Name}</code> as above (<code>nemotron-3.5-super-vl.yaml</code>). Alternatively, recipes like <code>qwen38-dflash.yaml</code>
+mount <strong>one</strong> folder and read the model <em>and</em> the drafter from subfolders of it (<code>model:
+/models/Qwen3.8-27B-NVFP4</code>, drafter <code>/models/Qwen3.8-27B-DFlash2</code>). That entry must then be the <strong>parent</strong>
+folder that contains both - not the model folder itself. "Search hosts" registers model folders, so a parent
+like <code>Qwen3.8-Models</code> is typed in once (e.g. <code>~/models</code>, or <code>~/models/qwen38</code> with the two folders inside).
+Picking the model's own entry instead mounts it one level too deep: the engine looks for
+<code>/models/Qwen3.8-27B-NVFP4</code> inside itself and crashes (SGLang: <code>Repo id must be in the form …</code>, vLLM/
+transformers: <code>Repo id must use alphanumeric chars …</code>). The start is refused with that diagnosis and the
+fix - select the model and drafter as two entries, or register the parent and pick it, or point the model
+at the mount target.</p>
+<h2 id="found-on-your-hosts">Found on your hosts<a class="headerlink" href="#found-on-your-hosts" title="Permanent link">&para;</a></h2>
+<p>You rarely type paths. When the tab opens (or on <strong>Refresh</strong>) every host looks for model folders (with a
+<code>config.json</code> or weight files) and <code>.gguf</code> files in its <code>DGXM_MODEL_DIR</code> (default <code>~/models</code>, up to three
+levels deep) and the tab lists what it can add in the <strong>Found on your hosts</strong> box. LM Studio's model
+library (<code>~/.lmstudio/models</code>, or its older <code>~/.cache/lm-studio/models</code>) is searched in addition when it
+exists on that machine: its GGUFs appear per file (one entry per quantization, ready to mount into a
+llama.cpp recipe), its MLX model folders as folders. No setting needed; a custom LM Studio models dir can
+be scanned by adding it to <code>DGXM_MODEL_DIR</code>:</p>
+<ul>
+<li><strong>"X is also on LocalPC"</strong> - a model you already registered was found on another host: <strong>Use</strong> sets
+  that host's path.</li>
+<li><strong>New folders / <code>.gguf</code> files</strong> nobody added yet: <strong>Add…</strong> creates a row.</li>
+<li><strong>Recipes that mount a folder directly</strong> (e.g. <code>~/models/x:/model:ro</code>): adding them creates the row (or
+  reuses one of the same name) and switches the recipes to <code>{weights}</code>.</li>
+</ul>
+<p>The box is hidden when there is nothing to add. Several model folders per machine: list them in
+<code>DGXM_MODEL_DIR</code>, separated by commas.</p>
+<h2 id="download-from-hugging-face">Download from Hugging Face<a class="headerlink" href="#download-from-hugging-face" title="Permanent link">&para;</a></h2>
+<p><strong>⬇ Download from Hugging Face…</strong> (top right, or <strong>⬇ Download…</strong> on a model no host has yet) takes a repo
+id such as <code>nvidia/Qwen3.8-27B-NVFP4</code> and the hosts that should get it.</p>
+<ul>
+<li>By default <strong>only the first ticked host downloads</strong>; the others copy from it over your network, so the
+  model comes over the internet once.</li>
+<li>Downloads go into the host's first <code>DGXM_MODEL_DIR</code> and the row's path is set when they finish.</li>
+<li>The host needs the <code>hf</code> command (<code>pip install -U huggingface_hub</code>; set <code>DGXM_HF_BIN</code> for another
+  binary). Gated models need <code>HF_TOKEN</code> in that host's <code>.env</code>.</li>
+</ul>
+<h2 id="copy-weights-to-other-hosts">Copy weights to other hosts<a class="headerlink" href="#copy-weights-to-other-hosts" title="Permanent link">&para;</a></h2>
+<p>A model that is on one machine already (downloaded, or copied there from your SSD) gets
+<strong>⇉ Copy to other hosts…</strong> on its row. Tick the target hosts and the jobs panel shows GB, MB/s and the time
+left per machine.</p>
+<p>Before a copy starts, the manager checks the target: is there room for what is missing (a file it will
+replace counts twice - old and new), and does a <em>running</em> model on that machine use the target folder?
+If so the copy is refused - stop that model first, because replacing shards under a loading server can
+crash it or load a mix of old and new. Files a copy already brought are skipped by size and SHA-256, so
+an interrupted copy continues where it stopped; a job that makes no progress for 30 minutes gives up,
+and a hub restart picks unfinished jobs up again.</p>
+<pre class="mermaid"><code>flowchart LR
+    hf["☁️ Hugging Face"]
+    a["🖥️ Spark 1"]
+    b["🖥️ Spark 2"]
+    c["🖥️ Spark 3"]
+    d["🖥️ Spark 4"]
+    hf == "download once" ==&gt; a
+    a -- "round 1" --&gt; b
+    a -- "round 2" --&gt; c
+    b -- "round 2" --&gt; d</code></pre>
+<ul>
+<li><strong>Machine to machine:</strong> the hub only arranges the copy; the data goes straight from one host to the
+  other (a read-only share, protected by a ticket that is valid while the copy runs - a few hours).</li>
+<li><strong>Snowball:</strong> each host that has the weights serves one copy at a time and every finished host joins
+  in, so 5 machines are done in 3 rounds.</li>
+<li><strong>Safe and resumable:</strong> every file is checked with SHA-256, files a host already has are skipped, an
+  interrupted copy continues where it stopped, and free disk space is checked first.</li>
+<li><strong>Encrypted</strong> when the hosts reach each other over Tailscale or HTTPS - the dialog warns about plain
+  HTTP addresses.</li>
+</ul>
+<p>To copy <em>from</em> the hub's own machine, open the dashboard by its network name (not <code>localhost</code>) or set
+<code>DGXM_PUBLIC_URL</code>.</p>
+<h2 id="machines-with-little-disk-space">Machines with little disk space<a class="headerlink" href="#machines-with-little-disk-space" title="Permanent link">&para;</a></h2>
+<p>Not every machine can hold every model. The table shows each model's size per host, so you see at a
+glance what fills a disk (GB, 10⁹ bytes - <code>du</code> shows the same folder in GiB; a shard that is only a
+link to a file of the same folder counts once). Keep a model on one machine (or a NAS-mounted folder) and
+<strong>⇉ copy</strong> it only to the machines that need it now; free disk space is checked before a copy starts. After
+deleting a model folder on a host, <strong>Refresh</strong> turns its cell into <strong>✗</strong> and recipes that use it there
+refuse to start with a clear message instead of failing halfway.</p>
+<h2 id="typical-flow">Typical flow<a class="headerlink" href="#typical-flow" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Download from Hugging Face…</strong> onto one host - or let <strong>Found on your hosts</strong> pick up what is
+   already on disk.</li>
+<li><strong>⇉ Copy to other hosts…</strong> to every machine that should run it.</li>
+<li>In the recipe pick it under <strong>Weights</strong> (<code>weights:</code> in YAML) and <strong>⇉ copy the recipe</strong> to the same
+   hosts (<a href="../several-machines/#the-same-recipe-on-several-machines">Several machines</a>). Every copy finds the
+   model at its own path.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../live/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Live playground">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Live playground
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../several-machines/" class="md-footer__link md-footer__link--next" aria-label="Next: Several machines">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Several machines
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.top", "navigation.footer", "search.highlight", "content.code.copy", "content.tabs.link", "content.action.edit"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "stable", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>
