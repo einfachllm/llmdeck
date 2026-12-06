@@ -1,4 +1,4 @@
-# Compact recipe file (Local LLM Manager): paste into + Add recipe / Recipes -> Import.
+# Compact recipe file (LLMDeck): paste into + Add recipe / Recipes -> Import.
 # Inkling 2 Mini (Thinking Machines) on one NVIDIA DGX Spark (GB10): vLLM nightly, DSpark
 # speculative decoding and the reasoning parser, context capped at 256k to fit the Spark.
 #

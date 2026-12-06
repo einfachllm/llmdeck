@@ -122,7 +122,7 @@ def test_switch_keeps_the_running_model_until_the_image_is_there(hub, fake_docke
 
 
 def test_pull_progress_counts_layers():
-    from local_llm_manager.transfers import PullLayers
+    from llmdeck.transfers import PullLayers
     p = PullLayers()
     assert p.progress("25.11-py3: Pulling from nvidia/vllm") == "25.11-py3: Pulling from nvidia/vllm"
     for line in ("a1b2c3d4e5f6: Pulling fs layer", "0123456789ab: Pulling fs layer", "fedcba987654: Already exists"):

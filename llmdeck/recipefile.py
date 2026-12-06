@@ -386,5 +386,5 @@ def dump_recipe_file(data: dict[str, Any], fmt: str = "yaml") -> str:
         return dumper.represent_scalar("tag:yaml.org,2002:str", value, style="|" if "\n" in value else None)
 
     _Dumper.add_representer(str, _represent_text)
-    header = "# Compact recipe file (Local LLM Manager): paste into + Add recipe.\n"
+    header = "# Compact recipe file (LLMDeck): paste into + Add recipe.\n"
     return header + yaml.dump(data, Dumper=_Dumper, sort_keys=False, allow_unicode=True, default_flow_style=False)

@@ -17,9 +17,9 @@ import pytest
 
 from conftest import recipe_body
 
-from local_llm_manager import config
-from local_llm_manager import scheduler as sched
-from local_llm_manager.scheduler import compute_next_run, parse_time
+from llmdeck import config
+from llmdeck import scheduler as sched
+from llmdeck.scheduler import compute_next_run, parse_time
 
 # A zone that is (almost) certainly not the hub's, to prove offsets are honoured, not stripped.
 FOREIGN = timezone(timedelta(hours=5, minutes=30))

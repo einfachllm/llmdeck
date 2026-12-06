@@ -6,10 +6,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from conftest import recipe_body
 
-from local_llm_manager import docker as docker_mod
-from local_llm_manager import executor as executor_mod
-from local_llm_manager.recipes import build_run_argv
-from local_llm_manager.scheduler import compute_next_run, local_now
+from llmdeck import docker as docker_mod
+from llmdeck import executor as executor_mod
+from llmdeck.recipes import build_run_argv
+from llmdeck.scheduler import compute_next_run, local_now
 
 
 def create(client, **kw):
@@ -81,7 +81,7 @@ def test_preview(client):
     assert cmd.startswith("docker run -d --name test-vllm")
     assert "vllm serve Qwen/Qwen3-8B" in cmd
     cmd = client.post("/api/recipes/preview?recipe_id=7", json=recipe_body()).json()["command"]
-    assert "local-llm-manager.recipe=7" in cmd
+    assert "llmdeck.recipe=7" in cmd
 
 
 def test_env_values_masked_in_display_but_not_in_execution(client, fake_docker):
@@ -431,7 +431,7 @@ def test_tags_roundtrip_and_duplicate(client):
 def test_tags_column_added_to_existing_db(tmp_path):
     import sqlite3
 
-    from local_llm_manager.db import Database
+    from llmdeck.db import Database
 
     path = tmp_path / "old.db"
     conn = sqlite3.connect(path)
@@ -493,7 +493,7 @@ def test_meta_reports_hub_timezone(client):
 
 
 def test_sse_text_keeps_one_line_per_event():
-    from local_llm_manager.main import sse_text
+    from llmdeck.main import sse_text
     # SSE ends lines at CR too: a progress bar redrawn with \r must not split the event.
     assert sse_text("Loading 10%\rLoading 55%\r") == "Loading 55%"
     assert sse_text("crlf line\r") == "crlf line"
@@ -504,7 +504,7 @@ def test_follow_logs_survives_an_overlong_line(tmp_path):
     import asyncio
     import stat
     import sys
-    from local_llm_manager.docker import LINE_LIMIT, Docker
+    from llmdeck.docker import LINE_LIMIT, Docker
     fake = tmp_path / "docker"
     # `docker logs -f`: a progress bar that never prints \n (longer than the line limit), then more output.
     fake.write_text(f"#!{sys.executable}\nimport sys\nsys.stdout.write('x\\r' * {LINE_LIMIT})\n"

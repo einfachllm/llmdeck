@@ -1,6 +1,6 @@
 import pytest
 
-from local_llm_manager.recipes import GgufChoiceError, gguf_files, resolve_gguf
+from llmdeck.recipes import GgufChoiceError, gguf_files, resolve_gguf
 
 from conftest import recipe_body
 

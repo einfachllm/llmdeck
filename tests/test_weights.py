@@ -4,7 +4,7 @@ from pathlib import Path
 import test_hosts
 from conftest import recipe_body
 
-from local_llm_manager import config
+from llmdeck import config
 
 setup = test_hosts.setup  # the hub + one agent ("mac") fixture
 
@@ -166,7 +166,7 @@ def test_recipes_on_registered_weights_leave_the_detected_list(client, tmp_path)
 # ---- step 2: search the hosts, adopt existing recipes ----------------------
 
 def test_scan_finds_model_folders_and_ggufs(tmp_path, monkeypatch):
-    from local_llm_manager.executor import scan_weight_dirs
+    from llmdeck.executor import scan_weight_dirs
     (tmp_path / "Nemotron-VL").mkdir()
     (tmp_path / "Nemotron-VL" / "config.json").write_text("{}")
     (tmp_path / "Nemotron-VL" / "model-00001.safetensors").write_bytes(b"x" * 10)
@@ -185,7 +185,7 @@ def test_scan_finds_model_folders_and_ggufs(tmp_path, monkeypatch):
 
 
 def test_discover_suggests_paths_on_other_hosts(setup, tmp_path, monkeypatch):
-    from local_llm_manager import config
+    from llmdeck import config
     client, _, _, _, mac = setup
     local = client.get("/api/hosts").json()[0]["id"]
     models = tmp_path / "models"
@@ -293,7 +293,7 @@ def test_discover_matches_canonical_paths(setup, tmp_path, monkeypatch):
 def test_a_symlinked_shard_does_not_double_the_weights_size(tmp_path):
     """A Hugging Face download may keep its shards in `tensors/` and link them at the top. `du` counts
     such a file once; `os.stat` follows the link, so the Weights tab showed a 96 GB model as 204 GB."""
-    from local_llm_manager import executor
+    from llmdeck import executor
 
     folder = tmp_path / "models" / "Qwen3.8-Flash-Next"
     (folder / "tensors").mkdir(parents=True)

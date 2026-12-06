@@ -5,13 +5,13 @@ import httpx
 import test_hosts
 from conftest import FakeDocker, recipe_body
 
-from local_llm_manager import config
-from local_llm_manager import executor as executor_mod
-from local_llm_manager.agent import create_agent_app
-from local_llm_manager.db import Database
-from local_llm_manager.executor import LocalExecutor
-from local_llm_manager.manager import Manager
-from local_llm_manager.processes import ProcessRunner
+from llmdeck import config
+from llmdeck import executor as executor_mod
+from llmdeck.agent import create_agent_app
+from llmdeck.db import Database
+from llmdeck.executor import LocalExecutor
+from llmdeck.manager import Manager
+from llmdeck.processes import ProcessRunner
 
 setup = test_hosts.setup  # the hub + one agent ("mac") fixture
 

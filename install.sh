@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install Local LLM Manager as a systemd service running as the current user.
+# Install LLMDeck as a systemd service running as the current user.
 # For Docker recipes, the user must be able to run docker without sudo (member of the "docker" group);
 # native-only setups (e.g. TensorFold, llama.cpp) work without Docker.
 set -euo pipefail
@@ -36,7 +36,7 @@ fi
 .venv/bin/pip install -q --upgrade pip
 .venv/bin/pip install -q -r requirements.txt
 
-# Earlier versions kept the settings in ~/.config (and before that under the old name): move them here
+# Earlier versions kept the settings in ~/.config (and before that under old names): move them here
 # if there is no .env yet. If both exist, .env wins and the old file is no longer read.
 for old in "$LEGACY_ENV_FILE" "${HOME}/.config/dgxspark-manager.env"; do
   if [ -f "$old" ] && [ ! -f "$ENV_FILE" ]; then
@@ -46,20 +46,22 @@ for old in "$LEGACY_ENV_FILE" "${HOME}/.config/dgxspark-manager.env"; do
     echo "Note: ${old} is no longer read - your settings are in ${ENV_FILE} (you can delete the old file)."
   fi
 done
-if [ -f /etc/systemd/system/dgxspark-manager.service ]; then
-  sudo systemctl disable --now dgxspark-manager || true
-  sudo rm -f /etc/systemd/system/dgxspark-manager.service
-fi
+for old_unit in local-llm-manager dgxspark-manager; do
+  if [ -f "/etc/systemd/system/${old_unit}.service" ]; then
+    sudo systemctl disable --now "$old_unit" || true
+    sudo rm -f "/etc/systemd/system/${old_unit}.service"
+  fi
+done
 if [ ! -f "$ENV_FILE" ]; then
   cp .env.example "$ENV_FILE"
   echo "Created ${ENV_FILE}"
 fi
 # Replaces the example password change-me with a random one (printed), fills an empty agent token, chmod 600.
-.venv/bin/python -m local_llm_manager.envfile "$ENV_FILE"
+.venv/bin/python -m llmdeck.envfile "$ENV_FILE"
 
-sudo tee /etc/systemd/system/local-llm-manager.service >/dev/null <<UNIT
+sudo tee /etc/systemd/system/llmdeck.service >/dev/null <<UNIT
 [Unit]
-Description=Local LLM Manager (model recipes dashboard)
+Description=LLMDeck (local LLM recipes dashboard)
 After=network-online.target docker.service
 Wants=network-online.target docker.service
 
@@ -69,7 +71,7 @@ WorkingDirectory=${APP_DIR}
 Environment=HOME=${HOME}
 Environment=DGXM_DB=${APP_DIR}/data/manager.db
 EnvironmentFile=-${ENV_FILE}
-ExecStart=${APP_DIR}/.venv/bin/python -m local_llm_manager.main
+ExecStart=${APP_DIR}/.venv/bin/python -m llmdeck.main
 Restart=on-failure
 RestartSec=5
 # 78 = configuration error (e.g. weak password): retrying cannot help, so don't loop; fix .env and restart.
@@ -82,16 +84,16 @@ WantedBy=multi-user.target
 UNIT
 
 sudo systemctl daemon-reload
-sudo systemctl enable local-llm-manager
+sudo systemctl enable llmdeck
 # restart, not start: rerunning the script after `git pull` must load the new code.
-sudo systemctl restart local-llm-manager
+sudo systemctl restart llmdeck
 
 # Did it come up? Configuration errors are reported right at start-up.
 sleep 3
-if ! systemctl is-active --quiet local-llm-manager; then
+if ! systemctl is-active --quiet llmdeck; then
   echo "The service did not start. Its last log lines:" >&2
-  journalctl -u local-llm-manager -n 8 --no-pager -o cat >&2 || true
-  echo "Fix ${ENV_FILE}, then: sudo systemctl restart local-llm-manager" >&2
+  journalctl -u llmdeck -n 8 --no-pager -o cat >&2 || true
+  echo "Fix ${ENV_FILE}, then: sudo systemctl restart llmdeck" >&2
   exit 1
 fi
 
@@ -104,7 +106,7 @@ case "$(setting DGXM_HOST)" in
 esac
 URL="http://${ADDR%% *}:${PORT:-8090}"
 if [ "$(setting DGXM_MODE)" = "agent" ] && [ -n "$(setting DGXM_HUB_URL)" ]; then
-  CODE="$(.venv/bin/python -m local_llm_manager.joining code "$(setting DGXM_AGENT_TOKEN)")"
+  CODE="$(.venv/bin/python -m llmdeck.joining code "$(setting DGXM_AGENT_TOKEN)")"
   echo "Installed as agent on ${ADDR}. It asks the hub $(setting DGXM_HUB_URL) to add it."
   echo "On the hub, open Hosts and approve it only if it shows this code:  ${CODE}"
 elif [ "$(setting DGXM_MODE)" = "agent" ]; then
@@ -114,4 +116,4 @@ elif [ "$(setting DGXM_MODE)" = "agent" ]; then
 else
   echo "Installed and running on ${ADDR}. Open ${URL} (user: $(setting DGXM_USER))"
 fi
-echo "Settings: ${ENV_FILE}   Logs: journalctl -u local-llm-manager -f"
+echo "Settings: ${ENV_FILE}   Logs: journalctl -u llmdeck -f"

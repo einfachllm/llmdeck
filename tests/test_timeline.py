@@ -3,8 +3,8 @@ from zoneinfo import ZoneInfo
 
 from conftest import recipe_body
 
-from local_llm_manager.scheduler import local_now
-from local_llm_manager.timeline import build_timeline, fire_times
+from llmdeck.scheduler import local_now
+from llmdeck.timeline import build_timeline, fire_times
 
 BERLIN = ZoneInfo("Europe/Berlin")
 

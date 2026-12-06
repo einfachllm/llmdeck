@@ -1,6 +1,6 @@
 {
-  "name": "Local LLM Manager",
-  "short_name": "LLM Manager",
+  "name": "LLMDeck",
+  "short_name": "LLMDeck",
   "description": "Run, schedule and monitor local LLM serving recipes on your own machines.",
   "start_url": "/",
   "scope": "/",

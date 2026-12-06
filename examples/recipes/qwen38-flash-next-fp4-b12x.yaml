@@ -1,4 +1,4 @@
-# Compact recipe file (Local LLM Manager): paste into Recipes -> Import.
+# Compact recipe file (LLMDeck): paste into Recipes -> Import.
 name: qwen38-flash-next-fp4
 description: Qwen3.8-Flash-Next-FP4 on an NVIDIA DGX Spark (GB10, SM121) - b12x vLLM with MTP
 framework: vllm

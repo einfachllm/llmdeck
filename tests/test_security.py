@@ -4,8 +4,8 @@ import pytest
 from conftest import recipe_body
 from fastapi.testclient import TestClient
 
-from local_llm_manager import config
-from local_llm_manager.main import create_app
+from llmdeck import config
+from llmdeck.main import create_app
 
 EVIL = {"Origin": "http://evil.example"}
 
@@ -61,7 +61,7 @@ def basic(user, pw):
 
 
 def test_basic_auth_with_password(password, fake_docker, tmp_path):
-    from local_llm_manager.db import Database
+    from llmdeck.db import Database
     app = create_app(db=Database(str(tmp_path / "t.db")), docker=fake_docker, run_scheduler=False)
     own_password_chosen(app)
     with TestClient(app, base_url="http://spark.lan:8090") as c:
@@ -77,7 +77,7 @@ def test_basic_auth_with_password(password, fake_docker, tmp_path):
     ("correct-horse-battery", True), ("Xk3_9vQ-2mPz", True), ("my-admin-pass-2026", False),
 ])
 def test_password_policy(pw, ok):
-    from local_llm_manager.main import password_problem
+    from llmdeck.main import password_problem
     assert (password_problem(pw, "admin") is None) == ok
 
 
@@ -86,7 +86,7 @@ def test_password_policy(pw, ok):
     ("agent", "AGENT_TOKEN", "abc123"),
 ])
 def test_weak_secrets_refuse_to_start(monkeypatch, capsys, mode, setting, value):
-    from local_llm_manager import main
+    from llmdeck import main
     monkeypatch.setattr(main.os, "umask", lambda mask: 0)  # keep the test process's umask
     monkeypatch.setattr(config, "MODE", mode)
     monkeypatch.setattr(config, setting, value)
@@ -97,7 +97,7 @@ def test_weak_secrets_refuse_to_start(monkeypatch, capsys, mode, setting, value)
 
 
 def test_failed_logins_are_throttled(password, fake_docker, tmp_path):
-    from local_llm_manager.db import Database
+    from llmdeck.db import Database
     app = create_app(db=Database(str(tmp_path / "t.db")), docker=fake_docker, run_scheduler=False)
     app.state.login_throttle.max_failures = 3
     own_password_chosen(app)
@@ -118,9 +118,9 @@ def test_failed_logins_are_throttled(password, fake_docker, tmp_path):
 
 def test_health_mute_survives_restart(tmp_path, fake_docker, monkeypatch):
     """A muted finding stays muted across a manager restart - mutes live in the database (DOC-23)."""
-    from local_llm_manager import executor as executor_mod
-    from local_llm_manager.db import Database
-    from local_llm_manager.processes import ProcessRunner
+    from llmdeck import executor as executor_mod
+    from llmdeck.db import Database
+    from llmdeck.processes import ProcessRunner
 
     async def no_local_drop():
         return "not root"
@@ -144,7 +144,7 @@ def test_health_mute_survives_restart(tmp_path, fake_docker, monkeypatch):
 def test_installer_env_gets_random_secrets(tmp_path):
     import shutil
     from pathlib import Path
-    from local_llm_manager import envfile
+    from llmdeck import envfile
     env = tmp_path / ".env"
     shutil.copy(Path(__file__).parent.parent / ".env.example", env)
     pw = envfile.fill(env)
@@ -152,13 +152,13 @@ def test_installer_env_gets_random_secrets(tmp_path):
     assert pw and len(pw) >= 20 and f"DGXM_PASSWORD={pw}" in text and "change-me" not in text.split("DGXM_PASSWORD=")[1].split("\n")[0]
     token = text.split("DGXM_AGENT_TOKEN=")[1].split("\n")[0]
     assert len(token) == 64 and oct(env.stat().st_mode & 0o777) == "0o600"
-    from local_llm_manager.main import password_problem
+    from llmdeck.main import password_problem
     assert password_problem(pw) is None
     assert envfile.fill(env) is None  # running again keeps the password
 
 
 def test_database_file_is_private(tmp_path):
-    from local_llm_manager.db import Database
+    from llmdeck.db import Database
     Database(str(tmp_path / "sub" / "manager.db"))
     assert oct((tmp_path / "sub" / "manager.db").stat().st_mode & 0o777) == "0o600"
 
@@ -175,7 +175,7 @@ def test_installers_refuse_to_run_under_sudo():
 
 
 def test_publish_ip_binds_ports_and_native_servers(monkeypatch):
-    from local_llm_manager import recipes
+    from llmdeck import recipes
     monkeypatch.setattr(config, "PUBLISH_IP", "100.64.0.7")
     docker = recipes.build_run_argv({**recipe_body(command="vllm serve {model} --host {bind_host} --port {port}"),
                                      "container_name": "m"})
@@ -205,7 +205,7 @@ def test_tailscale_setting_resolves_or_explains(monkeypatch):
 
 
 def test_early_auth_answers_carry_the_security_headers(password, fake_docker, tmp_path):
-    from local_llm_manager.db import Database
+    from llmdeck.db import Database
     app = create_app(db=Database(str(tmp_path / "t.db")), docker=fake_docker, run_scheduler=False)
     with TestClient(app, base_url="http://spark.lan:8090") as c:
         for res in (c.get("/api/meta"),  # 401: the login prompt itself must not be frameable
@@ -222,7 +222,7 @@ def test_early_auth_answers_carry_the_security_headers(password, fake_docker, tm
     ("tailscale", 8091, "http://100.64.0.9:8091/healthz"),
 ])
 def test_container_healthcheck_probes_where_the_manager_listens(monkeypatch, host, port, url):
-    from local_llm_manager import healthcheck
+    from llmdeck import healthcheck
     monkeypatch.setattr(config, "HOST", host)
     monkeypatch.setattr(config, "PORT", port)
     monkeypatch.setattr(config, "tailscale_ip", lambda: "100.64.0.9")

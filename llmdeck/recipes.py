@@ -124,7 +124,7 @@ KINDS = {"model": "Model", "agent": "Agent"}
 # Card colours offered in the UI (purely visual). "" is the default card.
 CARD_COLORS = ("", "green", "teal", "blue", "purple", "pink", "orange", "yellow", "red", "black")
 
-MANAGED_LABEL = "local-llm-manager"
+MANAGED_LABEL = "llmdeck"
 
 
 def _lines(text: str) -> list[str]:

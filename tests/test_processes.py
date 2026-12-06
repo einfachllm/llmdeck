@@ -8,8 +8,8 @@ import time
 import psutil
 from conftest import recipe_body
 
-from local_llm_manager import processes as processes_mod
-from local_llm_manager.processes import ProcessRunner
+from llmdeck import processes as processes_mod
+from llmdeck.processes import ProcessRunner
 
 
 def free_port():

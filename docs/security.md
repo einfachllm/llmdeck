@@ -5,7 +5,7 @@
 Anyone who can log in to the dashboard, or who knows an agent's token, can run any container or command
 on those machines - effectively root. So: always set `DGXM_PASSWORD`, use a long random agent token, and
 keep everything on a trusted network or VPN (or behind an HTTPS reverse proxy). Report vulnerabilities
-as described in [SECURITY.md](https://github.com/einfachllm/local-llm-manager/blob/main/SECURITY.md).
+as described in [SECURITY.md](https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md).
 
 Built-in protections: the installers generate a random password; the hub refuses to start with a password
 under 12 characters or a well-known one (`change-me`, `admin`, …), an agent with a token under 32 characters;
@@ -30,7 +30,7 @@ Scripts can keep using HTTP Basic auth (`curl -u name:password`) with any user; 
 
 `GET /healthz` answers `ok` while the manager process is up and its database is reachable (503 otherwise).
 It needs no login on hub and agent, so an external monitor (e.g. Uptime Kuma, `curl` from a watchdog)
-notices a dead machine. The Docker image's own health check (`python -m local_llm_manager.healthcheck`)
+notices a dead machine. The Docker image's own health check (`python -m llmdeck.healthcheck`)
 asks it where the manager listens - `DGXM_PORT`, and `DGXM_HOST` when that is one address such as
 `tailscale`. With `DGXM_METRICS=1` in `.env`, `GET /metrics` additionally serves the
 manager's own metrics in Prometheus format (uptime, request and action counts, stored recipes/hosts) -

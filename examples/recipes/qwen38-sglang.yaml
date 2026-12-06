@@ -1,4 +1,4 @@
-# Compact recipe file (Local LLM Manager): paste into + Add recipe.
+# Compact recipe file (LLMDeck): paste into + Add recipe.
 name: qwen38-27b-sglang
 description: Qwen3.8-27B-NVFP4 with the DFlash2 drafter, SGLang
 framework: sglang

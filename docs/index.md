@@ -1,4 +1,4 @@
-# Local LLM Manager
+# LLMDeck
 
 A small web dashboard to run local LLMs on your own machines – an NVIDIA DGX Spark, a Mac with Apple
 silicon, or any Linux box – from any browser on your network.
@@ -66,4 +66,4 @@ silicon, or any Linux box – from any browser on your network.
 </div>
 
 Settings are in the [Configuration](configuration.md) reference. Schedules, security, upgrading and
-monitoring are in the [README on GitHub](https://github.com/einfachllm/local-llm-manager#readme) for now.
+monitoring are in the [README on GitHub](https://github.com/einfachllm/llmdeck#readme) for now.

@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from local_llm_manager import system
+from llmdeck import system
 
 
 def sensor(label, current):

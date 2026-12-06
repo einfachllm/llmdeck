@@ -1,7 +1,7 @@
 import pytest
 from conftest import recipe_body
 
-from local_llm_manager.recipes import (FRAMEWORKS, UnknownPlaceholderError, build_process_argv, build_run_argv,
+from llmdeck.recipes import (FRAMEWORKS, UnknownPlaceholderError, build_process_argv, build_run_argv,
                                        check_placeholders, fill_weights, set_flag, unknown_placeholders)
 
 

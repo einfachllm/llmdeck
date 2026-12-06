@@ -53,7 +53,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Tests with coverage
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
-        run: python -m pytest -q --cov=local_llm_manager --cov-report=xml --cov-report=term
+        run: python -m pytest -q --cov=llmdeck --cov-report=xml --cov-report=term
       - name: Tests
         if: matrix.os != 'ubuntu-latest' || matrix.python != '3.12'
         run: python -m pytest -q
@@ -90,7 +90,7 @@ jobs:
       - run: pip install build
       - run: python -m build
       - name: Wheel ships the web UI
-        run: unzip -l dist/*.whl | grep -q 'local_llm_manager/static/index.html'
+        run: unzip -l dist/*.whl | grep -q 'llmdeck/static/index.html'
       - name: Wheel ships the seed example (DGXM_SEED without the repo)
-        run: unzip -l dist/*.whl | grep -q 'local_llm_manager/seed/qwen38-mtp.yaml'
+        run: unzip -l dist/*.whl | grep -q 'llmdeck/seed/qwen38-mtp.yaml'
 

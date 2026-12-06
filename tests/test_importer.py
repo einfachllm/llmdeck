@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from local_llm_manager import importer
-from local_llm_manager.importer import import_script, recipe_from_argv
-from local_llm_manager.recipes import build_run_argv
+from llmdeck import importer
+from llmdeck.importer import import_script, recipe_from_argv
+from llmdeck.recipes import build_run_argv
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -47,7 +47,7 @@ def test_starter_script_round_trip():
     log_defaults = {"--log-opt", "max-size=50m", "max-file=3"}
     opts = lambda argv: sorted(a for a in argv[:argv.index(img)]
                                if a not in ("--rm", "-d", "-p") and a not in log_defaults)
-    extra = {"docker", "run", "--label", "local-llm-manager=1", "local-llm-manager.recipe=1"}
+    extra = {"docker", "run", "--label", "llmdeck=1", "llmdeck.recipe=1"}
     assert [a for a in opts(rebuilt) if a not in extra] == [os.path.expanduser(a) for a in opts(original)]
 
 
@@ -273,7 +273,7 @@ def test_missing_modern_bash_gives_a_clear_error(monkeypatch):
 
 def test_mounts_and_manager_labels_are_integrated_into_the_recipe():
     text = """docker run -d --name m \
-      --label local-llm-manager=1 --label local-llm-manager.recipe=7 --label team=llm \
+      --label llmdeck=1 --label llmdeck.recipe=7 --label team=llm \
       --mount type=bind,source=/models/qwen,target=/model,readonly \
       --mount type=volume,source=cache,target=/cache \
       -e HF_TOKEN vllm/vllm-openai --model /model --port 8000
@@ -283,7 +283,7 @@ def test_mounts_and_manager_labels_are_integrated_into_the_recipe():
     # Bind mounts become editable volume lines (so {weights} can replace the host path).
     assert r["volumes"] == "/models/qwen:/model:ro"
     # The manager adds its own labels; other labels and named volumes stay Docker arguments.
-    assert "local-llm-manager" not in r["docker_args"]
+    assert "llmdeck" not in r["docker_args"]
     assert "--label team=llm" in r["docker_args"]
     assert "--mount type=volume,source=cache,target=/cache" in r["docker_args"]
     assert any("simple bind mounts" in w for w in res["warnings"])
@@ -299,7 +299,7 @@ def test_bind_mount_with_extra_options_stays_a_docker_argument():
 
 
 def test_endless_output_is_not_kept_in_memory():
-    import local_llm_manager.importer as imp
+    import llmdeck.importer as imp
     # 5 MB of output: only a bounded tail is held, and the import still finds the docker run.
     script = "head -c 5000000 /dev/zero | tr '\\0' 'x'\necho\ndocker run -p 8000:8000 img vllm serve m\n"
     argv, output, _ = asyncio.run(imp.capture_docker_run(script))

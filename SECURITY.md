@@ -9,7 +9,7 @@ Security fixes are made on `main` and shipped in the next release. Only the late
 **Please do not report security vulnerabilities in public issues, discussions or pull requests.**
 
 Report them privately through GitHub's
-[private vulnerability reporting](https://github.com/einfachllm/local-llm-manager/security/advisories/new)
+[private vulnerability reporting](https://github.com/einfachllm/llmdeck/security/advisories/new)
 (*Security → Report a vulnerability*). Please include:
 
 - a description of the issue and its impact,
@@ -21,7 +21,7 @@ to credit you in the advisory unless you prefer to stay anonymous.
 
 ## Threat model - please read before deploying
 
-Local LLM Manager is built to **run arbitrary containers and processes** on the machines it manages:
+LLMDeck is built to **run arbitrary containers and processes** on the machines it manages:
 
 - Anyone who can log in to the dashboard can start any Docker container on the hub and its agents,
   which is effectively **root** on those machines.

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from local_llm_manager import logstats
+from llmdeck import logstats
 
 VLLM_LINE = (
     "(APIServer pid=1) INFO 10-25 18:34:51 [loggers.py:315] Engine 000: "

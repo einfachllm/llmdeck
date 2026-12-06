@@ -169,8 +169,8 @@ Tailscale binary and daemon socket; both paths must exist on the host).
 
 ## Troubleshooting
 
-- **Host shows "not reachable":** check that the agent runs – on Linux `systemctl status local-llm-manager`,
-  its log with `journalctl -u local-llm-manager` – and that the hub can reach the agent's port `8090`.
+- **Host shows "not reachable":** check that the agent runs – on Linux `systemctl status llmdeck`,
+  its log with `journalctl -u llmdeck` – and that the hub can reach the agent's port `8090`.
 - **"rejected the agent token":** the token under **Hosts** must equal `DGXM_AGENT_TOKEN` in the agent's
   `.env`.
 - **The service does not start after setting the token:** agent tokens must be at least 32 characters.

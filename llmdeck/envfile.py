@@ -1,6 +1,6 @@
 """Fill a freshly copied .env with random secrets; used by install.sh / install-macos.sh.
 
-    python -m local_llm_manager.envfile <path>
+    python -m llmdeck.envfile <path>
 
 Replaces the example password `change-me` with a random one and puts a random agent token on the
 (commented) DGXM_AGENT_TOKEN line, so agent mode only needs uncommenting. Prints the password once.

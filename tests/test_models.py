@@ -2,8 +2,8 @@ import asyncio
 
 from conftest import recipe_body
 
-from local_llm_manager import config, executor as executor_mod
-from local_llm_manager.executor import check_model_target, resolve_model_target, scan_weight_dirs
+from llmdeck import config, executor as executor_mod
+from llmdeck.executor import check_model_target, resolve_model_target, scan_weight_dirs
 
 VOLS = "/home/einfachllm/models/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB:/model:ro\n/home/einfachllm/models:/models:ro"
 

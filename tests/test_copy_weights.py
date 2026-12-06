@@ -10,13 +10,13 @@ from conftest import FakeDocker, recipe_body
 from fastapi.testclient import TestClient
 from test_transfers import wait
 
-from local_llm_manager.agent import create_agent_app
-from local_llm_manager.executor import LocalExecutor
-from local_llm_manager.processes import ProcessRunner
+from llmdeck.agent import create_agent_app
+from llmdeck.executor import LocalExecutor
+from llmdeck.processes import ProcessRunner
 
-from local_llm_manager import config, transfers
-from local_llm_manager.db import Database
-from local_llm_manager.manager import Manager
+from llmdeck import config, transfers
+from llmdeck.db import Database
+from llmdeck.manager import Manager
 
 setup = test_hosts.setup  # the hub + one agent ("mac") fixture
 
@@ -138,7 +138,7 @@ def test_no_source_and_no_hub_address(hub, monkeypatch):
 def test_distribution_is_a_snowball(tmp_path):
     """5 machines, 1 source: every finished machine serves the next one."""
     async def main():
-        from local_llm_manager.db import Database
+        from llmdeck.db import Database
         db = Database(":memory:")
         m = Manager(db, None, None, None)
         hosts = [db.local_host_id()] + [db.create_host(f"s{i}", f"http://s{i}:8090", "t" * 40) for i in range(4)]
@@ -164,7 +164,7 @@ def test_distribution_is_a_snowball(tmp_path):
 
 
 def test_raw_get_reads_a_real_socket():
-    from local_llm_manager.transfers import raw_get
+    from llmdeck.transfers import raw_get
 
     body = os.urandom(10_000_000)
 
@@ -213,7 +213,7 @@ def test_copy_refuses_without_disk_space(hub, monkeypatch):
     client, local, mac, src, dest = hub
     from collections import namedtuple
 
-    from local_llm_manager import transfers
+    from llmdeck import transfers
     usage = namedtuple("usage", "total used free")
     monkeypatch.setattr(transfers.shutil, "disk_usage", lambda _: usage(10**12, 10**12, 10**6))
     wid = weights(client, **{str(local): str(src)})
@@ -222,7 +222,7 @@ def test_copy_refuses_without_disk_space(hub, monkeypatch):
 
 
 def test_transport_kinds():
-    from local_llm_manager.executor import transport_for
+    from llmdeck.executor import transport_for
 
     assert transport_for("") == "local"
     assert transport_for("https://spark1.example.com") == "https"
@@ -237,7 +237,7 @@ def test_transport_kinds():
 def test_a_share_reports_a_symlinked_shard_once(tmp_path):
     """A shard that is only a link to a file of the same share travels as a link: the manifest counts
     the bytes once, and the link needs no checksum of its own."""
-    from local_llm_manager.shares import HashCache, Shares
+    from llmdeck.shares import HashCache, Shares
 
     src = tmp_path / "Qwen3.8"
     (src / "tensors").mkdir(parents=True)
@@ -268,7 +268,7 @@ def test_a_share_reports_a_symlinked_shard_once(tmp_path):
 def test_share_stores_link_targets_relative(tmp_path):
     """An absolute symlink of the source folder travels as a relative one: the source machine's
     paths do not exist on the machine that copies."""
-    from local_llm_manager.shares import HashCache, Shares
+    from llmdeck.shares import HashCache, Shares
     src = tmp_path / "m"
     (src / "tensors").mkdir(parents=True)
     (src / "tensors" / "a.safetensors").write_bytes(b"x" * 10)
@@ -338,7 +338,7 @@ def test_a_symlinked_shard_arrives_as_a_link(hub):
 
 def test_a_share_lists_a_linked_directory_once(tmp_path):
     """A symlinked subdirectory travels as a link entry; its files are listed once, under the real path."""
-    from local_llm_manager.shares import HashCache, Shares
+    from llmdeck.shares import HashCache, Shares
     src = tmp_path / "Qwen3.8"
     (src / "shards").mkdir(parents=True)
     (src / "shards" / "model.safetensors").write_bytes(b"z" * 1000)
@@ -409,7 +409,7 @@ def test_copy_refuses_to_replace_a_real_directory_with_a_link(hub):
 def test_links_as_files_expands_linked_directories(tmp_path):
     """links_as_files emits only real file entries (size + sha256, no link key) - the format 0.2.0
     targets read. A linked directory's files travel below its path; a cycle does not hang."""
-    from local_llm_manager.shares import HashCache, Shares
+    from llmdeck.shares import HashCache, Shares
     src = tmp_path / "m"
     (src / "shards").mkdir(parents=True)
     (src / "shards" / "a.safetensors").write_bytes(b"z" * 1000)
@@ -496,7 +496,7 @@ def test_share_ttl_is_six_hours_and_expires(tmp_path):
     """The documented share lifetime: six hours; an expired share refuses its ticket (DOC-23)."""
     from fastapi import HTTPException
 
-    from local_llm_manager.shares import SHARE_TTL, HashCache, Shares
+    from llmdeck.shares import SHARE_TTL, HashCache, Shares
     assert SHARE_TTL == 6 * 3600
     src = tmp_path / "m"
     src.mkdir()

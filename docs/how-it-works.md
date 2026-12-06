@@ -1,6 +1,6 @@
 # How it works
 
-Local LLM Manager is a remote control for the AI models on your own computers. You open one web page,
+LLMDeck is a remote control for the AI models on your own computers. You open one web page,
 and from there you start, stop and switch models on every machine you have.
 
 ## The idea in one picture

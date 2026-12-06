@@ -60,5 +60,5 @@ body:
     id: logs
     attributes:
       label: Relevant logs
-      description: Manager log (journalctl -u local-llm-manager, docker logs, ~/Library/Logs/...) and model logs.
+      description: Manager log (journalctl -u llmdeck, docker logs, ~/Library/Logs/...) and model logs.
       render: text

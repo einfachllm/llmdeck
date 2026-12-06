@@ -4,8 +4,8 @@ import pytest
 from conftest import recipe_body
 from test_hosts import setup  # noqa: F401  (hub + "mac" agent fixture)
 
-from local_llm_manager import docker as docker_mod
-from local_llm_manager.docker import Docker, split_image
+from llmdeck import docker as docker_mod
+from llmdeck.docker import Docker, split_image
 
 
 @pytest.mark.parametrize("ref,expected", [
@@ -74,7 +74,7 @@ def test_list_images_digests_on_tagged_image_and_multiple(monkeypatch):
 
 
 def test_image_digests_helper():
-    from local_llm_manager.docker import _image_digests
+    from llmdeck.docker import _image_digests
     assert _image_digests("repo", "sha256:abc") == ["repo@sha256:abc"]
     assert _image_digests("repo", "<none>") == []
     assert _image_digests("repo", "") == []

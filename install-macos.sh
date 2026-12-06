@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install Local LLM Manager on macOS (e.g. a Mac Studio) as a launchd agent of the current user.
+# Install LLMDeck on macOS (e.g. a Mac Studio) as a launchd agent of the current user.
 # Models run as native processes (MLX, llama.cpp, ...); Docker is optional.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -8,9 +8,9 @@ if [ -n "${SUDO_USER:-}" ]; then
   echo "Run this as your normal user, not with sudo: the service must run as you." >&2
   exit 1
 fi
-LABEL="com.local-llm-manager"
+LABEL="com.llmdeck"
 PLIST="${HOME}/Library/LaunchAgents/${LABEL}.plist"
-LOG="${HOME}/Library/Logs/local-llm-manager.log"
+LOG="${HOME}/Library/Logs/llmdeck.log"
 
 # Python 3.10+ is required (the Xcode python3 is 3.9). Homebrew: brew install python@3.12
 PYTHON="${PYTHON:-}"
@@ -33,13 +33,16 @@ if ! command -v /opt/homebrew/bin/bash >/dev/null 2>&1 && ! command -v /usr/loca
   echo "Note: for 'Import script…' install a current bash: brew install bash"
 fi
 
-# Stop the running agent before touching its virtualenv. Upgrade from the old name
-# (DGX Spark Manager): retire its launchd agent too.
-OLD_PLIST="${HOME}/Library/LaunchAgents/com.dgxspark-manager.plist"
-if [ -f "$OLD_PLIST" ]; then
-  launchctl bootout "gui/$(id -u)" "$OLD_PLIST" 2>/dev/null || true
-  rm -f "$OLD_PLIST"
-fi
+# Stop the running agent before touching its virtualenv. Upgrade from older names
+# (Local LLM Manager / DGX Spark Manager): retire their launchd agents too.
+for old_label in com.local-llm-manager com.dgxspark-manager; do
+  old_plist="${HOME}/Library/LaunchAgents/${old_label}.plist"
+  if [ -f "$old_plist" ]; then
+    launchctl bootout "gui/$(id -u)/${old_label}" 2>/dev/null \
+      || launchctl bootout "gui/$(id -u)" "$old_plist" 2>/dev/null || true
+    rm -f "$old_plist"
+  fi
+done
 launchctl bootout "gui/$(id -u)/${LABEL}" 2>/dev/null \
   || launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
 
@@ -53,13 +56,13 @@ if [ ! -f .env ]; then
   echo "Created ${APP_DIR}/.env"
 fi
 # Replaces the example password change-me with a random one (printed), fills an empty agent token, chmod 600.
-.venv/bin/python -m local_llm_manager.envfile .env
+.venv/bin/python -m llmdeck.envfile .env
 
 # launchd runs this wrapper instead of run.sh directly: on a configuration error (exit 78, e.g. a
 # weak password) it leaves a marker file behind. The plist's KeepAlive PathState watches that marker,
 # so launchd stops restarting instead of looping. Fix .env and rerun ./install-macos.sh (or delete
 # the marker) to start again.
-WRAPPER="${APP_DIR}/.venv/bin/llm-manager-wrap"
+WRAPPER="${APP_DIR}/.venv/bin/llmdeck-wrap"
 cat > "$WRAPPER" <<'WRAP'
 #!/usr/bin/env bash
 set -u
@@ -141,7 +144,7 @@ case "$(setting DGXM_HOST)" in
   *)          IP="$(setting DGXM_HOST)" ;;
 esac
 if [ "$(setting DGXM_MODE)" = "agent" ] && [ -n "$(setting DGXM_HUB_URL)" ]; then
-  CODE="$(.venv/bin/python -m local_llm_manager.joining code "$(setting DGXM_AGENT_TOKEN)")"
+  CODE="$(.venv/bin/python -m llmdeck.joining code "$(setting DGXM_AGENT_TOKEN)")"
   echo "Installed as agent. It asks the hub $(setting DGXM_HUB_URL) to add it."
   echo "On the hub, open Hosts and approve it only if it shows this code:  ${CODE}"
 elif [ "$(setting DGXM_MODE)" = "agent" ]; then

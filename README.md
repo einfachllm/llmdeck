@@ -1,9 +1,9 @@
-# Local LLM Manager
+# LLMDeck
 
 **One dashboard for every local LLM, on every machine you own.**
 
-[![CI](https://github.com/einfachllm/local-llm-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/einfachllm/local-llm-manager/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/einfachllm/local-llm-manager?sort=semver)](https://github.com/einfachllm/local-llm-manager/releases)
+[![CI](https://github.com/einfachllm/llmdeck/actions/workflows/ci.yml/badge.svg)](https://github.com/einfachllm/llmdeck/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/einfachllm/llmdeck?sort=semver)](https://github.com/einfachllm/llmdeck/releases)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 Stop juggling `docker run` scripts, port numbers and model folders across your DGX Spark, your Mac and
@@ -16,14 +16,14 @@ network, including your phone.
 ## Try it in 30 seconds
 
 ```bash
-git clone https://github.com/einfachllm/local-llm-manager.git
-cd local-llm-manager
+git clone https://github.com/einfachllm/llmdeck.git
+cd llmdeck
 ./install.sh            # macOS: ./install-macos.sh. Prints your first password.
 ```
 
 Open `http://<machine>:8090` and log in as `admin`. Prefer Docker? Run
 `cp .env.example .env`, set a password, then `docker compose up -d`.
-→ [Quick start guide](https://einfachllm.github.io/local-llm-manager/stable/quick-start/)
+→ [Quick start guide](https://einfachllm.github.io/llmdeck/stable/quick-start/)
 
 ## Why you'll like it
 
@@ -97,22 +97,22 @@ keyboard shortcuts · installable on your phone's home screen · a JSON API for 
 ## Security in one paragraph
 
 Anyone who can log in or holds an agent token can run any container on your machines, so keep the
-manager on a trusted network. [Tailscale](https://einfachllm.github.io/local-llm-manager/stable/several-machines/)
+manager on a trusted network. [Tailscale](https://einfachllm.github.io/llmdeck/stable/several-machines/)
 is the recommended setup. The installers generate strong passwords and tokens, weak ones are refused,
-and logins are rate-limited. Details: [Security & users](https://einfachllm.github.io/local-llm-manager/dev/security/)
+and logins are rate-limited. Details: [Security & users](https://einfachllm.github.io/llmdeck/dev/security/)
 and [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
-📖 **[einfachllm.github.io/local-llm-manager](https://einfachllm.github.io/local-llm-manager/)**
+📖 **[einfachllm.github.io/llmdeck](https://einfachllm.github.io/llmdeck/)**
 
-[Quick start](https://einfachllm.github.io/local-llm-manager/stable/quick-start/) ·
-[Recipes](https://einfachllm.github.io/local-llm-manager/stable/recipes/) ·
-[Weights](https://einfachllm.github.io/local-llm-manager/stable/weights/) ·
-[Several machines](https://einfachllm.github.io/local-llm-manager/stable/several-machines/) ·
-[Schedules](https://einfachllm.github.io/local-llm-manager/dev/schedules/) ·
-[Health findings](https://einfachllm.github.io/local-llm-manager/stable/health/) ·
-[Configuration](https://einfachllm.github.io/local-llm-manager/stable/configuration/)
+[Quick start](https://einfachllm.github.io/llmdeck/stable/quick-start/) ·
+[Recipes](https://einfachllm.github.io/llmdeck/stable/recipes/) ·
+[Weights](https://einfachllm.github.io/llmdeck/stable/weights/) ·
+[Several machines](https://einfachllm.github.io/llmdeck/stable/several-machines/) ·
+[Schedules](https://einfachllm.github.io/llmdeck/dev/schedules/) ·
+[Health findings](https://einfachllm.github.io/llmdeck/stable/health/) ·
+[Configuration](https://einfachllm.github.io/llmdeck/stable/configuration/)
 
 ## What's new in 0.6.0
 

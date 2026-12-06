@@ -334,7 +334,7 @@ SEED_FALLBACK = Path(__file__).resolve().parent / "seed" / "qwen38-mtp.yaml"
 
 def seed_examples(db: Database) -> None:
     """On a fresh database, add the qwen3.8-mtp example recipe: from examples/recipes in a checkout,
-    from the packaged copy in local_llm_manager/seed in a pip install.
+    from the packaged copy in llmdeck/seed in a pip install.
 
     The example names a registered weights entry. On a fresh install that entry does not exist yet,
     so create it without a path: the Weights tab can then find the folder or download it, and the
@@ -600,7 +600,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         if role and route is not None and not auth.allowed(role, request.method, route.path):
             raise HTTPException(403, "Only admins can do this")
 
-    app = FastAPI(title="Local LLM Manager", version=__version__, lifespan=lifespan,
+    app = FastAPI(title="LLMDeck", version=__version__, lifespan=lifespan,
                   dependencies=[Depends(authorize)], telemetry=config.NO_TELEMETRY)
     app.state.db, app.state.manager, app.state.scheduler = db, manager, scheduler
     app.state.health = health
@@ -667,7 +667,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 # A WWW-Authenticate header only for Basic-auth scripts, never for a browser (it sends
                 # Sec-Fetch-Mode): there it would open the native login popup instead of the login page -
                 # also when the browser still holds an old Basic login from before the login page existed.
-                headers = ({"WWW-Authenticate": 'Basic realm="Local LLM Manager"'}
+                headers = ({"WWW-Authenticate": 'Basic realm="LLMDeck"'}
                            if attempted and "sec-fetch-mode" not in request.headers else None)
                 return secured(JSONResponse({"detail": "Login required"}, status_code=401, headers=headers))
         response = secured(await call_next(request))

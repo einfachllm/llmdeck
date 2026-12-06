@@ -1,4 +1,4 @@
-# Compact recipe file (Local LLM Manager): paste into + Add recipe.
+# Compact recipe file (LLMDeck): paste into + Add recipe.
 # Hermes Agent gateway in Docker - no model or GPU. health_path is empty because the gateway
 # opens no HTTP port; --add-host lets the container reach the LLM on the host via
 # http://host.docker.internal:<port>/v1.
