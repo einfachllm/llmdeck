@@ -55,6 +55,7 @@ nav:
   - Recipes: recipes.md
   - Live playground: live.md
   - OpenAI gateway: gateway.md
+  - Benchmarks & history: benchmarks.md
   - Weights: weights.md
   - Several machines: several-machines.md
   - Schedules: schedules.md

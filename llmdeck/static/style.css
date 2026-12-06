@@ -1340,3 +1340,35 @@ main { max-width: 1240px; padding: 24px; }
 .users-table td.actions { text-align: right; white-space: nowrap; }
 /* Members operate models; editing stays with admins (the hub refuses it anyway). */
 body.role-member .admin-only { display: none !important; }
+
+/* ---- Benchmarks tab ---- */
+.bench-setup { padding: 16px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+.bench-setup-row { display: grid; grid-template-columns: 1fr 110px 110px; gap: 10px; align-items: end; }
+.bench-setup-row .bench-wide { grid-column: 1 / 3; }
+.bench-setup-row:last-of-type { grid-template-columns: 1fr auto; }
+.bench-setup-row:last-of-type .bench-wide { grid-column: auto; }
+.bench-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 22px 0 8px; }
+.bench-bar h3 { margin: 0; }
+.bench-bar select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: inherit; }
+.spacer { flex: 1; }
+.bench-ab { color: var(--accent); display: inline-block; min-width: 1ch; }
+.bench-ver, .bench-tag { font-size: 11.5px; color: var(--muted); }
+.bench-tag { border: 1px solid var(--border); border-radius: 10px; padding: 1px 8px; }
+.bench-note .btn { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td.num { text-align: right; }
+.bench-good, .bench-add { color: var(--green); }
+.bench-bad, .bench-del { color: var(--red); }
+.bench-warn { color: var(--yellow); }
+.bench-compare { padding: 16px; margin-top: 14px; }
+.bench-compare h3, .bench-compare h4 { margin: 4px 0 8px; }
+.bench-change { margin: 6px 0 10px; }
+.bench-diff { margin: 4px 0 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; }
+.bench-diff .add { color: var(--green); }
+.bench-diff .del { color: var(--red); }
+.bench-diff .hunk { color: var(--muted); }
+.bench-version { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; background: var(--panel); }
+.bench-version-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bench-version-diff { margin-top: 8px; }
+@media (max-width: 640px) { .bench-setup-row, .bench-setup-row:last-of-type { grid-template-columns: 1fr; } .bench-setup-row .bench-wide { grid-column: auto; } }
+#bench-prompt { min-height: 0; height: 84px; resize: vertical; }
+.bench-bar select { max-width: 320px; }

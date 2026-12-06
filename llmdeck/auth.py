@@ -46,6 +46,7 @@ MEMBER_WRITES = {
     ("POST", "/api/recipes/{recipe_id}/stop"),
     ("POST", "/api/recipes/{recipe_id}/restart"),
     ("POST", "/api/recipes/{recipe_id}/switch"),
+    ("POST", "/api/recipes/{recipe_id}/benchmarks"),
     ("POST", "/api/jobs/restart"),
     ("POST", "/api/system/stop-all"),
     ("POST", "/api/system/free-memory"),

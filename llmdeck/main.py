@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from . import __version__, auth, config, system
-from .db import Database, LastAdmin, WeightExists, canon_weight_path, normalize_tags, weights_ids_of
+from .db import VERSIONED_FIELDS, Database, LastAdmin, WeightExists, canon_weight_path, normalize_tags, weights_ids_of
 from .docker import Docker
 from .importer import ScriptImportError, import_script
 from .recipefile import RecipeFileError, compact_recipe, dump_recipe_file, parse_recipe_file, recipe_from_file
@@ -35,6 +35,8 @@ from .selfmetrics import Sink
 from .health import RULES as HEALTH_RULES, HealthMonitor
 from .executor import transport_of
 from .joining import join_code
+from . import benchmark as bench
+from .versions import diff_snapshots
 from .gateway import Gateway, MAX_BODY_BYTES, error as gateway_error
 from .playground import run as run_playground
 from .shares import add_share_routes
@@ -391,6 +393,18 @@ def _model_endpoint(recipe: dict, host_url: str = "") -> str:
         except ValueError:
             pass
     return f"http://{config.HEALTH_HOST if config.HEALTH_HOST != '127.0.0.1' else 'localhost'}:{recipe['host_port']}/v1"
+
+
+class BenchmarkIn(BaseModel):
+    prompt: str = Field(min_length=1, max_length=8000)
+    agents: int = Field(default=8, ge=1, le=128)
+    max_tokens: int = Field(default=256, ge=1, le=32768)
+    warmup: bool = True
+    note: str = Field(default="", max_length=300)
+
+
+class NoteIn(BaseModel):
+    note: str = Field(default="", max_length=300)
 
 
 class LoginIn(BaseModel):
@@ -928,6 +942,24 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     async def system_info():
         return await system.snapshot()
 
+    async def ready_model_target(recipe_id: int) -> tuple[dict, str, str]:
+        """(recipe, OpenAI base URL, served model name) of a model that is ready; HTTPException otherwise.
+
+        The endpoint is derived from the recipe and its host here, never from the request, so a browser
+        cannot turn the hub into a proxy for arbitrary addresses."""
+        recipe = db.get_recipe(recipe_id)
+        if not recipe:
+            raise HTTPException(404, "Recipe not found")
+        if recipe.get("kind") == "agent":
+            raise HTTPException(422, "Agents serve no LLM API — pick a model recipe")
+        statuses = await manager._statuses([recipe])
+        if statuses.get(recipe["id"], {}).get("status") != "ready":
+            raise HTTPException(409, "The model must be ready before running prompts")
+        host = db.get_host(recipe.get("host_id") or db.local_host_id())
+        # Local host: no request-derived URL. _model_endpoint falls back to HEALTH_HOST,
+        # which is also where the executor probes the model. A Host header is user-controlled.
+        return recipe, _model_endpoint(recipe, (host or {}).get("url") or ""), _served_name(recipe)
+
     @app.post("/api/live/run")
     async def live_run(body: dict):
         """Live playground: stream per-prompt progress and token speed as SSE events.
@@ -941,24 +973,12 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         data = dict(body)
         rid = data.get("recipe_id")
         if rid is not None:
-            recipe = None
             try:
-                recipe = db.get_recipe(int(rid))
+                rid = int(rid)
             except (ValueError, TypeError):
-                pass
-            if not recipe:
                 raise HTTPException(404, "Recipe not found")
-            if recipe.get("kind") == "agent":
-                raise HTTPException(422, "Agents serve no LLM API — pick a model recipe")
-            statuses = await manager._statuses([recipe])
-            if statuses.get(recipe["id"], {}).get("status") != "ready":
-                raise HTTPException(409, "The model must be ready before running prompts")
-            host = db.get_host(recipe.get("host_id") or db.local_host_id())
-            # Local host: no request-derived URL. _model_endpoint falls back to HEALTH_HOST,
-            # which is also where the executor probes the model. A Host header is user-controlled.
-            host_url = (host or {}).get("url") or ""
-            data["endpoint"] = _model_endpoint(recipe, host_url)
-            data["model"] = data.get("model") or _served_name(recipe)
+            recipe, data["endpoint"], served = await ready_model_target(rid)
+            data["model"] = data.get("model") or served
         else:
             try:
                 endpoint = str(data.get("endpoint") or "").strip().rstrip("/")
@@ -1245,12 +1265,12 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         return data
 
     @app.post("/api/recipes", status_code=201)
-    async def create_recipe(body: RecipeIn):
-        rid = db.create_recipe(recipe_data(body))
+    async def create_recipe(body: RecipeIn, request: Request):
+        rid = db.create_recipe(recipe_data(body), by=actor(request))
         return db.get_recipe(rid)
 
     @app.put("/api/recipes/{recipe_id}")
-    async def update_recipe(recipe_id: int, body: RecipeIn):
+    async def update_recipe(recipe_id: int, body: RecipeIn, request: Request):
         old = get_recipe_or_404(recipe_id)
         data = recipe_data(body)
         status = await manager.recipe_status(recipe_id)
@@ -1275,8 +1295,133 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 if old.get(field) != data.get(field):
                     raise HTTPException(409, f"Wait until the image pull for this model is done (or stop it) "
                                              f"before changing its {field.replace('_id', '')}")
-        db.update_recipe(recipe_id, data)
+        db.update_recipe(recipe_id, data, by=actor(request))
         return db.get_recipe(recipe_id)
+
+    # ---- recipe versions -----------------------------------------------
+
+    @app.get("/api/recipes/{recipe_id}/versions")
+    async def list_versions(recipe_id: int):
+        """Every version of the recipe's settings, newest first, with what each one changed."""
+        get_recipe_or_404(recipe_id)
+        versions = db.list_versions(recipe_id)
+        benchmarks = db.list_benchmarks(recipe_id, limit=1000)
+        for i, v in enumerate(versions):
+            older = versions[i + 1]["snapshot"] if i + 1 < len(versions) else {}
+            v["changed"] = [d["field"] for d in diff_snapshots(older, v["snapshot"])] if older else []
+            v["benchmarks"] = sum(1 for b in benchmarks if b["version"] == v["version"])
+        return versions
+
+    def get_version_or_404(recipe_id: int, version: int) -> dict:
+        get_recipe_or_404(recipe_id)
+        v = db.get_version(recipe_id, version)
+        if not v:
+            raise HTTPException(404, "Version not found")
+        return v
+
+    @app.get("/api/recipes/{recipe_id}/versions/{version}")
+    async def get_version(recipe_id: int, version: int):
+        return get_version_or_404(recipe_id, version)
+
+    @app.get("/api/recipes/{recipe_id}/versions/{a}/diff/{b}")
+    async def diff_versions(recipe_id: int, a: int, b: int):
+        va, vb = get_version_or_404(recipe_id, a), get_version_or_404(recipe_id, b)
+        return {"from": a, "to": b, "changes": diff_snapshots(va["snapshot"], vb["snapshot"])}
+
+    @app.put("/api/recipes/{recipe_id}/versions/{version}")
+    async def note_version(recipe_id: int, version: int, body: NoteIn):
+        get_version_or_404(recipe_id, version)
+        db.set_version_note(recipe_id, version, body.note.strip())
+        return db.get_version(recipe_id, version)
+
+    @app.post("/api/recipes/{recipe_id}/versions/{version}/restore")
+    async def restore_version(recipe_id: int, version: int, request: Request):
+        """Put the settings of an older version back (as a new version, so nothing is lost)."""
+        old = get_recipe_or_404(recipe_id)
+        v = get_version_or_404(recipe_id, version)
+        if (await manager.recipe_status(recipe_id))["status"] in ("ready", "loading", "starting"):
+            raise HTTPException(409, "Stop the model before restoring an older version")
+        pending = manager.pull_job_for(recipe_id)
+        if pending and not pending["spec"].get("cancelled"):
+            raise HTTPException(409, "Wait until the image pull for this model is done (or stop it) first")
+        data = {**old, **{f: v["snapshot"][f] for f in VERSIONED_FIELDS if f in v["snapshot"]}}
+        if not db.get_host(data["host_id"]):
+            raise HTTPException(409, "The host of that version no longer exists")
+        for wid in data.get("weights_ids") or []:
+            if not db.get_weight(wid):
+                raise HTTPException(409, "That version uses weights that no longer exist")
+        db.update_recipe(recipe_id, data, note=f"restored from v{version}", by=actor(request))
+        return db.get_recipe(recipe_id)
+
+    # ---- benchmarks ----------------------------------------------------
+
+    bench_hosts: set[int] = set()  # hosts with a benchmark running: two at once would measure each other
+
+    @app.post("/api/recipes/{recipe_id}/benchmarks", status_code=201)
+    async def run_benchmark(recipe_id: int, body: BenchmarkIn, request: Request):
+        """Measure the running model and keep the result with the recipe version it ran with."""
+        recipe, endpoint, served = await ready_model_target(recipe_id)
+        if not served:
+            raise HTTPException(422, "The recipe has no served model name (--served-model-name)")
+        host_id = recipe.get("host_id") or db.local_host_id()
+        if host_id in bench_hosts:
+            raise HTTPException(409, "A benchmark is already running on this host")
+        bench_hosts.add(host_id)
+        try:
+            # A running model cannot have its settings edited, so the newest version is what it runs with.
+            version = (db.list_versions(recipe_id) or [None])[0]
+            try:
+                summary, agents = await bench.run_benchmark(endpoint, served, body.prompt.strip(), body.agents,
+                                                            body.max_tokens, body.warmup)
+            except (bench.BenchmarkError, ValueError) as e:
+                raise HTTPException(502, str(e))
+        finally:
+            bench_hosts.discard(host_id)
+        host = db.get_host(host_id)
+        params = {"prompt": body.prompt.strip(), "agents": body.agents, "max_tokens": body.max_tokens,
+                  "warmup": body.warmup, "model": served}
+        bid = db.add_benchmark(recipe, version, (host or {}).get("name", ""), params, summary, agents,
+                               body.note.strip(), actor(request))
+        return db.get_benchmark(bid)
+
+    @app.get("/api/benchmarks")
+    async def list_benchmarks(recipe_id: Optional[int] = None, limit: int = 200):
+        return db.list_benchmarks(recipe_id, max(1, min(limit, 1000)))
+
+    # Registered before /{benchmark_id}: "compare" must not be read as an id.
+    @app.get("/api/benchmarks/compare")
+    async def compare_benchmarks(a: int, b: int):
+        """Two saved runs side by side: metric deltas, what is unfair about the comparison, and which
+        recipe settings differ between the versions they ran with."""
+        ba, bb = get_benchmark_or_404(a), get_benchmark_or_404(b)
+        va = db.get_version_by_id(ba["version_id"]) if ba["version_id"] else None
+        vb = db.get_version_by_id(bb["version_id"]) if bb["version_id"] else None
+        result = bench.compare(ba, bb)
+        result.update(a=ba, b=bb, config_changes=(diff_snapshots(va["snapshot"], vb["snapshot"])
+                                                  if va and vb else None))
+        return result
+
+    def get_benchmark_or_404(benchmark_id: int) -> dict:
+        b = db.get_benchmark(benchmark_id)
+        if not b:
+            raise HTTPException(404, "Benchmark not found")
+        return b
+
+    @app.get("/api/benchmarks/{benchmark_id}")
+    async def get_benchmark(benchmark_id: int):
+        return get_benchmark_or_404(benchmark_id)
+
+    @app.put("/api/benchmarks/{benchmark_id}")
+    async def note_benchmark(benchmark_id: int, body: NoteIn):
+        get_benchmark_or_404(benchmark_id)
+        db.set_benchmark_note(benchmark_id, body.note.strip())
+        return db.get_benchmark(benchmark_id)
+
+    @app.delete("/api/benchmarks/{benchmark_id}", status_code=204)
+    async def delete_benchmark(benchmark_id: int):
+        get_benchmark_or_404(benchmark_id)
+        db.delete_benchmark(benchmark_id)
+        return Response(status_code=204)
 
     @app.delete("/api/recipes/{recipe_id}", status_code=204)
     async def delete_recipe(recipe_id: int):

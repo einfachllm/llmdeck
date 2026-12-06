@@ -1,5 +1,6 @@
 """SQLite storage for recipes, schedules and the activity log."""
 
+import hashlib
 import json
 import os
 import re
@@ -122,6 +123,37 @@ CREATE TABLE IF NOT EXISTS start_times (
     ts         TEXT NOT NULL
 );
 
+-- Every state of a recipe's settings that changes how it runs (see Database.snapshot_recipe), so a change
+-- can be compared, rolled back and tied to the benchmarks measured with it.
+CREATE TABLE IF NOT EXISTS recipe_versions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipe_id   INTEGER NOT NULL,
+    version     INTEGER NOT NULL,
+    snapshot    TEXT NOT NULL,
+    hash        TEXT NOT NULL,
+    note        TEXT NOT NULL DEFAULT '',
+    created_by  TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL,
+    UNIQUE (recipe_id, version)
+);
+
+-- Saved benchmark runs: what was measured, with which recipe version, on which host.
+CREATE TABLE IF NOT EXISTS benchmarks (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipe_id   INTEGER NOT NULL,
+    recipe_name TEXT NOT NULL,
+    version_id  INTEGER,
+    version     INTEGER,
+    host_name   TEXT NOT NULL DEFAULT '',
+    params      TEXT NOT NULL DEFAULT '{}',
+    summary     TEXT NOT NULL DEFAULT '{}',
+    agents      TEXT NOT NULL DEFAULT '[]',
+    note        TEXT NOT NULL DEFAULT '',
+    created_by  TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS benchmarks_recipe ON benchmarks (recipe_id, id);
+
 -- Background jobs (pull / download / copy / restart) as JSON, so a hub restart can pick up
 -- unfinished ones: the agents keep their transfers running, the hub follows them again.
 CREATE TABLE IF NOT EXISTS jobs (
@@ -156,7 +188,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 # Stored in SQLite's user_version pragma so a future migration pass can tell which databases
 # already have the current layout. Bump when the schema (not just a column) changes.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 RECIPE_FIELDS = (
     "name", "description", "framework", "image", "model", "container_name", "host_port",
@@ -164,6 +196,11 @@ RECIPE_FIELDS = (
     "health_path", "est_memory_gb", "tags", "color", "runtime", "host_id", "pinned", "kind",
     "weights_id", "weights_ids",
 )
+
+# What a recipe version records: everything that changes how the model runs. Name, description, tags, color
+# and pinned are labels - editing them is not a new version.
+VERSIONED_FIELDS = tuple(f for f in RECIPE_FIELDS
+                         if f not in ("name", "description", "tags", "color", "pinned"))
 
 # Columns added after the first release, created on existing databases at startup.
 MIGRATIONS = {
@@ -362,6 +399,7 @@ class Database:
             self._conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             self._prune_old_rows()
             self._conn.commit()
+        self.backfill_versions()
 
     def _prune_old_rows(self) -> None:
         """Drop activity-log and start-time rows older than the retention window (0 = keep all).
@@ -396,23 +434,111 @@ class Database:
         rows = self._query("SELECT * FROM recipes WHERE id = ?", (recipe_id,))
         return _recipe_out(rows[0], self.local_host_id()) if rows else None
 
-    def create_recipe(self, data: dict[str, Any]) -> int:
+    def create_recipe(self, data: dict[str, Any], by: str = "") -> int:
         ts = now_iso()
         cols = ", ".join(RECIPE_FIELDS)
         marks = ", ".join("?" for _ in RECIPE_FIELDS)
-        return self._execute(
+        rid = self._execute(
             f"INSERT INTO recipes ({cols}, created_at, updated_at) VALUES ({marks}, ?, ?)",
             _recipe_values(data) + (ts, ts),
         )
+        self.snapshot_recipe(rid, "created", by)
+        return rid
 
-    def update_recipe(self, recipe_id: int, data: dict[str, Any]) -> None:
+    def update_recipe(self, recipe_id: int, data: dict[str, Any], note: str = "", by: str = "") -> None:
         sets = ", ".join(f"{f} = ?" for f in RECIPE_FIELDS)
         self._execute(
             f"UPDATE recipes SET {sets}, updated_at = ? WHERE id = ?",
             _recipe_values(data) + (now_iso(), recipe_id),
         )
+        self.snapshot_recipe(recipe_id, note, by)
+
+    # ---- recipe versions -----------------------------------------------
+
+    def snapshot_recipe(self, recipe_id: int, note: str = "", by: str = "") -> Optional[dict]:
+        """Record the recipe's current settings as the next version - unless they are the same as the latest
+        version's (a label edit, or a save without changes). Returns the new version, else None."""
+        recipe = self.get_recipe(recipe_id)
+        if not recipe:
+            return None
+        snap = {f: recipe.get(f) for f in VERSIONED_FIELDS}
+        digest = hashlib.sha1(json.dumps(snap, sort_keys=True, default=str).encode()).hexdigest()
+        with self._lock:
+            last = self._conn.execute("SELECT version, hash FROM recipe_versions WHERE recipe_id = ? "
+                                      "ORDER BY version DESC LIMIT 1", (recipe_id,)).fetchone()
+            if last and last["hash"] == digest:
+                return None
+            number = (last["version"] if last else 0) + 1
+            self._conn.execute(
+                "INSERT INTO recipe_versions (recipe_id, version, snapshot, hash, note, created_by, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (recipe_id, number, json.dumps(snap, default=str), digest, note[:300], by[:80], now_iso()))
+            self._conn.commit()
+        return self.get_version(recipe_id, number)
+
+    def backfill_versions(self) -> None:
+        """Version 1 for recipes that existed before versions did."""
+        for r in self._query("SELECT id FROM recipes WHERE id NOT IN (SELECT recipe_id FROM recipe_versions)"):
+            self.snapshot_recipe(r["id"], "initial version")
+
+    @staticmethod
+    def _version_out(row: dict) -> dict:
+        row["snapshot"] = json.loads(row["snapshot"])
+        return row
+
+    def list_versions(self, recipe_id: int) -> list[dict]:
+        return [self._version_out(r) for r in self._query(
+            "SELECT * FROM recipe_versions WHERE recipe_id = ? ORDER BY version DESC", (recipe_id,))]
+
+    def get_version(self, recipe_id: int, version: int) -> Optional[dict]:
+        rows = self._query("SELECT * FROM recipe_versions WHERE recipe_id = ? AND version = ?",
+                           (recipe_id, version))
+        return self._version_out(rows[0]) if rows else None
+
+    def get_version_by_id(self, version_id: int) -> Optional[dict]:
+        rows = self._query("SELECT * FROM recipe_versions WHERE id = ?", (version_id,))
+        return self._version_out(rows[0]) if rows else None
+
+    def set_version_note(self, recipe_id: int, version: int, note: str) -> None:
+        self._execute("UPDATE recipe_versions SET note = ? WHERE recipe_id = ? AND version = ?",
+                      (note[:300], recipe_id, version))
+
+    # ---- benchmarks ----------------------------------------------------
+
+    @staticmethod
+    def _benchmark_out(row: dict, with_agents: bool = True) -> dict:
+        row["params"] = json.loads(row["params"] or "{}")
+        row["summary"] = json.loads(row["summary"] or "{}")
+        row["agents"] = json.loads(row["agents"] or "[]") if with_agents else []
+        return row
+
+    def add_benchmark(self, recipe: dict, version: Optional[dict], host_name: str, params: dict,
+                      summary: dict, agents: list, note: str = "", by: str = "") -> int:
+        return self._execute(
+            "INSERT INTO benchmarks (recipe_id, recipe_name, version_id, version, host_name, params, summary, "
+            "agents, note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (recipe["id"], recipe["name"], version["id"] if version else None, version["version"] if version else None,
+             host_name, json.dumps(params), json.dumps(summary), json.dumps(agents), note[:300], by[:80], now_iso()))
+
+    def list_benchmarks(self, recipe_id: Optional[int] = None, limit: int = 200) -> list[dict]:
+        sql = "SELECT * FROM benchmarks" + (" WHERE recipe_id = ?" if recipe_id is not None else "")
+        rows = self._query(sql + " ORDER BY id DESC LIMIT ?",
+                           ((recipe_id,) if recipe_id is not None else ()) + (limit,))
+        return [self._benchmark_out(r, with_agents=False) for r in rows]
+
+    def get_benchmark(self, benchmark_id: int) -> Optional[dict]:
+        rows = self._query("SELECT * FROM benchmarks WHERE id = ?", (benchmark_id,))
+        return self._benchmark_out(rows[0]) if rows else None
+
+    def set_benchmark_note(self, benchmark_id: int, note: str) -> None:
+        self._execute("UPDATE benchmarks SET note = ? WHERE id = ?", (note[:300], benchmark_id))
+
+    def delete_benchmark(self, benchmark_id: int) -> None:
+        self._execute("DELETE FROM benchmarks WHERE id = ?", (benchmark_id,))
 
     def delete_recipe(self, recipe_id: int) -> None:
+        self._execute("DELETE FROM recipe_versions WHERE recipe_id = ?", (recipe_id,))
+        self._execute("DELETE FROM benchmarks WHERE recipe_id = ?", (recipe_id,))
         self._execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
         # Copies of a deleted original become originals of their own.
         self._execute("UPDATE recipes SET copy_of = NULL WHERE copy_of = ?", (recipe_id,))
