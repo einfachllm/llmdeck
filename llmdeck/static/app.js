@@ -459,7 +459,7 @@ function renderJoinRequests() {
   const info = (r) => [r.info?.platform && (PLATFORM[r.info.platform] ?? r.info.platform), r.info?.machine, r.info?.version && `v${r.info.version}`].filter(Boolean).join(" · ");
   box.innerHTML = `<h3>🔔 Asking to be added</h3>
     <p class="hint">Approve a machine only if <b>it shows the same code</b> – in its installer output, its log
-      (<code>journalctl -u local-llm-manager</code>) or its start page. Another machine using the same name has another code.</p>
+      (<code>journalctl -u llmdeck</code>) or its start page. Another machine using the same name has another code.</p>
     ${pending.map((r) => `<div class="join-row" data-join="${r.id}">
       <div><b>${esc(maskAddr(r.name))}</b> ${transportBadge(r)}<br><small class="muted">${esc(maskUrl(r.url))} · from ${esc(blurText(r.ip))}${info(r) ? ` · ${esc(info(r))}` : ""}<br>asked ${esc(fmtTime(r.created_at))}</small></div>
       <div class="join-code mono" title="Compare with the code the machine shows">${esc(r.code)}</div>

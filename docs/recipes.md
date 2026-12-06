@@ -81,7 +81,7 @@ every machine that has the model.
 
 ## Importable example recipes
 
-Ready-made recipes you paste into the manager instead of typing fields: click **＋ Add recipe**, paste a whole file from [`examples/recipes`](https://github.com/einfachllm/local-llm-manager/tree/main/examples/recipes), review the draft (name, port, paths) and create.
+Ready-made recipes you paste into the manager instead of typing fields: click **＋ Add recipe**, paste a whole file from [`examples/recipes`](https://github.com/einfachllm/llmdeck/tree/main/examples/recipes), review the draft (name, port, paths) and create.
 
 Two formats are accepted:
 
@@ -92,17 +92,17 @@ The current examples:
 
 | File | Engine | What it is |
 |---|---|---|
-| [`qwen38-mtp.yaml`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/qwen38-mtp.yaml) | vLLM | Qwen3.8-27B-NVFP4 with the model's own MTP drafts - the small compact recipe, and the one a fresh install starts with. |
-| [`qwen38-dflash.yaml`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/qwen38-dflash.yaml) | vLLM | Qwen3.8-27B-NVFP4 with the DFlash2 drafter: speculative decoding, model and drafter from one registered folder. |
-| [`qwen38-dflash-docker.sh`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/qwen38-dflash-docker.sh) | vLLM | The same recipe as a **starter script**: a plain `docker run`, and the fields the manager reads out of it. |
-| [`qwen38-sglang.yaml`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/qwen38-sglang.yaml) | SGLang | The same model and drafter on SGLang's official image, **same port** - **Switch to** swaps the engine. |
-| [`qwen38-tensorfold.yaml`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/qwen38-tensorfold.yaml) | TensorFold | The same model and drafter in TensorFold's CUDA image on a DGX Spark: 262k window, 2 streams, fp8 KV, DFlash2. |
-| [`qwen38-flash-next-fp4-b12x.yaml`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/qwen38-flash-next-fp4-b12x.yaml) | vLLM | Qwen3.8-Flash-Next-FP4 on an NVIDIA DGX Spark (GB10, SM121): b12x image, tuned flags, caches, tool calling. |
-| [`qwen38-flash-next-tensorfold.yaml`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/qwen38-flash-next-tensorfold.yaml) | TensorFold | The same Flash-Next weights on TensorFold's Zig engine in MiaAI-Lab's starter image: 262k window, 5 streams, fp8 KV, MTP drafts, image and video in. |
-| [`nemotron-3.5-super-vl.yaml`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/nemotron-3.5-super-vl.yaml) | vLLM | Nemotron-3.5-Super-VL with a draft model for speculative decoding; model and drafter as two registered entries, each mounted with `{weights:Name}`. |
-| [`inkling-2-mini.yaml`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/inkling-2-mini.yaml) | vLLM | Thinking Machines Inkling 2 Mini (26B MoE, multimodal) on a DGX Spark: vLLM nightly, DSpark speculative decoding, reasoning + tool parser, 262k window. |
-| [`qwen4-35b-a3b-sglang.yaml`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/qwen4-35b-a3b-sglang.yaml) | SGLang | Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter: fp8 indexer, flashinfer linear-attention backends, DFLASH speculative decoding, reasoning + tool parsers. |
-| [`hermes-agent-docker.yaml`](https://github.com/einfachllm/local-llm-manager/blob/main/examples/recipes/hermes-agent-docker.yaml) | - | A Hermes Agent gateway as an agent recipe: its own port and data volume, no model or GPU. |
+| [`qwen38-mtp.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-mtp.yaml) | vLLM | Qwen3.8-27B-NVFP4 with the model's own MTP drafts - the small compact recipe, and the one a fresh install starts with. |
+| [`qwen38-dflash.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-dflash.yaml) | vLLM | Qwen3.8-27B-NVFP4 with the DFlash2 drafter: speculative decoding, model and drafter from one registered folder. |
+| [`qwen38-dflash-docker.sh`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-dflash-docker.sh) | vLLM | The same recipe as a **starter script**: a plain `docker run`, and the fields the manager reads out of it. |
+| [`qwen38-sglang.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-sglang.yaml) | SGLang | The same model and drafter on SGLang's official image, **same port** - **Switch to** swaps the engine. |
+| [`qwen38-tensorfold.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-tensorfold.yaml) | TensorFold | The same model and drafter in TensorFold's CUDA image on a DGX Spark: 262k window, 2 streams, fp8 KV, DFlash2. |
+| [`qwen38-flash-next-fp4-b12x.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-flash-next-fp4-b12x.yaml) | vLLM | Qwen3.8-Flash-Next-FP4 on an NVIDIA DGX Spark (GB10, SM121): b12x image, tuned flags, caches, tool calling. |
+| [`qwen38-flash-next-tensorfold.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-flash-next-tensorfold.yaml) | TensorFold | The same Flash-Next weights on TensorFold's Zig engine in MiaAI-Lab's starter image: 262k window, 5 streams, fp8 KV, MTP drafts, image and video in. |
+| [`nemotron-3.5-super-vl.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/nemotron-3.5-super-vl.yaml) | vLLM | Nemotron-3.5-Super-VL with a draft model for speculative decoding; model and drafter as two registered entries, each mounted with `{weights:Name}`. |
+| [`inkling-2-mini.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/inkling-2-mini.yaml) | vLLM | Thinking Machines Inkling 2 Mini (26B MoE, multimodal) on a DGX Spark: vLLM nightly, DSpark speculative decoding, reasoning + tool parser, 262k window. |
+| [`qwen4-35b-a3b-sglang.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen4-35b-a3b-sglang.yaml) | SGLang | Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter: fp8 indexer, flashinfer linear-attention backends, DFLASH speculative decoding, reasoning + tool parsers. |
+| [`hermes-agent-docker.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/hermes-agent-docker.yaml) | - | A Hermes Agent gateway as an agent recipe: its own port and data volume, no model or GPU. |
 
 The four Qwen3.8-27B recipes (`qwen38-mtp`, `qwen38-dflash`, `qwen38-sglang`, `qwen38-tensorfold`) are the
 same model on three engines (vLLM twice - with MTP and with the DFlash2 drafter): they share port **8101**

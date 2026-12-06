@@ -4,9 +4,9 @@ import pytest
 from conftest import recipe_body
 from fastapi.testclient import TestClient
 
-from local_llm_manager import auth, config
-from local_llm_manager.db import Database
-from local_llm_manager.main import create_app
+from llmdeck import auth, config
+from llmdeck.db import Database
+from llmdeck.main import create_app
 
 ADMIN_PW = "admin-pass-Xk3_9vQ"
 MEMBER_PW = "member-pass-2mPz7"
@@ -18,7 +18,7 @@ def basic(user, pw):
 
 @pytest.fixture
 def app(fake_docker, tmp_path, monkeypatch):
-    from local_llm_manager import executor as executor_mod
+    from llmdeck import executor as executor_mod
 
     async def no_local_drop():
         return "not root"

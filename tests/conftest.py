@@ -5,11 +5,11 @@ from fastapi.testclient import TestClient
 
 os.environ.setdefault("DGXM_SEED", "0")
 
-from local_llm_manager import executor as executor_mod  # noqa: E402
-from local_llm_manager.db import Database  # noqa: E402
-from local_llm_manager.docker import CommandResult  # noqa: E402
-from local_llm_manager.main import create_app  # noqa: E402
-from local_llm_manager.processes import ProcessRunner  # noqa: E402
+from llmdeck import executor as executor_mod  # noqa: E402
+from llmdeck.db import Database  # noqa: E402
+from llmdeck.docker import CommandResult  # noqa: E402
+from llmdeck.main import create_app  # noqa: E402
+from llmdeck.processes import ProcessRunner  # noqa: E402
 
 
 class FakeDocker:
@@ -88,7 +88,7 @@ class FakeDocker:
 def start_without_pull_job(monkeypatch):
     """FakeDocker lists no images, so every start would pull first (manager.pull_first). Most tests are about
     the start itself; test_pull_first.py turns it back on."""
-    from local_llm_manager.manager import Manager
+    from llmdeck.manager import Manager
     monkeypatch.setattr(Manager, "PULL_FIRST", False)
 
 

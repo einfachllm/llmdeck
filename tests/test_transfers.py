@@ -8,14 +8,14 @@ import test_hosts
 from conftest import FakeDocker
 from fastapi.testclient import TestClient
 
-from local_llm_manager import config, transfers
-from local_llm_manager import executor as executor_mod
-from local_llm_manager.agent import create_agent_app
-from local_llm_manager.db import Database
-from local_llm_manager.executor import LocalExecutor
-from local_llm_manager.main import create_app
-from local_llm_manager.manager import ActionError, Manager
-from local_llm_manager.processes import ProcessRunner
+from llmdeck import config, transfers
+from llmdeck import executor as executor_mod
+from llmdeck.agent import create_agent_app
+from llmdeck.db import Database
+from llmdeck.executor import LocalExecutor
+from llmdeck.main import create_app
+from llmdeck.manager import ActionError, Manager
+from llmdeck.processes import ProcessRunner
 
 setup = test_hosts.setup  # the hub + one agent ("mac") fixture
 
@@ -149,7 +149,7 @@ def test_missing_hf_cli_is_reported(monkeypatch):
 def test_docker_pull_streams_progress(tmp_path):
     import asyncio
 
-    from local_llm_manager.docker import Docker
+    from llmdeck.docker import Docker
 
     fake = tmp_path / "docker"
     fake.write_text("#!/bin/sh\necho \"$2: Pulling fs layer\"\necho \"$2: Pull complete\"\n"

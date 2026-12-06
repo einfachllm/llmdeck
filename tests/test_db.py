@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from local_llm_manager.db import Database, SCHEMA_VERSION, WeightExists, weights_ids_of
+from llmdeck.db import Database, SCHEMA_VERSION, WeightExists, weights_ids_of
 
 
 def _old_iso(days: int) -> str:
@@ -48,7 +48,7 @@ def test_clear_events(tmp_path):
 
 
 def test_seed_examples_adds_the_qwen38_example(tmp_path):
-    from local_llm_manager.main import seed_examples
+    from llmdeck.main import seed_examples
 
     db = Database(tmp_path / "m.db")
     seed_examples(db)
@@ -128,7 +128,7 @@ def test_db_path_default_is_cwd_relative(monkeypatch, tmp_path):
     import os
     from pathlib import Path
 
-    from local_llm_manager import config
+    from llmdeck import config
 
     original = os.environ.get("DGXM_DB")
     monkeypatch.delenv("DGXM_DB", raising=False)

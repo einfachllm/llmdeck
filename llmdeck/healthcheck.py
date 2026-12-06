@@ -1,4 +1,4 @@
-"""Liveness probe for container health checks: `python -m local_llm_manager.healthcheck`.
+"""Liveness probe for container health checks: `python -m llmdeck.healthcheck`.
 
 Asks /healthz where the manager actually listens - DGXM_PORT, and DGXM_HOST when it is bound to one
 address (e.g. `tailscale`, which resolves to this machine's Tailscale IP). A fixed 127.0.0.1:8090 would

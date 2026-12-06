@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Remove the Local LLM Manager systemd service installed by install.sh.
+# Remove the LLMDeck systemd service installed by install.sh.
 # Your data (data/manager.db), settings (.env) and the virtualenv stay on disk;
 # add --purge to delete them too. Models started by the manager keep running
 # either way (the service only manages the dashboard, like Docker containers).
@@ -14,7 +14,7 @@ if [ -n "${SUDO_USER:-}" ]; then
   exit 1
 fi
 
-for unit in local-llm-manager dgxspark-manager; do
+for unit in llmdeck local-llm-manager dgxspark-manager; do
   if [ -f "/etc/systemd/system/${unit}.service" ]; then
     sudo systemctl disable --now "$unit" || true
     sudo rm -f "/etc/systemd/system/${unit}.service"

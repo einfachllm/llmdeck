@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Remove the Local LLM Manager launchd agent installed by install-macos.sh.
+# Remove the LLMDeck launchd agent installed by install-macos.sh.
 # Your data (data/manager.db), settings (.env) and the virtualenv stay on disk;
 # add --purge to delete them too. Model processes keep running either way
 # (launchd only supervises the manager, like the containers do on Linux).
@@ -12,22 +12,25 @@ if [ -n "${SUDO_USER:-}" ]; then
   exit 1
 fi
 
-LABEL="com.local-llm-manager"
-PLIST="${HOME}/Library/LaunchAgents/${LABEL}.plist"
-OLD_PLIST="${HOME}/Library/LaunchAgents/com.dgxspark-manager.plist"
-LOG="${HOME}/Library/Logs/local-llm-manager.log"
+LOG="${HOME}/Library/Logs/llmdeck.log"
+LEGACY_LOG="${HOME}/Library/Logs/local-llm-manager.log"
 PURGE=0
 [ "${1:-}" = "--purge" ] && PURGE=1
 
 # bootout takes the label when the plist is already gone, so try both.
-launchctl bootout "gui/$(id -u)/${LABEL}" 2>/dev/null \
-  || launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
-rm -f "$PLIST" "$OLD_PLIST"
-echo "Removed the ${LABEL} launchd agent."
+for label in com.llmdeck com.local-llm-manager com.dgxspark-manager; do
+  plist="${HOME}/Library/LaunchAgents/${label}.plist"
+  launchctl bootout "gui/$(id -u)/${label}" 2>/dev/null \
+    || launchctl bootout "gui/$(id -u)" "$plist" 2>/dev/null || true
+  if [ -f "$plist" ]; then
+    rm -f "$plist"
+    echo "Removed the ${label} launchd agent."
+  fi
+done
 
 if [ "$PURGE" = 1 ]; then
   rm -rf "${APP_DIR}/.venv" "${APP_DIR}/data" "${APP_DIR}/.env"
-  rm -f "$LOG"
+  rm -f "$LOG" "$LEGACY_LOG"
   echo "Deleted .venv, data/, .env and the service log."
 else
   echo "Kept ${APP_DIR}/data, ${APP_DIR}/.env, .venv and ${LOG}"

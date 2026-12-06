@@ -86,7 +86,7 @@ def create_agent_app(executor: Optional[LocalExecutor] = None,
         if task:
             task.cancel()
 
-    app = FastAPI(title="Local LLM Manager agent", version=__version__, lifespan=lifespan,
+    app = FastAPI(title="LLMDeck agent", version=__version__, lifespan=lifespan,
                   telemetry=config.NO_TELEMETRY)
     app.state.joiner = joiner
     auth = [Depends(require_token)]
@@ -116,8 +116,8 @@ def create_agent_app(executor: Optional[LocalExecutor] = None,
             join = (f"<p>Hub <code>{html.escape(st['hub'])}</code>: <b>{html.escape(what)}</b><br>"
                     f"Join code: <b style='font-size:1.6em;letter-spacing:2px'>{st['code']}</b><br>"
                     f"Approve it under <b>Hosts</b> on the hub only if the hub shows the same code.</p>")
-        return (f"<!doctype html><title>Local LLM Manager agent</title><body style='font-family:sans-serif'>"
-                f"<h3>Local LLM Manager agent on {html.escape(host_info()['hostname'])}</h3>"
+        return (f"<!doctype html><title>LLMDeck agent</title><body style='font-family:sans-serif'>"
+                f"<h3>LLMDeck agent on {html.escape(host_info()['hostname'])}</h3>"
                 f"<p>This machine is controlled from a hub dashboard. Add it there under <b>Hosts</b> "
                 f"with this URL and its agent token, or set <code>DGXM_HUB_URL</code> to ask the hub to add it.</p>"
                 f"{join}</body>")

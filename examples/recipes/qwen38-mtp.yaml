@@ -1,4 +1,4 @@
-# Compact recipe file (Local LLM Manager): paste into Recipes -> Import.
+# Compact recipe file (LLMDeck): paste into Recipes -> Import.
 # Qwen3.8-27B (NVFP4) served by vLLM with the model's own MTP drafts - the smallest recipe here, and the
 # one a fresh install starts with. It mounts the model alone (`weights:` = that folder), so "Search hosts"
 # in the Weights tab registers it by itself; the drafter recipes share a parent folder instead.

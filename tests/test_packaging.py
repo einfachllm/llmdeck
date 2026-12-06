@@ -1,5 +1,5 @@
 """A pip install must seed like a checkout: the wheel ships no examples/ folder, so the seed example
-travels inside the package (local_llm_manager/seed/, package-data in pyproject.toml). These tests keep
+travels inside the package (llmdeck/seed/, package-data in pyproject.toml). These tests keep
 the packaged copy identical to the published example and prove the fallback works when the repo path
 is absent - the situation after `pip install .`.
 """
@@ -12,23 +12,23 @@ from pathlib import Path
 
 import pytest
 
-from local_llm_manager import main
-from local_llm_manager.db import Database
+from llmdeck import main
+from llmdeck.db import Database
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLISHED = ROOT / "examples" / "recipes" / "qwen38-mtp.yaml"
-PACKAGED = ROOT / "local_llm_manager" / "seed" / "qwen38-mtp.yaml"
+PACKAGED = ROOT / "llmdeck" / "seed" / "qwen38-mtp.yaml"
 
 
 def test_the_packaged_seed_is_the_published_example():
     assert PACKAGED.read_bytes() == PUBLISHED.read_bytes(), (
-        "local_llm_manager/seed/qwen38-mtp.yaml drifted from examples/recipes/qwen38-mtp.yaml - copy it again")
+        "llmdeck/seed/qwen38-mtp.yaml drifted from examples/recipes/qwen38-mtp.yaml - copy it again")
 
 
 def test_the_wheel_configuration_ships_the_seed():
     # Cheap guard for the package-data wiring; the real build is the opt-in test below.
     text = (ROOT / "pyproject.toml").read_text()
-    assert '"seed/*"' in text, "pyproject.toml package-data no longer ships local_llm_manager/seed/"
+    assert '"seed/*"' in text, "pyproject.toml package-data no longer ships llmdeck/seed/"
 
 
 def test_seed_falls_back_to_the_packaged_copy(tmp_path, monkeypatch):
@@ -66,8 +66,8 @@ def test_a_fresh_app_seeds_without_the_repo_folder(tmp_path, monkeypatch, fake_d
 def test_the_built_wheel_contains_the_seed(tmp_path):
     subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", ".", "-w", str(tmp_path)],
                    cwd=ROOT, check=True, capture_output=True, timeout=300)
-    wheel = next(tmp_path.glob("local_llm_manager-*.whl"))
+    wheel = next(tmp_path.glob("llmdeck-*.whl"))
     with zipfile.ZipFile(wheel) as z:
         names = z.namelist()
-    assert "local_llm_manager/seed/qwen38-mtp.yaml" in names
-    assert "local_llm_manager/static/index.html" in names
+    assert "llmdeck/seed/qwen38-mtp.yaml" in names
+    assert "llmdeck/static/index.html" in names

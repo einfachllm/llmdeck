@@ -1,6 +1,6 @@
-# Contributing to Local LLM Manager
+# Contributing to LLMDeck
 
-Thanks for your interest in improving Local LLM Manager! Bug reports, fixes, new framework presets,
+Thanks for your interest in improving LLMDeck! Bug reports, fixes, new framework presets,
 docs and ideas are all welcome.
 
 By participating you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -8,7 +8,7 @@ Security issues go through [SECURITY.md](SECURITY.md), **not** public issues.
 
 ## Before you start
 
-- **Bugs:** search [existing issues](https://github.com/einfachllm/local-llm-manager/issues) first, then
+- **Bugs:** search [existing issues](https://github.com/einfachllm/llmdeck/issues) first, then
   open one with the *Bug report* template. Include your platform (DGX Spark / Linux / macOS), how you run
   the manager (systemd, Docker Compose, `run.sh`) and the relevant recipe (remove secrets!).
 - **Features / larger changes:** open an issue to discuss the idea before writing a lot of code, so we can
@@ -19,14 +19,14 @@ Security issues go through [SECURITY.md](SECURITY.md), **not** public issues.
 Requirements: Python 3.10+, bash. Docker is *not* needed for the tests (they use a fake docker client).
 
 ```bash
-git clone https://github.com/einfachllm/local-llm-manager.git
-cd local-llm-manager
+git clone https://github.com/einfachllm/llmdeck.git
+cd llmdeck
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt ruff
 
 pytest                                         # run the tests
 ruff check .                                   # lint
-DGXM_DB=/tmp/dev.db python -m local_llm_manager.main   # run locally on http://localhost:8090
+DGXM_DB=/tmp/dev.db python -m llmdeck.main   # run locally on http://localhost:8090
 ```
 
 ### Code map
@@ -87,19 +87,19 @@ commits with `git commit -s`, which adds a `Signed-off-by:` line.
 
 ## License
 
-Local LLM Manager is licensed under the [Apache License 2.0](LICENSE). Unless you explicitly state
+LLMDeck is licensed under the [Apache License 2.0](LICENSE). Unless you explicitly state
 otherwise, any contribution you intentionally submit for inclusion is licensed under the same terms,
 as described in section 5 of the license.
 
 ## Releases (maintainers)
 
 1. Move the `## [Unreleased]` entries in `CHANGELOG.md` to a new `## [X.Y.Z] - YYYY-MM-DD` section.
-2. Set `__version__ = "X.Y.Z"` in `local_llm_manager/__init__.py`; merge this into `main`.
+2. Set `__version__ = "X.Y.Z"` in `llmdeck/__init__.py`; merge this into `main`.
 3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. After tagging: run the *Docker latest* workflow on `main` by hand (*Actions → Docker latest →
    Run workflow*) so `:latest` — and with it Compose users (`docker compose pull`) — get the release.
 
 The [release workflow](.github/workflows/release.yml) checks that the tag matches `__version__`, runs
-the tests, publishes `ghcr.io/einfachllm/local-llm-manager:X.Y.Z` and `:X.Y`, and creates a
+the tests, publishes `ghcr.io/einfachllm/llmdeck:X.Y.Z` and `:X.Y`, and creates a
 GitHub Release with the wheel, the sdist and the changelog section. Tags like `vX.Y.Z-rc.1` become
 pre-releases and do not move `:X.Y`.

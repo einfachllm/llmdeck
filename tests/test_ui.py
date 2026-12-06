@@ -16,10 +16,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from local_llm_manager.main import RecipeIn
-from local_llm_manager.scheduler import parse_time
+from llmdeck.main import RecipeIn
+from llmdeck.scheduler import parse_time
 
-STATIC = Path(__file__).resolve().parent.parent / "local_llm_manager" / "static"
+STATIC = Path(__file__).resolve().parent.parent / "llmdeck" / "static"
 APP_JS = STATIC / "app.js"
 STYLE_CSS = STATIC / "style.css"
 INDEX_HTML = STATIC / "index.html"

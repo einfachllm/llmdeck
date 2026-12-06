@@ -1,4 +1,4 @@
-from local_llm_manager.servermetrics import RateTracker, parse
+from llmdeck.servermetrics import RateTracker, parse
 
 VLLM = """# HELP vllm:num_requests_running Number of requests in model execution batches.
 # TYPE vllm:num_requests_running gauge

@@ -3,9 +3,9 @@ import json
 import pytest
 
 from conftest import recipe_body
-from local_llm_manager.recipefile import (RecipeFileError, compact_recipe, dump_recipe_file,
+from llmdeck.recipefile import (RecipeFileError, compact_recipe, dump_recipe_file,
                                           parse_recipe_file, recipe_from_file)
-from local_llm_manager.recipes import FRAMEWORKS
+from llmdeck.recipes import FRAMEWORKS
 
 
 def test_yaml_recipe_takes_missing_settings_from_the_preset():
@@ -179,7 +179,7 @@ def test_the_published_complex_starter_round_trips_through_a_recipe_file():
     import asyncio
     from pathlib import Path
 
-    from local_llm_manager.importer import import_script
+    from llmdeck.importer import import_script
 
     text = (Path(__file__).parent / "fixtures/starter-qwen38-flash-next-fp4.sh").read_text()
     res = asyncio.run(import_script(text))

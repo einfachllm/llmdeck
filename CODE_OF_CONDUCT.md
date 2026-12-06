@@ -51,7 +51,7 @@ appointed representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community
 leaders responsible for enforcement privately through
-[GitHub's private reporting](https://github.com/einfachllm/local-llm-manager/security/advisories/new)
+[GitHub's private reporting](https://github.com/einfachllm/llmdeck/security/advisories/new)
 or by contacting a maintainer of the [einfachllm](https://github.com/einfachllm) organization directly.
 All complaints will be reviewed and investigated promptly and fairly.
 

@@ -1,4 +1,4 @@
-# Compact recipe file (Local LLM Manager): paste into + Add recipe.
+# Compact recipe file (LLMDeck): paste into + Add recipe.
 # Qwen4-35B-A3B (NVFP4) with the DFlash2 drafter, served by SGLang. Model and drafter are two
 # registered weights entries, each mounted read-only where SGLang reads it - download both from
 # Hugging Face in the Weights tab (or "Search hosts" after downloading into ~/models).

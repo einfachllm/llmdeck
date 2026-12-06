@@ -1,7 +1,7 @@
 import asyncio
 
-from local_llm_manager.importer import import_script
-from local_llm_manager.script_check import check_script
+from llmdeck.importer import import_script
+from llmdeck.script_check import check_script
 
 
 def risks(text):

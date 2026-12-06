@@ -1,8 +1,8 @@
-site_name: Local LLM Manager
+site_name: LLMDeck
 site_description: Manage your best LLM recipes in one place and run them on all your machines - vLLM, SGLang, llama.cpp, MLX and TensorFold (experimental).
-site_url: https://einfachllm.github.io/local-llm-manager/
-repo_name: einfachllm/local-llm-manager
-repo_url: https://github.com/einfachllm/local-llm-manager
+site_url: https://einfachllm.github.io/llmdeck/
+repo_name: einfachllm/llmdeck
+repo_url: https://github.com/einfachllm/llmdeck
 edit_uri: edit/main/docs/
 
 theme:

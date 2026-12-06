@@ -3,10 +3,10 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from local_llm_manager import __version__, config
-from local_llm_manager.db import Database
-from local_llm_manager.main import create_app
-from local_llm_manager.selfmetrics import Sink
+from llmdeck import __version__, config
+from llmdeck.db import Database
+from llmdeck.main import create_app
+from llmdeck.selfmetrics import Sink
 
 
 @pytest.fixture
@@ -69,9 +69,9 @@ def test_metrics_skips_login(password, fake_docker, tmp_path, monkeypatch):
 
 
 def test_agent_healthz_and_metrics(fake_docker, tmp_path, monkeypatch):
-    from local_llm_manager.agent import create_agent_app
-    from local_llm_manager.executor import LocalExecutor
-    from local_llm_manager.processes import ProcessRunner
+    from llmdeck.agent import create_agent_app
+    from llmdeck.executor import LocalExecutor
+    from llmdeck.processes import ProcessRunner
 
     monkeypatch.setattr(config, "AGENT_TOKEN", "tok" * 16)
     ex = LocalExecutor(procs=ProcessRunner(str(tmp_path / "procs")))

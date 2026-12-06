@@ -2,7 +2,7 @@
 # Models get their GPUs via their own --gpus flag, not through this reservation.
 # Usage: docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d
 services:
-  local-llm-manager:
+  llmdeck:
     environment:
       NVIDIA_DRIVER_CAPABILITIES: utility
     deploy:

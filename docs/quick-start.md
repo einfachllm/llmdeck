@@ -18,8 +18,8 @@ This page sets up the manager on one machine and starts a first model. For more 
     Installs a systemd service that runs as your user.
 
     ```bash
-    git clone https://github.com/einfachllm/local-llm-manager.git
-    cd local-llm-manager
+    git clone https://github.com/einfachllm/llmdeck.git
+    cd llmdeck
     ./install.sh
     ```
 
@@ -32,8 +32,8 @@ This page sets up the manager on one machine and starts a first model. For more 
     is for any other binary. For importing start scripts, also run `brew install bash`.
 
     ```bash
-    git clone https://github.com/einfachllm/local-llm-manager.git
-    cd local-llm-manager
+    git clone https://github.com/einfachllm/llmdeck.git
+    cd llmdeck
     ./install-macos.sh
     ```
 
@@ -41,12 +41,12 @@ This page sets up the manager on one machine and starts a first model. For more 
 
 === "Docker Compose"
 
-    Linux only, and only for Docker recipes. Uses the image `ghcr.io/einfachllm/local-llm-manager:latest`
+    Linux only, and only for Docker recipes. Uses the image `ghcr.io/einfachllm/llmdeck:latest`
     (amd64 and arm64).
 
     ```bash
-    git clone https://github.com/einfachllm/local-llm-manager.git
-    cd local-llm-manager
+    git clone https://github.com/einfachllm/llmdeck.git
+    cd llmdeck
     cp .env.example .env
     ```
 
@@ -88,7 +88,7 @@ and restart the service.
     Scripts are checked for risky calls first - the check itself executes nothing. The import then runs
     the script with bash in a restricted mode that only records the `docker run` / server command;
     nothing is started. This is not a sandbox - see
-    [SECURITY.md](https://github.com/einfachllm/local-llm-manager/blob/main/SECURITY.md).
+    [SECURITY.md](https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md).
     ![Add a recipe dialog](screenshots/add-recipe-light.png)
 
 3. **Import**, check the fields and the command preview, then **Save**.
@@ -113,4 +113,4 @@ curl http://<machine>:<port>/v1/models
 - Move recipes between machines or managers, and the example recipes: [Recipes](recipes.md).
 - Run models on more than one machine: [Several machines](several-machines.md).
 - Upgrading, uninstalling, schedules and all settings are described in the
-  [README](https://github.com/einfachllm/local-llm-manager#readme).
+  [README](https://github.com/einfachllm/llmdeck#readme).

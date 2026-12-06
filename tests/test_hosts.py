@@ -3,13 +3,13 @@ import pytest
 from conftest import FakeDocker, recipe_body
 from fastapi.testclient import TestClient
 
-from local_llm_manager import config
-from local_llm_manager import executor as executor_mod
-from local_llm_manager.agent import create_agent_app
-from local_llm_manager.db import Database
-from local_llm_manager.executor import LocalExecutor
-from local_llm_manager.main import create_app
-from local_llm_manager.processes import ProcessRunner
+from llmdeck import config
+from llmdeck import executor as executor_mod
+from llmdeck.agent import create_agent_app
+from llmdeck.db import Database
+from llmdeck.executor import LocalExecutor
+from llmdeck.main import create_app
+from llmdeck.processes import ProcessRunner
 
 TOKEN = "s3cret-agent-token"
 

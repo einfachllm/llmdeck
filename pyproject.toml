@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "local-llm-manager"
+name = "llmdeck"
 dynamic = ["version", "dependencies"]
 description = "Web dashboard to run, schedule and monitor local LLM serving recipes (vLLM, SGLang, MLX, llama.cpp, ...)"
 readme = "README.md"
@@ -18,22 +18,22 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/einfachllm/local-llm-manager"
-Issues = "https://github.com/einfachllm/local-llm-manager/issues"
-Changelog = "https://github.com/einfachllm/local-llm-manager/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/einfachllm/llmdeck"
+Issues = "https://github.com/einfachllm/llmdeck/issues"
+Changelog = "https://github.com/einfachllm/llmdeck/blob/main/CHANGELOG.md"
 
 [project.scripts]
-local-llm-manager = "local_llm_manager.main:run"
+llmdeck = "llmdeck.main:run"
 
 [tool.setuptools]
-packages = ["local_llm_manager"]
+packages = ["llmdeck"]
 
 [tool.setuptools.package-data]
 # seed/*: the example a fresh install starts with, for pip installs without the repo's examples/ folder.
-local_llm_manager = ["static/*", "seed/*"]
+llmdeck = ["static/*", "seed/*"]
 
 [tool.setuptools.dynamic]
-version = { attr = "local_llm_manager.__version__" }
+version = { attr = "llmdeck.__version__" }
 dependencies = { file = ["requirements.txt"] }
 
 [tool.ruff]

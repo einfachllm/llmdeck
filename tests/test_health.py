@@ -2,8 +2,8 @@ import asyncio
 import json
 from datetime import datetime, timedelta
 
-from local_llm_manager import health
-from local_llm_manager.health import CRITICAL, WARNING, Condition, Tracker
+from llmdeck import health
+from llmdeck.health import CRITICAL, WARNING, Condition, Tracker
 
 from conftest import recipe_body
 
@@ -210,7 +210,7 @@ def test_failed_recipe_finding_via_api(client, fake_docker):
 
 
 def test_host_memory_finding_via_api(client, monkeypatch):
-    from local_llm_manager import executor as executor_mod
+    from llmdeck import executor as executor_mod
     monkeypatch.setattr(executor_mod.system, "read_meminfo",
                         lambda: {"total_gb": 128, "available_gb": 2, "used_gb": 126})
     monitor = client.app.state.health

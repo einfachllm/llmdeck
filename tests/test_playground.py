@@ -8,8 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from local_llm_manager import playground
-from local_llm_manager.main import _served_name
+from llmdeck import playground
+from llmdeck.main import _served_name
 
 
 class ConcurrentModel(BaseHTTPRequestHandler):
@@ -412,8 +412,8 @@ def test_api_rejects_public_endpoint(client, endpoint):
 def test_api_rejects_host_header_as_endpoint(client, fake_docker, monkeypatch):
     """A local recipe must not POST to an attacker-controlled Host header."""
     from conftest import recipe_body
-    from local_llm_manager import executor as executor_mod
-    from local_llm_manager import main as main_mod
+    from llmdeck import executor as executor_mod
+    from llmdeck import main as main_mod
 
     created = client.post("/api/recipes", json=recipe_body(
         args="--served-model-name qwen3-8b")).json()
@@ -448,8 +448,8 @@ def test_api_rejects_host_header_as_endpoint(client, fake_docker, monkeypatch):
 def test_api_recipe_id_resolves_endpoint(client, fake_docker, monkeypatch):
     """The hub derives model + endpoint from the recipe; the browser sends neither."""
     from conftest import recipe_body
-    from local_llm_manager import executor as executor_mod
-    from local_llm_manager import main as main_mod
+    from llmdeck import executor as executor_mod
+    from llmdeck import main as main_mod
 
     created = client.post("/api/recipes", json=recipe_body(
         args="--served-model-name qwen3-8b\n--max-model-len 32768")).json()

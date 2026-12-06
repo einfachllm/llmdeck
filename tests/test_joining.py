@@ -3,9 +3,9 @@ import re
 
 import httpx
 
-from local_llm_manager import config
-from local_llm_manager.auth import hash_password
-from local_llm_manager.joining import Joiner, join_code
+from llmdeck import config
+from llmdeck.auth import hash_password
+from llmdeck.joining import Joiner, join_code
 
 TOKEN = "a" * 40
 

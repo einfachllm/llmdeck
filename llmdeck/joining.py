@@ -7,7 +7,7 @@ show a join code derived from the token; approve only when the hub shows the sam
 and therefore another code. After approval the agent keeps announcing itself now and then, so the hub
 learns a changed address; only the holder of the approved token can change it.
 
-Run `python -m local_llm_manager.joining code <token>` to print the code for a token.
+Run `python -m llmdeck.joining code <token>` to print the code for a token.
 """
 
 import asyncio
@@ -102,5 +102,5 @@ if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "code":
         print(join_code(sys.argv[2]))
     else:
-        print("usage: python -m local_llm_manager.joining code <token>", file=sys.stderr)
+        print("usage: python -m llmdeck.joining code <token>", file=sys.stderr)
         sys.exit(2)

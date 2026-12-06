@@ -8,9 +8,9 @@ import time
 
 from conftest import recipe_body
 
-from local_llm_manager import executor as executor_mod
-from local_llm_manager.db import Database
-from local_llm_manager.processes import ProcessRunner
+from llmdeck import executor as executor_mod
+from llmdeck.db import Database
+from llmdeck.processes import ProcessRunner
 
 
 def create(client, **kw):

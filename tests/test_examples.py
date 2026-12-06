@@ -10,8 +10,8 @@ import re
 
 import pytest
 
-from local_llm_manager.recipefile import parse_recipe_file, recipe_from_file
-from local_llm_manager.script_check import check_script
+from llmdeck.recipefile import parse_recipe_file, recipe_from_file
+from llmdeck.script_check import check_script
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples" / "recipes"
@@ -211,7 +211,7 @@ def test_starter_scripts_in_the_folder_keep_every_important_line():
 
 def test_yaml_examples_are_saveable_through_the_api():
     """The imported drafts must pass the API's own validation, not just the file parser."""
-    from local_llm_manager.main import RecipeIn
+    from llmdeck.main import RecipeIn
 
     for name, recipe in recipes().items():
         RecipeIn(**{k: v for k, v in recipe.items() if k != "_warnings"})
@@ -224,8 +224,8 @@ def test_starter_scripts_really_import_into_valid_recipes():
     vLLM starter must expand to nothing, not leak into the recipe."""
     import asyncio
 
-    from local_llm_manager.importer import import_script
-    from local_llm_manager.main import RecipeIn
+    from llmdeck.importer import import_script
+    from llmdeck.main import RecipeIn
 
     folders = (EXAMPLES, ROOT / "examples" / "hermes-agent")
     scripts = sorted(p for folder in folders for p in folder.glob("*.sh"))

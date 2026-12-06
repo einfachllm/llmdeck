@@ -20,7 +20,7 @@ from typing import Any, Callable, Optional
 
 from . import config
 
-log = logging.getLogger("local_llm_manager.health")
+log = logging.getLogger("llmdeck.health")
 
 WARNING, CRITICAL = "warning", "critical"
 _RANK = {WARNING: 1, CRITICAL: 2}
