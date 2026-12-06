@@ -2,8 +2,9 @@ services:
   llmdeck:
     # Prebuilt image from CI (amd64 + arm64). `docker compose up -d --build` builds it locally instead.
     # :latest is moved by hand after each release (Actions -> Docker latest -> Run workflow on main),
-    # so `docker compose pull && docker compose up -d` upgrades to the newest release.
-    image: ghcr.io/einfachllm/llmdeck:0.6.1
+    # so `docker compose pull && docker compose up -d --remove-orphans` upgrades to the newest release.
+    # Upgrading from a differently named local-llm-manager folder? Stop it first: `docker rm -f local-llm-manager`.
+    image: ghcr.io/einfachllm/llmdeck:latest
     build: .
     container_name: llmdeck
     restart: unless-stopped
