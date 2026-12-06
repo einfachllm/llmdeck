@@ -6,6 +6,29 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-06
+
+### Changed
+- **The project is now LLMDeck (`llmdeck`), renamed from *Local LLM Manager*.** Everything that carried
+  the old name has a new one:
+  - Python package `local_llm_manager` → `llmdeck` (imports, `python -m llmdeck.main`)
+  - pip distribution `local-llm-manager` → `llmdeck`, console script `local-llm-manager` → `llmdeck`
+  - Docker image `ghcr.io/einfachllm/local-llm-manager` → `ghcr.io/einfachllm/llmdeck`
+  - systemd unit `local-llm-manager.service` → `llmdeck.service`, launchd label `com.local-llm-manager`
+    → `com.llmdeck`, container name `local-llm-manager` → `llmdeck`
+  - Repository and documentation: `github.com/einfachllm/llmdeck` and `einfachllm.github.io/llmdeck`
+    (the old repository URL redirects)
+
+  **Upgrading:** rerun `./install.sh` (or `./install-macos.sh`) — it retires the old service and installs
+  the new one; `.env`, `data/manager.db`, recipes and running models are untouched. Docker Compose:
+  `docker rm -f local-llm-manager` first (the old container is an orphan under the new name), then
+  `docker compose pull && docker compose up -d --remove-orphans`. Code that imports the package needs
+  `local_llm_manager` → `llmdeck`.
+- **Docker Compose follows `:latest` again** (`ghcr.io/einfachllm/llmdeck:latest`) instead of a pinned
+  release, so `docker compose pull && docker compose up -d --remove-orphans` upgrades to the newest
+  release.
+- The opt-in wheel test is now switched on with `LLMDECK_WHEEL_TEST=1` (was `LLM_MANAGER_WHEEL_TEST=1`).
+
 ## [0.6.1] - 2026-12-04
 
 ### Changed
@@ -630,12 +653,15 @@ First public release.
 - Cross-site requests that change something are rejected (CSRF), host names are checked against DNS
   rebinding when no password is set, and security headers prevent framing.
 - The database (it stores agent tokens) is readable by its owner only.
-- See [SECURITY.md](https://github.com/einfachllm/local-llm-manager/blob/main/SECURITY.md) for the threat model and how to report vulnerabilities.
+- See [SECURITY.md](https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md) for the threat model and how to report vulnerabilities.
 
-[Unreleased]: https://github.com/einfachllm/local-llm-manager/compare/v0.5.1...HEAD
-[0.5.1]: https://github.com/einfachllm/local-llm-manager/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/einfachllm/local-llm-manager/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/einfachllm/local-llm-manager/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/einfachllm/local-llm-manager/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/einfachllm/local-llm-manager/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/einfachllm/local-llm-manager/releases/tag/v0.1.0
+[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/einfachllm/llmdeck/compare/v0.6.1...v0.7.0
+[0.6.1]: https://github.com/einfachllm/llmdeck/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/einfachllm/llmdeck/compare/v0.5.1...v0.6.0
+[0.5.1]: https://github.com/einfachllm/llmdeck/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/einfachllm/llmdeck/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/einfachllm/llmdeck/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/einfachllm/llmdeck/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/einfachllm/llmdeck/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/einfachllm/llmdeck/releases/tag/v0.1.0

@@ -1,6 +1,6 @@
 # Main dashboard — UX recommendations
 
-> **Status: implemented.** The redesign below now lives in the real app (`local_llm_manager/static/`,
+> **Status: implemented.** The redesign below now lives in the real app (`llmdeck/static/`,
 > changelog entry under *[Unreleased]*). Refresh the manager to see it. Renders of the **real** app:
 > [`img/live-01-dashboard.png`](img/live-01-dashboard.png) … [`img/live-06-mobile.png`](img/live-06-mobile.png).
 > Re-verify any time: `NODE_PATH=… node verify-live.cjs` — 36 state-driven, non-destructive checks against

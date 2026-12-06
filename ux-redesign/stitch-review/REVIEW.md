@@ -1,7 +1,7 @@
 # Review — Stitch "Studio Hardware Rack" redesign package
 
 > **Status: implemented.** The full Rack redesign now lives in the real app
-> (`local_llm_manager/static/`, changelog under *[Unreleased]*): palette + typography + rack chrome
+> (`llmdeck/static/`, changelog under *[Unreleased]*): palette + typography + rack chrome
 > in `style.css`, the guided wizard in `wizard.js`/`wizard.css`, vendored offline fonts in `fonts/`.
 > Renders of the **real** app: [`img/rack-dark.png`](img/rack-dark.png),
 > [`img/rack-light.png`](img/rack-light.png), [`img/rack-mobile.png`](img/rack-mobile.png),

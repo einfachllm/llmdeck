@@ -114,10 +114,11 @@ and [SECURITY.md](SECURITY.md).
 [Health findings](https://einfachllm.github.io/llmdeck/stable/health/) ·
 [Configuration](https://einfachllm.github.io/llmdeck/stable/configuration/)
 
-## What's new in 0.6.0
+## What's new in 0.7.0
 
-Live playground with per-agent tok/s · a real login page with admin and member roles · missing images
-pull in the background with live progress. Full history: [CHANGELOG.md](CHANGELOG.md).
+The project is now **LLMDeck** — package, pip name, Docker image, systemd unit and launchd label
+all renamed from *Local LLM Manager*. Rerun the installer to upgrade. Full history:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 

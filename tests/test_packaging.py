@@ -61,8 +61,8 @@ def test_a_fresh_app_seeds_without_the_repo_folder(tmp_path, monkeypatch, fake_d
     assert [w["name"] for w in app.state.db.list_weights()] == ["Qwen3.8-27B-NVFP4"]
 
 
-@pytest.mark.skipif(not os.environ.get("LLM_MANAGER_WHEEL_TEST"),
-                    reason="opt-in wheel build: set LLM_MANAGER_WHEEL_TEST=1 (needs build tooling/network)")
+@pytest.mark.skipif(not os.environ.get("LLMDECK_WHEEL_TEST"),
+                    reason="opt-in wheel build: set LLMDECK_WHEEL_TEST=1 (needs build tooling/network)")
 def test_the_built_wheel_contains_the_seed(tmp_path):
     subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", ".", "-w", str(tmp_path)],
                    cwd=ROOT, check=True, capture_output=True, timeout=300)
