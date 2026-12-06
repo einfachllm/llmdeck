@@ -1,47 +1,47 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/configuration/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/configuration/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/health/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/health/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/how-it-works/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/how-it-works/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/live/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/live/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/quick-start/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/quick-start/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/recipes/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/recipes/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/schedules/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/schedules/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/security/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/security/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/several-machines/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/several-machines/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://einfachllm.github.io/local-llm-manager/dev/weights/</loc>
-         <lastmod>2026-12-04</lastmod>
+         <loc>https://einfachllm.github.io/llmdeck/dev/weights/</loc>
+         <lastmod>2026-12-06</lastmod>
     </url>
 </urlset>
