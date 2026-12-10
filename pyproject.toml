@@ -26,7 +26,7 @@ Changelog = "https://github.com/einfachllm/llmdeck/blob/main/CHANGELOG.md"
 llmdeck = "llmdeck.main:run"
 
 [tool.setuptools]
-packages = ["llmdeck"]
+packages = ["llmdeck", "llmdeck.routes"]
 
 [tool.setuptools.package-data]
 # seed/*: the example a fresh install starts with, for pip installs without the repo's examples/ folder.

@@ -26,6 +26,7 @@ hub mode otherwise).
 | `DGXM_API_KEY` | *(empty = off)* | Key OpenAI-style clients send as `Authorization: Bearer <key>`; at least `16` characters. Opens `/v1/...` only, as a member. See [OpenAI gateway](gateway.md). |
 | `DGXM_GATEWAY_AUTOLOAD` | off | `1` = a request for a model that is not running switches to it and waits. |
 | `DGXM_GATEWAY_LOAD_TIMEOUT` | `600` | Seconds a request waits for a model it started. |
+| `DGXM_GATEWAY_IDLE_TIMEOUT` | `0` | Seconds of inactivity before an auto-loaded model is stopped (`0` = never). Models started manually or by schedules are not stopped. |
 
 ## Modes: hub and agent
 

@@ -15,6 +15,7 @@ With `DGXM_GATEWAY_AUTOLOAD` a request for a model that is not running switches 
 
 import asyncio
 import json
+import logging
 import re
 import time
 from collections import OrderedDict
@@ -22,6 +23,8 @@ from typing import Any, AsyncIterator, Callable, Optional
 
 import httpx
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+
+log = logging.getLogger(__name__)
 
 MAX_BODY_BYTES = 64 * 1024 * 1024  # images / long contexts travel as base64 inside the JSON
 MAX_SSE_PEEK = 64 * 1024  # how much of a stream is searched for the new response id
@@ -61,23 +64,69 @@ class ResponseIds:
 class Gateway:
     def __init__(self, db, manager, served_name: Callable[[dict], str], endpoint_of: Callable[[dict, str], str],
                  autoload: bool = False, load_timeout: float = 600.0,
-                 transport: Optional[httpx.AsyncBaseTransport] = None):
+                 transport: Optional[httpx.AsyncBaseTransport] = None,
+                 idle_timeout: float = 0.0):
         self.db = db
         self.manager = manager
         self.served_name = served_name
         self.endpoint_of = endpoint_of
         self.autoload = autoload
         self.load_timeout = load_timeout
+        self.idle_timeout = idle_timeout
         self.response_ids = ResponseIds()
         self.inflight: dict[int, int] = {}  # recipe id -> requests being answered right now
-        self._evicting: set[int] = set()  # recipe ids being stopped by an autoload switch
+        self._evicting: set[int] = set()  # recipe ids being stopped by an autoload switch or idle unload
+        self._autoloaded: set[int] = set()  # recipe ids started by gateway autoload (eligible for idle unload)
+        self._idle_timers: dict[int, asyncio.Task] = {}
         self._loading: dict[int, asyncio.Lock] = {}
         # No overall timeout: a long generation is normal. Connecting must still fail fast.
         self.http = httpx.AsyncClient(timeout=httpx.Timeout(None, connect=10.0), transport=transport,
                                       limits=httpx.Limits(max_connections=1024, max_keepalive_connections=64))
 
     async def close(self) -> None:
+        for task in list(self._idle_timers.values()):
+            task.cancel()
+        self._idle_timers.clear()
         await self.http.aclose()
+
+    def _cancel_idle(self, recipe_id: int) -> None:
+        task = self._idle_timers.pop(recipe_id, None)
+        if task is not None and not task.done():
+            task.cancel()
+
+    def _schedule_idle(self, recipe_id: int) -> None:
+        if self.idle_timeout <= 0 or recipe_id not in self._autoloaded:
+            return
+        self._cancel_idle(recipe_id)
+
+        async def unload() -> None:
+            try:
+                await asyncio.sleep(self.idle_timeout)
+                if self.inflight.get(recipe_id) or recipe_id not in self._autoloaded or recipe_id in self._evicting:
+                    return
+                # _autoloaded is only a hint: the model may have been stopped and started again from the
+                # dashboard or a schedule since. Only unload what the gateway itself started last.
+                if self.db.last_start_source(recipe_id) != "gateway":
+                    self._autoloaded.discard(recipe_id)
+                    return
+                # Past this point the stop must not be cancelled half-way (e.g. by _cancel_idle in _load).
+                if self._idle_timers.get(recipe_id) is asyncio.current_task():
+                    self._idle_timers.pop(recipe_id, None)
+                self._evicting.add(recipe_id)
+                try:
+                    await self.manager.stop(recipe_id, "gateway:idle")
+                except Exception:
+                    log.exception("idle unload failed for recipe %s", recipe_id)
+                finally:
+                    self._evicting.discard(recipe_id)
+                    self._autoloaded.discard(recipe_id)
+            except asyncio.CancelledError:
+                raise
+            finally:
+                if self._idle_timers.get(recipe_id) is asyncio.current_task():
+                    self._idle_timers.pop(recipe_id, None)
+
+        self._idle_timers[recipe_id] = asyncio.create_task(unload())
 
     # ---- which recipe serves a request ---------------------------------------------------
 
@@ -183,8 +232,12 @@ class Gateway:
                                        code="model_busy")
                 evicting = {r["id"] for r in others}
                 self._evicting.update(evicting)
+                for oid in evicting:
+                    self._cancel_idle(oid)
+                    self._autoloaded.discard(oid)
                 try:
                     await self.manager.switch(recipe["id"], "gateway")
+                    self._autoloaded.add(recipe["id"])
                 except Exception as e:  # ActionError and anything the executor raises
                     return None, error(503, f"Could not start '{recipe['name']}': {getattr(e, 'message', e)}",
                                        kind="server_error", headers=retry, code="model_start_failed")
@@ -193,6 +246,7 @@ class Gateway:
             while time.monotonic() < deadline:
                 current = (await self.manager._statuses([recipe])).get(recipe["id"], {}).get("status")
                 if current == "ready":
+                    self._schedule_idle(recipe["id"])
                     return recipe, None
                 if current in ("failed", "offline") or (current == "stopped" and not self._pulling(recipe["id"])):
                     return None, error(503, f"'{recipe['name']}' did not start ({current}). See its logs.",
@@ -230,6 +284,7 @@ class Gateway:
         if rid in self._evicting:
             return error(503, f"'{recipe['name']}' is being stopped to switch models",
                          kind="server_error", headers={"Retry-After": "30"}, code="model_not_running")
+        self._cancel_idle(rid)
         self.inflight[rid] = self.inflight.get(rid, 0) + 1
         handed_off = False
         try:
@@ -273,6 +328,7 @@ class Gateway:
             self.inflight[recipe_id] = left
         else:
             self.inflight.pop(recipe_id, None)
+            self._schedule_idle(recipe_id)
 
     # ---- one request, end to end -----------------------------------------------------------
 

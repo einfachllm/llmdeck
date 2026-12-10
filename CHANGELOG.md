@@ -6,14 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-10
+
 ### Added
 - **OpenAI-compatible gateway at `/v1`.** One endpoint for every running model on every host: the hub
   routes by the request's `model` and passes the rest through unchanged, streaming included -
   `chat/completions`, `completions`, `responses`, `embeddings` and any other `/v1/...` the engine has.
   `GET /v1/models` lists what runs. `/v1/responses` follow-ups (`previous_response_id`, GET, DELETE) reach
   the engine that holds the response. An optional `DGXM_API_KEY` lets apps log in with a Bearer key
-  (only for `/v1`), and `DGXM_GATEWAY_AUTOLOAD=1` starts a requested model on demand, never over a model
-  that is answering requests.
+  (only for `/v1`), `DGXM_GATEWAY_AUTOLOAD=1` starts a requested model on demand (never over a model
+  that is answering requests), and `DGXM_GATEWAY_IDLE_TIMEOUT` optionally stops auto-loaded models after
+  inactivity to free memory.
 - **Recipe versions.** Every save that changes how a recipe runs (image, flags, mounts, ports, host,
   weights...) is kept as a numbered version; labels (name, description, tags, color, pin) are not. See the
   changes line by line, add notes, and **restore** an older version as a new one (admins, model stopped).
@@ -23,6 +26,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   speed and errors together with the recipe version, host and prompt. Tick two results to compare them:
   percent change per metric, which side is better, warnings for unlike runs, and the recipe settings that
   differ between the two versions.
+
+### Changed
+- **Modularized hub backend and dashboard frontend.** Split `llmdeck/main.py` into `llmdeck/schemas.py`
+  and domain route modules under `llmdeck/routes/`, extracted `llmdeck/manager_inventory.py` and
+  `llmdeck/manager_jobs.py` from `llmdeck/manager.py`, and split `llmdeck/static/app.js` into focused
+  scripts (`live.js`, `editor.js`, `weights.js`, `copies.js`, `schedules.js`, `admin.js`) with no build
+  step required.
 
 ## [0.7.0] - 2026-12-06
 
@@ -673,7 +683,8 @@ First public release.
 - The database (it stores agent tokens) is readable by its owner only.
 - See [SECURITY.md](https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md) for the threat model and how to report vulnerabilities.
 
-[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/einfachllm/llmdeck/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/einfachllm/llmdeck/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/einfachllm/llmdeck/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/einfachllm/llmdeck/compare/v0.5.1...v0.6.0
