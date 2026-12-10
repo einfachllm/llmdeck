@@ -58,3 +58,7 @@ starts the requested recipe and holds the request until it is ready (up to `DGXM
 seconds, default 600). Many waiting requests cause one switch. The hub refuses (`503 model_busy`) to
 stop a model on the same host that is answering requests at that moment. Off by default, because a
 request should not evict a model unasked.
+
+To free GPU/unified memory automatically after a burst of requests, set `DGXM_GATEWAY_IDLE_TIMEOUT`
+(seconds, default `0` = never). Only models started by gateway auto-load are stopped when idle —
+models started manually in the dashboard or by a schedule stay running.

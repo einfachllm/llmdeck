@@ -27,9 +27,12 @@ INDEX_HTML = STATIC / "index.html"
 NODE = shutil.which("node")
 
 
+DASHBOARD_JS = ("app.js", "live.js", "editor.js", "weights.js", "copies.js", "schedules.js", "admin.js")
+
+
 @pytest.fixture(scope="module")
 def app_js() -> str:
-    return APP_JS.read_text(encoding="utf-8")
+    return "\n".join((STATIC / name).read_text(encoding="utf-8") for name in DASHBOARD_JS)
 
 
 def run_node(script: str, tz: str = "UTC") -> dict:

@@ -36,6 +36,8 @@ API_KEY = os.environ.get("DGXM_API_KEY", "")
 # and wait up to this many seconds for it. Off by default: a request must not evict a model unasked.
 GATEWAY_AUTOLOAD = os.environ.get("DGXM_GATEWAY_AUTOLOAD", "").strip().lower() in ("1", "true", "yes")
 GATEWAY_LOAD_TIMEOUT = float(os.environ.get("DGXM_GATEWAY_LOAD_TIMEOUT", "600"))
+# Unload (stop) a model that the gateway auto-loaded after this many idle seconds (0 = never).
+GATEWAY_IDLE_TIMEOUT = float(os.environ.get("DGXM_GATEWAY_IDLE_TIMEOUT", "0"))
 
 # Address model ports are published on: `docker run -p <ip>:<port>:...` and {bind_host} in commands of
 # native / host-network recipes. Empty = all interfaces; "tailscale" = this machine's Tailscale IPv4.

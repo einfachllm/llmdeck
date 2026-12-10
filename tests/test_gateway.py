@@ -267,3 +267,65 @@ def test_gateway_stream_body_limit(client, engine, monkeypatch):
     monkeypatch.setattr(main_mod, "MAX_BODY_BYTES", 64)
     r = client.post("/v1/chat/completions", content=b"x" * 100, headers={"content-type": "application/json"})
     assert r.status_code == 413 and r.json()["error"]["code"] == "request_too_large"
+
+
+def test_idle_timeout_unloads_autoloaded_model(client, engine, fake_docker, monkeypatch):
+    import asyncio
+    created, _ = engine
+    gw = client.app.state.gateway
+    gw.autoload = True
+    gw.idle_timeout = 0.05
+    fake_docker.containers[created["container_name"]]["state"] = "exited"
+    stopped = []
+
+    async def fake_switch(recipe_id, source="user", drop_caches=True):
+        fake_docker.containers[created["container_name"]]["state"] = "running"
+        return "ok"
+
+    async def fake_stop(recipe_id, source="user"):
+        stopped.append((recipe_id, source))
+        fake_docker.containers[created["container_name"]]["state"] = "exited"
+        return "stopped"
+
+    monkeypatch.setattr(gw.manager, "switch", fake_switch)
+    monkeypatch.setattr(gw.manager, "stop", fake_stop)
+
+    async def run():
+        resp = await gw.handle("POST", "chat/completions", "", {"content-type": "application/json"},
+                               b'{"model":"qwen3-8b","messages":[]}')
+        assert resp.status_code == 200
+        async for _ in resp.body_iterator:
+            pass
+        assert created["id"] in gw._autoloaded
+        await asyncio.sleep(0.12)
+        assert stopped == [(created["id"], "gateway:idle")]
+        assert created["id"] not in gw._autoloaded
+
+    asyncio.run(run())
+
+
+def test_idle_timeout_does_not_unload_manually_started_model(client, engine, monkeypatch):
+    import asyncio
+    created, _ = engine
+    gw = client.app.state.gateway
+    gw.autoload = True
+    gw.idle_timeout = 0.05
+    stopped = []
+
+    async def fake_stop(recipe_id, source="user"):
+        stopped.append((recipe_id, source))
+        return "stopped"
+
+    monkeypatch.setattr(gw.manager, "stop", fake_stop)
+
+    async def run():
+        # Model is already running (started manually, not via gateway autoload).
+        resp = await gw.handle("POST", "chat/completions", "", {"content-type": "application/json"},
+                               b'{"model":"qwen3-8b","messages":[]}')
+        assert resp.status_code == 200
+        async for _ in resp.body_iterator:
+            pass
+        await asyncio.sleep(0.12)
+        assert stopped == []
+
+    asyncio.run(run())
