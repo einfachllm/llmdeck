@@ -6,6 +6,24 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **OpenAI-compatible gateway at `/v1`.** One endpoint for every running model on every host: the hub
+  routes by the request's `model` and passes the rest through unchanged, streaming included -
+  `chat/completions`, `completions`, `responses`, `embeddings` and any other `/v1/...` the engine has.
+  `GET /v1/models` lists what runs. `/v1/responses` follow-ups (`previous_response_id`, GET, DELETE) reach
+  the engine that holds the response. An optional `DGXM_API_KEY` lets apps log in with a Bearer key
+  (only for `/v1`), and `DGXM_GATEWAY_AUTOLOAD=1` starts a requested model on demand, never over a model
+  that is answering requests.
+- **Recipe versions.** Every save that changes how a recipe runs (image, flags, mounts, ports, host,
+  weights...) is kept as a numbered version; labels (name, description, tags, color, pin) are not. See the
+  changes line by line, add notes, and **restore** an older version as a new one (admins, model stopped).
+  Existing recipes get version 1 on upgrade.
+- **Saved benchmarks and comparison.** A new **Benchmarks** tab runs one prompt on N concurrent agents
+  (after a discarded warm-up request) and keeps throughput, per-agent speed, TTFT avg/p50/p95, prefill
+  speed and errors together with the recipe version, host and prompt. Tick two results to compare them:
+  percent change per metric, which side is better, warnings for unlike runs, and the recipe settings that
+  differ between the two versions.
+
 ## [0.7.0] - 2026-12-06
 
 ### Changed

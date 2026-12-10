@@ -1166,6 +1166,8 @@ class Manager:
         except ActionError as e:
             fail(e.message, e.status_code)
         self.db.set_pending_start(recipe["id"], datetime.now().astimezone().isoformat(timespec="seconds"), source)
+        if ver := self.db.latest_version(recipe["id"]):
+            self.db.set_running_version(recipe["id"], ver["id"])
         self.db.add_event(source, action, True, text, recipe["id"], target)
         return text.split("\n", 1)[0]
 
@@ -1309,6 +1311,7 @@ class Manager:
         except ActionError as e:
             self.db.add_event(source, "stop", False, e.message, recipe["id"], target)
             raise
+        self.db.clear_running_version(recipe["id"])
         if record:
             self.db.add_event(source, "stop", True, msg, recipe["id"], target)
         return msg

@@ -19,6 +19,14 @@ hub mode otherwise).
 | `DGXM_PUBLISH_IP` | *(empty = all interfaces)* | Address model ports are published on: `docker run -p <ip>:<port>:…` and what `{bind_host}` expands to in native / host-network commands. `tailscale` = this machine's Tailscale IPv4. |
 | `DGXM_HEALTH_HOST` | `DGXM_PUBLISH_IP`, else `127.0.0.1` | Host the manager probes model health endpoints on (the published port is appended). Set it when models are only reachable under a different address than the probe default. |
 
+## Gateway (`/v1`)
+
+| Variable | Default | Description |
+|---|---|---|
+| `DGXM_API_KEY` | *(empty = off)* | Key OpenAI-style clients send as `Authorization: Bearer <key>`; at least `16` characters. Opens `/v1/...` only, as a member. See [OpenAI gateway](gateway.md). |
+| `DGXM_GATEWAY_AUTOLOAD` | off | `1` = a request for a model that is not running switches to it and waits. |
+| `DGXM_GATEWAY_LOAD_TIMEOUT` | `600` | Seconds a request waits for a model it started. |
+
 ## Modes: hub and agent
 
 | Variable | Default | Description |

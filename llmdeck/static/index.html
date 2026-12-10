@@ -38,6 +38,7 @@
       <nav class="tabs" aria-label="Sections">
         <button class="tab active" data-tab="recipes">Recipes</button>
         <button class="tab" data-tab="live" title="Run prompts against a serving model and watch live token speed">Live</button>
+        <button class="tab" data-tab="benchmarks" title="Save benchmark results and compare two recipe changes">Benchmarks</button>
         <button class="tab" data-tab="schedules">Schedules</button>
         <button class="tab" data-tab="activity">Activity</button>
         <button class="tab" data-tab="hosts">Hosts<span class="tab-count hidden" id="join-count" title="Machines asking to be added"></span></button>
@@ -203,6 +204,49 @@
         <thead><tr><th>On</th><th>Name</th><th>Action</th><th>When</th><th>Next run</th><th>Last run</th><th></th></tr></thead>
         <tbody id="schedules"></tbody>
       </table></div>
+    </section>
+
+    <section id="tab-benchmarks" class="panel hidden" aria-label="Benchmarks and recipe history">
+      <div class="panel-head"><div><h2>Benchmarks</h2></div></div>
+      <p class="hint">Change a recipe, benchmark it, and keep the result. Every result is saved with the recipe
+        version it ran with, so you can compare two changes later: which flag made it faster.</p>
+      <div class="card bench-setup">
+        <div class="bench-setup-row">
+          <label class="live-field">Running model<select id="bench-model"></select></label>
+          <label class="live-field">Agents<input id="bench-agents" type="number" min="1" max="128" value="8"></label>
+          <label class="live-field">Max tokens<input id="bench-maxtokens" type="number" min="1" max="32768" value="256"></label>
+        </div>
+        <label class="live-field">Prompt (every agent runs this one prompt)
+          <textarea id="bench-prompt" class="live-prompts mono" rows="3" maxlength="8000" spellcheck="false" placeholder="Explain quantum computing and Bitcoin in simple terms."></textarea></label>
+        <div class="bench-setup-row">
+          <label class="live-field bench-wide">Note (what you changed)<input id="bench-note" maxlength="300" placeholder="e.g. max-model-len 65536"></label>
+          <button class="btn primary" id="btn-bench-run">▶ Run benchmark</button>
+        </div>
+        <span class="live-status muted" id="bench-status" role="status"></span>
+        <p class="hint">The prompt is saved with the result, so a later run can use exactly the same one.</p>
+      </div>
+
+      <div class="bench-bar">
+        <h3>Saved results</h3>
+        <select id="bench-filter" aria-label="Show results of"></select>
+        <span class="muted" id="bench-pick-hint"></span>
+        <span class="spacer"></span>
+        <button class="btn" id="btn-bench-compare" disabled>⇄ Compare A and B</button>
+      </div>
+      <p class="muted hidden" id="bench-empty">No saved results yet. Start a model, then run a benchmark above.</p>
+      <div class="table-wrap" id="bench-table"><table class="table">
+        <thead><tr><th>Compare</th><th>When</th><th>Recipe</th><th>Host</th><th>Total tok/s</th><th>Per agent</th><th>TTFT p95 (s)</th><th>Agents</th><th>Note</th><th></th></tr></thead>
+        <tbody id="bench-rows"></tbody>
+      </table></div>
+      <div id="bench-compare" class="card bench-compare hidden"></div>
+
+      <div class="bench-bar">
+        <h3>Recipe history</h3>
+        <select id="hist-recipe" aria-label="Recipe"></select>
+      </div>
+      <p class="hint">Every time you save settings that change how a model runs (image, flags, mounts, ports…), the
+        hub keeps the old version. Renames, tags and colors are not versions. Restoring saves the old settings as a new version.</p>
+      <div id="hist-list"><p class="muted">Pick a recipe to see every version of its settings.</p></div>
     </section>
 
     <section id="tab-hosts" class="panel hidden">
@@ -652,5 +696,6 @@
   <div id="toasts" aria-live="polite"></div>
   <script src="/static/app.js"></script>
   <script src="/static/wizard.js"></script>
+  <script src="/static/benchmarks.js"></script>
 </body>
 </html>

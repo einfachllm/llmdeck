@@ -46,10 +46,14 @@ MEMBER_WRITES = {
     ("POST", "/api/recipes/{recipe_id}/stop"),
     ("POST", "/api/recipes/{recipe_id}/restart"),
     ("POST", "/api/recipes/{recipe_id}/switch"),
+    ("POST", "/api/recipes/{recipe_id}/benchmarks"),
     ("POST", "/api/jobs/restart"),
     ("POST", "/api/system/stop-all"),
     ("POST", "/api/system/free-memory"),
     ("POST", "/api/auth/logout"),
+    # The gateway: using a model through /v1 is not editing anything.
+    ("POST", "/v1/{path:path}"),
+    ("DELETE", "/v1/{path:path}"),
     ("PUT", "/api/auth/password"),
 }
 ADMIN_READS = ("/api/users",)
