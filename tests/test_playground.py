@@ -562,19 +562,21 @@ def test_responses_api_streaming_and_previous_response_id():
         assert row1["cached_tokens"] == 96
         assert row1["response_id"] == "resp_turn_2"
 
-        # 2. Second turn with previous_response_ids goes straight to /responses with previous_response_id
+        # 2. Second turn with previous_response_ids + reasoning_effort goes straight to /responses
         seen.clear()
         raw2 = asyncio.run(collect({
             "endpoint": f"http://127.0.0.1:{port}/v1",
             "model": "qwen4-35b-a3b-nvfp4",
             "prompts": ["follow-up 1", "follow-up 2"],
             "previous_response_ids": ["resp_prev_a", "resp_prev_b"],
+            "reasoning_effort": "low",
         }))
         done2 = [p for e, p in sse_events(raw2) if e == "done"][0]
         assert all(p["error"] is None for p in done2["prompts"])
         assert len(seen) == 2
         assert all(path.endswith("/responses") for path, _ in seen)
         assert {b.get("previous_response_id") for _, b in seen} == {"resp_prev_a", "resp_prev_b"}
+        assert all(b.get("reasoning") == {"effort": "low"} for _, b in seen)
     finally:
         srv.shutdown()
 

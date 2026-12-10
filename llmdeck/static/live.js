@@ -26,6 +26,7 @@ function renderLiveModels() {
   $("#live-maxtokens").disabled = !chosen;
   $("#live-agents").disabled = !chosen;
   if ($("#live-api")) $("#live-api").disabled = !chosen;
+  if ($("#live-reasoning")) $("#live-reasoning").disabled = !chosen;
   $("#btn-live-run").disabled = !chosen || live.running;
 }
 
@@ -132,6 +133,7 @@ async function runLive() {
   setLiveRunning(true);
   live.controller = new AbortController();
   const apiMode = ($("#live-api")?.value || live.api || "auto");
+  const reasoningEffort = ($("#live-reasoning")?.value || "").trim();
   const reqBody = {
     recipe_id: chosen.id,
     model: servedName(chosen) || chosen.model || chosen.name,
@@ -139,6 +141,7 @@ async function runLive() {
     max_tokens: maxTokens,
     api: live.chainTurns ? "responses" : apiMode,
   };
+  if (reasoningEffort) reqBody.reasoning_effort = reasoningEffort;
   if (live.chainTurns && live.responseIds.some(Boolean)) {
     reqBody.previous_response_ids = Array.from({ length: agents }, (_, i) => live.responseIds[i] || null);
   }
