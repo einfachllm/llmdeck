@@ -205,13 +205,19 @@ def validate(body: dict) -> tuple[str, str, list[str], int]:
 
 
 VALID_APIS = ("auto", "chat", "responses")
+VALID_REASONING = ("", "off", "none", "low", "medium", "high")
 
 
-def validate_options(body: dict, count: int) -> tuple[str, list[Optional[str]]]:
-    """Parse optional API mode ('auto' | 'chat' | 'responses') and per-agent previous_response_ids."""
+def validate_options(body: dict, count: int) -> tuple[str, list[Optional[str]], Optional[str]]:
+    """Parse optional API mode, per-agent previous_response_ids, and reasoning_effort."""
     raw_api = str(body.get("api") or "").strip().lower()
     if raw_api and raw_api not in VALID_APIS:
         raise ValueError(f"api must be one of {', '.join(VALID_APIS)}")
+
+    raw_reasoning = str(body.get("reasoning_effort") or "").strip().lower()
+    if raw_reasoning not in VALID_REASONING:
+        raise ValueError("reasoning_effort must be one of off, none, low, medium, high")
+    reasoning = raw_reasoning or None
 
     prev_ids: list[Optional[str]] = [None] * count
     raw_list = body.get("previous_response_ids")
@@ -240,7 +246,7 @@ def validate_options(body: dict, count: int) -> tuple[str, list[Optional[str]]]:
             api = "auto"
     else:
         api = raw_api
-    return api, prev_ids
+    return api, prev_ids, reasoning
 
 
 def _handle_event(ev: Optional[dict], state: RunState) -> bool:
@@ -364,7 +370,8 @@ async def _read_error_body(response: httpx.Response) -> str:
 
 async def _run_responses(client: httpx.AsyncClient, endpoint: str, model: str, prompt: str,
                          max_tokens: int, state: RunState,
-                         previous_response_id: Optional[str] = None) -> None:
+                         previous_response_id: Optional[str] = None,
+                         reasoning_effort: Optional[str] = None) -> None:
     payload: dict = {
         "model": model,
         "input": prompt,
@@ -375,6 +382,8 @@ async def _run_responses(client: httpx.AsyncClient, endpoint: str, model: str, p
     }
     if previous_response_id:
         payload["previous_response_id"] = previous_response_id
+    if reasoning_effort:
+        payload["reasoning"] = {"effort": reasoning_effort}
     async with client.stream("POST", f"{endpoint}/responses", json=payload,
                              timeout=httpx.Timeout(30.0, read=60.0)) as response:
         if response.status_code >= 400:
@@ -385,20 +394,26 @@ async def _run_responses(client: httpx.AsyncClient, endpoint: str, model: str, p
 
 async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt: str,
                    max_tokens: int, state: RunState, api: str = "auto",
-                   previous_response_id: Optional[str] = None) -> None:
+                   previous_response_id: Optional[str] = None,
+                   reasoning_effort: Optional[str] = None) -> None:
     state.started = time.monotonic()
     try:
         if api == "responses" or previous_response_id:
-            await _run_responses(client, endpoint, model, prompt, max_tokens, state, previous_response_id)
+            await _run_responses(client, endpoint, model, prompt, max_tokens, state,
+                                 previous_response_id, reasoning_effort)
             return
         fallback = False
-        async with client.stream("POST", f"{endpoint}/chat/completions", json={
+        chat_payload: dict = {
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": max_tokens,
             "stream": True,
             "temperature": 0,
-        }, timeout=httpx.Timeout(30.0, read=60.0)) as response:
+        }
+        if reasoning_effort:
+            chat_payload["reasoning_effort"] = "none" if reasoning_effort == "off" else reasoning_effort
+        async with client.stream("POST", f"{endpoint}/chat/completions", json=chat_payload,
+                                 timeout=httpx.Timeout(30.0, read=60.0)) as response:
             if response.status_code in (404, 405) and api == "auto":
                 fallback = True
             elif response.status_code >= 400:
@@ -408,7 +423,8 @@ async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt:
                 await _stream_sse(response, state, _handle_event)
         if fallback:
             state.started = time.monotonic()
-            await _run_responses(client, endpoint, model, prompt, max_tokens, state, previous_response_id)
+            await _run_responses(client, endpoint, model, prompt, max_tokens, state,
+                                 previous_response_id, reasoning_effort)
     except httpx.HTTPError as e:
         state.error = str(e)[:300] or f"{type(e).__name__} while contacting the model"
     except Exception as e:  # malformed chunks must not escape the worker and abort other agents
@@ -451,7 +467,7 @@ async def run(body: dict) -> AsyncIterator[str]:
     """
     try:
         endpoint, model, prompts, max_tokens = validate(body)
-        api, prev_ids = validate_options(body, len(prompts))
+        api, prev_ids, reasoning_effort = validate_options(body, len(prompts))
     except ValueError as e:
         yield f"event: error\ndata: {json.dumps({'message': str(e)})}\n\n"
         return
@@ -477,7 +493,8 @@ async def run(body: dict) -> AsyncIterator[str]:
 
     async def worker(s: RunState) -> None:
         await _run_one(client, endpoint, model, s.prompt, max_tokens, s,
-                       api=api, previous_response_id=prev_ids[s.index])
+                       api=api, previous_response_id=prev_ids[s.index],
+                       reasoning_effort=reasoning_effort)
 
     async def produce() -> None:
         nonlocal client

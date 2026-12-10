@@ -144,14 +144,23 @@
             <label class="live-field">Agents (1–128)
               <input id="live-agents" type="number" min="1" max="128" value="8">
             </label>
-            <label class="live-field">API
-              <select id="live-api">
-                <option value="auto" selected>Auto (chat → responses)</option>
-                <option value="responses">Responses (/v1/responses)</option>
-                <option value="chat">Chat (/v1/chat/completions)</option>
+            <label class="live-field">Reasoning
+              <select id="live-reasoning" title="Reasoning / thinking effort sent to the model">
+                <option value="" selected>Default</option>
+                <option value="off">Off (no thinking)</option>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
               </select>
             </label>
           </div>
+          <label class="live-field">API
+            <select id="live-api">
+              <option value="auto" selected>Auto (chat → responses)</option>
+              <option value="responses">Responses (/v1/responses)</option>
+              <option value="chat">Chat (/v1/chat/completions)</option>
+            </select>
+          </label>
           <div class="live-controls">
             <button type="button" class="btn primary" id="btn-live-run">▶ Run agents</button>
             <button type="button" class="btn stop hidden" id="btn-live-stop">■ Stop</button>
