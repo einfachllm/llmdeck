@@ -36,12 +36,12 @@ TPS_SMOOTHING = 0.35  # weight of the newest sample; older speed keeps 65%
 
 
 def token_count(text: str) -> int:
-    """Approximate delta token count (BPE pieces for words/punctuation, ~4 chars otherwise)."""
+    """Approximate delta token count (BPE pieces for words/punctuation, ~5-6 chars per token)."""
     if not text:
         return 0
     pieces = 0
     for word in text.split():
-        pieces += 1 + len(word) // 4
+        pieces += 1 + max(0, len(word) - 1) // 6
     return pieces
 
 
@@ -85,6 +85,8 @@ class RunState:
         self._last_sample = (0.0, 0)
         self.chars = 0
         self.peak_tps: Optional[float] = None
+        self.response_id: Optional[str] = None
+        self.cached_tokens: Optional[int] = None
 
     def add(self, text: str, now: float, reasoning: bool = False) -> None:
         if not text:
@@ -125,15 +127,16 @@ class RunState:
         self.elapsed = now - self.started if self.started is not None else 0.0
         if not self.usage_tokens:
             self.usage_tokens = self.tokens
+        total_tokens = self.usage_tokens if self.usage_tokens is not None else self.tokens
         if self.error:
             self.tps = None
             self.ttft = None
-        elif self.tokens:
+        elif total_tokens:
             # Active generation window: first token to LAST token, not to [DONE]/usage, which arrive
             # afterwards and would drag the rate down (the 0.6 tok/s bug).
             end = self._last_token_at if self._last_token_at is not None else now
             span = max(end - self.first_token_at, 0.05) if self.first_token_at is not None else self.elapsed
-            self.tps = round(self.tokens / span, 1)
+            self.tps = round(total_tokens / span, 1)
         else:
             self.tps = 0.0
         self.finished = True
@@ -150,6 +153,8 @@ class RunState:
             "ttft": self.ttft,
             "prompt_tokens": self.prompt_tokens,
             "prompt_estimated": self.prompt_tokens_estimated,
+            "cached_tokens": self.cached_tokens,
+            "response_id": self.response_id,
             "finished": self.finished,
             "error": self.error,
             "elapsed": round(self.elapsed, 1),
@@ -164,6 +169,8 @@ def validate(body: dict) -> tuple[str, str, list[str], int]:
     endpoint = endpoint.rstrip("/")
     if "/chat/completions" in endpoint:
         endpoint = endpoint.split("/chat/completions")[0]
+    elif endpoint.endswith("/responses"):
+        endpoint = endpoint[:-len("/responses")]
     if endpoint.endswith("/v1"):
         pass
     elif endpoint.rstrip("/").endswith("/completions"):
@@ -195,6 +202,45 @@ def validate(body: dict) -> tuple[str, str, list[str], int]:
     if not 1 <= max_tokens <= MAX_TOKENS:
         raise ValueError(f"max_tokens must be between 1 and {MAX_TOKENS}")
     return endpoint, model, clean, max_tokens
+
+
+VALID_APIS = ("auto", "chat", "responses")
+
+
+def validate_options(body: dict, count: int) -> tuple[str, list[Optional[str]]]:
+    """Parse optional API mode ('auto' | 'chat' | 'responses') and per-agent previous_response_ids."""
+    raw_api = str(body.get("api") or "").strip().lower()
+    if raw_api and raw_api not in VALID_APIS:
+        raise ValueError(f"api must be one of {', '.join(VALID_APIS)}")
+
+    prev_ids: list[Optional[str]] = [None] * count
+    raw_list = body.get("previous_response_ids")
+    raw_one = body.get("previous_response_id")
+    if raw_list is not None:
+        if not isinstance(raw_list, list):
+            raise ValueError("previous_response_ids must be a list")
+        for i, item in enumerate(raw_list[:count]):
+            if item is None or str(item).strip() == "":
+                continue
+            val = str(item).strip()
+            if len(val) > 200 or "\n" in val or "\r" in val:
+                raise ValueError("Invalid previous_response_id")
+            prev_ids[i] = val
+    elif raw_one is not None and str(raw_one).strip():
+        val = str(raw_one).strip()
+        if len(val) > 200 or "\n" in val or "\r" in val:
+            raise ValueError("Invalid previous_response_id")
+        prev_ids = [val] * count
+
+    if not raw_api:
+        raw_ep = str(body.get("endpoint") or "").strip().rstrip("/")
+        if any(prev_ids) or raw_ep.endswith("/responses"):
+            api = "responses"
+        else:
+            api = "auto"
+    else:
+        api = raw_api
+    return api, prev_ids
 
 
 def _handle_event(ev: Optional[dict], state: RunState) -> bool:
@@ -230,10 +276,122 @@ def _handle_event(ev: Optional[dict], state: RunState) -> bool:
     return True
 
 
+def _handle_responses_event(ev: Optional[dict], state: RunState) -> bool:
+    """One parsed OpenAI Responses API SSE event -> False when done, True to keep reading."""
+    if ev is None:
+        return True
+    if not ev:  # [DONE]
+        return False
+    etype = ev.get("type")
+    if not isinstance(etype, str):
+        return True
+    now = time.monotonic()
+    if etype in ("response.created", "response.in_progress"):
+        resp = ev.get("response")
+        if isinstance(resp, dict) and isinstance(resp.get("id"), str) and resp["id"]:
+            state.response_id = resp["id"]
+        return True
+    if etype == "response.output_text.delta":
+        delta = ev.get("delta")
+        if isinstance(delta, str) and delta:
+            state.add(delta, now)
+        return True
+    if etype in ("response.reasoning_summary_text.delta", "response.reasoning_text.delta"):
+        delta = ev.get("delta")
+        if isinstance(delta, str) and delta:
+            state.add(delta, now, reasoning=True)
+        return True
+    if etype in ("response.completed", "response.incomplete"):
+        resp = ev.get("response")
+        if isinstance(resp, dict):
+            if isinstance(resp.get("id"), str) and resp["id"]:
+                state.response_id = resp["id"]
+            usage = resp.get("usage")
+            if isinstance(usage, dict):
+                out_tok = usage.get("output_tokens")
+                if isinstance(out_tok, (int, float)):
+                    state.usage_tokens = int(out_tok)
+                in_tok = usage.get("input_tokens")
+                if isinstance(in_tok, (int, float)):
+                    state.prompt_tokens = int(in_tok)
+                    state.prompt_tokens_estimated = False
+                details = usage.get("input_tokens_details")
+                if isinstance(details, dict):
+                    cached = details.get("cached_tokens")
+                    if isinstance(cached, (int, float)):
+                        state.cached_tokens = int(cached)
+        return False
+    if etype in ("response.failed", "error"):
+        err = ev.get("error") or (ev.get("response") or {}).get("error")
+        if isinstance(err, dict):
+            msg = err.get("message") or str(err)
+        else:
+            msg = str(err or ev.get("message") or "Responses API error")
+        state.error = msg[:300]
+        return False
+    return True
+
+
+async def _stream_sse(response: httpx.Response, state: RunState, handler) -> None:
+    """Read an SSE HTTP response with bounded line length and dispatch parsed data events."""
+    buf = b""
+    async for chunk in response.aiter_bytes():
+        while b"\n" in chunk:
+            part, chunk = chunk.split(b"\n", 1)
+            line = buf + part
+            buf = b""
+            if len(line) > MAX_SSE_LINE:
+                state.error = f"Response line too long (>{MAX_SSE_LINE} bytes)"
+                return
+            if not handler(parse_sse(line.decode("utf-8", errors="replace")), state):
+                return
+        if len(buf) + len(chunk) > MAX_SSE_LINE:
+            state.error = f"Response line too long (>{MAX_SSE_LINE} bytes)"
+            return
+        buf += chunk
+    if buf:
+        handler(parse_sse(buf.decode("utf-8", errors="replace")), state)
+
+
+async def _read_error_body(response: httpx.Response) -> str:
+    raw = b""
+    async for chunk in response.aiter_bytes():
+        raw += chunk[:300 - len(raw)]
+        if len(raw) >= 300:
+            break
+    return f"HTTP {response.status_code}: " + raw.decode("utf-8", errors="replace")
+
+
+async def _run_responses(client: httpx.AsyncClient, endpoint: str, model: str, prompt: str,
+                         max_tokens: int, state: RunState,
+                         previous_response_id: Optional[str] = None) -> None:
+    payload: dict = {
+        "model": model,
+        "input": prompt,
+        "max_output_tokens": max_tokens,
+        "stream": True,
+        "store": True,
+        "temperature": 0,
+    }
+    if previous_response_id:
+        payload["previous_response_id"] = previous_response_id
+    async with client.stream("POST", f"{endpoint}/responses", json=payload,
+                             timeout=httpx.Timeout(30.0, read=60.0)) as response:
+        if response.status_code >= 400:
+            state.error = await _read_error_body(response)
+            return
+        await _stream_sse(response, state, _handle_responses_event)
+
+
 async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt: str,
-                   max_tokens: int, state: RunState) -> None:
+                   max_tokens: int, state: RunState, api: str = "auto",
+                   previous_response_id: Optional[str] = None) -> None:
     state.started = time.monotonic()
     try:
+        if api == "responses" or previous_response_id:
+            await _run_responses(client, endpoint, model, prompt, max_tokens, state, previous_response_id)
+            return
+        fallback = False
         async with client.stream("POST", f"{endpoint}/chat/completions", json={
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
@@ -241,32 +399,16 @@ async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt:
             "stream": True,
             "temperature": 0,
         }, timeout=httpx.Timeout(30.0, read=60.0)) as response:
-            if response.status_code >= 400:
-                raw = b""
-                async for chunk in response.aiter_bytes():
-                    raw += chunk[:300 - len(raw)]
-                    if len(raw) >= 300:
-                        break
-                state.error = f"HTTP {response.status_code}: " + raw.decode("utf-8", errors="replace")
+            if response.status_code in (404, 405) and api == "auto":
+                fallback = True
+            elif response.status_code >= 400:
+                state.error = await _read_error_body(response)
                 return
-            # Bound line length ourselves: aiter_lines() would buffer an entire (possibly huge) line.
-            buf = b""
-            async for chunk in response.aiter_bytes():
-                while b"\n" in chunk:
-                    part, chunk = chunk.split(b"\n", 1)
-                    line = buf + part
-                    buf = b""
-                    if len(line) > MAX_SSE_LINE:
-                        state.error = f"Response line too long (>{MAX_SSE_LINE} bytes)"
-                        return
-                    if not _handle_event(parse_sse(line.decode("utf-8", errors="replace")), state):
-                        return
-                if len(buf) + len(chunk) > MAX_SSE_LINE:
-                    state.error = f"Response line too long (>{MAX_SSE_LINE} bytes)"
-                    return
-                buf += chunk
-            if buf:
-                _handle_event(parse_sse(buf.decode("utf-8", errors="replace")), state)
+            else:
+                await _stream_sse(response, state, _handle_event)
+        if fallback:
+            state.started = time.monotonic()
+            await _run_responses(client, endpoint, model, prompt, max_tokens, state, previous_response_id)
     except httpx.HTTPError as e:
         state.error = str(e)[:300] or f"{type(e).__name__} while contacting the model"
     except Exception as e:  # malformed chunks must not escape the worker and abort other agents
@@ -275,12 +417,22 @@ async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt:
         state.finish(time.monotonic())
 
 
-def _summary(rows: list[dict], started: float) -> dict:
-    """Aggregate counters across agents, including prefill and TTFT."""
+def _summary(rows: list[dict], started: float, states: Optional[list[RunState]] = None) -> dict:
+    """Aggregate counters across agents, including prefill, TTFT, and true wall-clock total tok/s."""
     ttfts = [r["ttft"] for r in rows if r.get("ttft") is not None]
+    total_tokens = sum(r["tokens"] for r in rows)
+    total_tps = round(sum(r["tps"] or 0 for r in rows), 1)
+    if states is not None:
+        firsts = [s.first_token_at for s in states if s.first_token_at is not None and not s.error]
+        lasts = [s._last_token_at for s in states if s._last_token_at is not None and not s.error]
+        if firsts and lasts and total_tokens > 0:
+            span = max(max(lasts) - min(firsts), 0.05)
+            total_tps = round(total_tokens / span, 1)
+        elif not firsts:
+            total_tps = 0.0
     return {
-        "tokens": sum(r["tokens"] for r in rows),
-        "total_tps": round(sum(r["tps"] or 0 for r in rows), 1),
+        "tokens": total_tokens,
+        "total_tps": total_tps,
         "prompt_tokens": sum(r["prompt_tokens"] or 0 for r in rows),
         "prompt_estimated": any(r.get("prompt_estimated") for r in rows),
         # Prefill tok/s = prompt tokens fed in before the first output, per agent; averaged.
@@ -299,6 +451,7 @@ async def run(body: dict) -> AsyncIterator[str]:
     """
     try:
         endpoint, model, prompts, max_tokens = validate(body)
+        api, prev_ids = validate_options(body, len(prompts))
     except ValueError as e:
         yield f"event: error\ndata: {json.dumps({'message': str(e)})}\n\n"
         return
@@ -317,13 +470,14 @@ async def run(body: dict) -> AsyncIterator[str]:
             row["elapsed"] = (round(s.elapsed, 1) if s.finished
                               else round(time.monotonic() - s.started, 1) if s.started else 0.0)
             rows.append(row)
-        emit("progress", {"prompts": rows, **_summary(rows, started)})
+        emit("progress", {"prompts": rows, **_summary(rows, started, states)})
 
     started = time.monotonic()
     client: Optional[httpx.AsyncClient] = None
 
     async def worker(s: RunState) -> None:
-        await _run_one(client, endpoint, model, s.prompt, max_tokens, s)
+        await _run_one(client, endpoint, model, s.prompt, max_tokens, s,
+                       api=api, previous_response_id=prev_ids[s.index])
 
     async def produce() -> None:
         nonlocal client
@@ -354,7 +508,7 @@ async def run(body: dict) -> AsyncIterator[str]:
                 row = s.snapshot()
                 row["elapsed"] = round(s.elapsed, 1)
                 done_rows.append(row)
-            emit("done", {"prompts": done_rows, **_summary(done_rows, started)})
+            emit("done", {"prompts": done_rows, **_summary(done_rows, started, states)})
             queue.put_nowait(None)  # end of stream
 
     producer = asyncio.create_task(produce())

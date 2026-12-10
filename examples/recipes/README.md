@@ -33,6 +33,7 @@ folder.
 | [`nemotron-3.5-super-vl.yaml`](nemotron-3.5-super-vl.yaml) | vLLM | Nemotron-3.5-Super-VL with a draft model for speculative decoding; model and drafter as two registered entries, each mounted with `{weights:Name}`. |
 | [`inkling-2-mini.yaml`](inkling-2-mini.yaml) | vLLM | Thinking Machines Inkling 2 Mini (26B MoE, multimodal) on a DGX Spark: vLLM nightly, DSpark speculative decoding, reasoning + tool parser, 262k window. |
 | [`qwen4-35b-a3b-sglang.yaml`](qwen4-35b-a3b-sglang.yaml) | SGLang | Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter: fp8 indexer, flashinfer linear-attention backends, DFLASH speculative decoding, reasoning + tool parsers. |
+| [`qwen4-35b-a3b-tortoise.yaml`](qwen4-35b-a3b-tortoise.yaml) | Custom (native) | Qwen4-35B-A3B-NVFP4 served natively by Tortoise (`qwen4-engine`) on DGX Spark (GB10): 262k context, 4 continuous-batching slots, OpenAI Responses API. |
 | [`hermes-agent-docker.yaml`](hermes-agent-docker.yaml) | - | A Hermes Agent gateway as an agent recipe: its own port and data volume, no model or GPU. |
 
 The four Qwen3.8-27B recipes (`qwen38-mtp`, `qwen38-dflash`, `qwen38-sglang`, `qwen38-tensorfold`) are

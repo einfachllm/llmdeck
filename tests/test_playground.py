@@ -491,3 +491,114 @@ def test_api_reports_endpoint_errors_as_prompt_errors(client, model_server, monk
 def test_live_route_is_registered(client):
     routes = [r for r in client.app.routes if getattr(r, "path", "") == "/api/live/run"]
     assert routes  # auth/CSRF are applied by the app's middleware for every unsafe method
+
+
+def test_responses_api_streaming_and_previous_response_id():
+    """Responses API streams reasoning + text, reports usage/cached_tokens, and forwards previous_response_id."""
+    seen: list[tuple[str, dict]] = []
+
+    class ResponsesOnlyModel(BaseHTTPRequestHandler):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(n) or b"{}")
+            seen.append((self.path, body))
+            if self.path.endswith("/chat/completions"):
+                self.send_response(404)
+                self.end_headers()
+                self.wfile.write(b"Not Found")
+                return
+            assert self.path.endswith("/responses")
+            assert body.get("stream") is True and body.get("store") is True
+            resp_id = f"resp_turn_{len(seen)}"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            events = [
+                ("response.created", {"type": "response.created", "response": {"id": resp_id, "status": "in_progress"}}),
+                ("response.reasoning_summary_text.delta", {"type": "response.reasoning_summary_text.delta", "delta": "thinking..."}),
+                ("response.output_text.delta", {"type": "response.output_text.delta", "delta": "Hello"}),
+                ("response.output_text.delta", {"type": "response.output_text.delta", "delta": " Tortoise"}),
+                ("response.completed", {
+                    "type": "response.completed",
+                    "response": {
+                        "id": resp_id,
+                        "status": "completed",
+                        "usage": {
+                            "input_tokens": 120,
+                            "input_tokens_details": {"cached_tokens": 96},
+                            "output_tokens": 4,
+                        },
+                    },
+                }),
+            ]
+            for name, payload in events:
+                self.wfile.write(f"event: {name}\ndata: {json.dumps(payload)}\n\n".encode())
+                self.wfile.flush()
+
+        def log_message(self, *args):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), ResponsesOnlyModel)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_address[1]
+
+    async def collect(body):
+        return "".join([e async for e in playground.run(body)])
+
+    try:
+        # 1. Auto mode falls back from /chat/completions 404 -> /responses
+        raw1 = asyncio.run(collect({
+            "endpoint": f"http://127.0.0.1:{port}/v1",
+            "model": "qwen4-35b-a3b-nvfp4",
+            "prompts": ["hi"],
+        }))
+        done1 = [p for e, p in sse_events(raw1) if e == "done"][0]
+        row1 = done1["prompts"][0]
+        assert row1["error"] is None
+        assert row1["output"] == "Hello Tortoise"
+        assert row1["reasoning"] == "thinking..."
+        assert row1["tokens"] == 4
+        assert row1["prompt_tokens"] == 120 and row1["prompt_estimated"] is False
+        assert row1["cached_tokens"] == 96
+        assert row1["response_id"] == "resp_turn_2"
+
+        # 2. Second turn with previous_response_ids goes straight to /responses with previous_response_id
+        seen.clear()
+        raw2 = asyncio.run(collect({
+            "endpoint": f"http://127.0.0.1:{port}/v1",
+            "model": "qwen4-35b-a3b-nvfp4",
+            "prompts": ["follow-up 1", "follow-up 2"],
+            "previous_response_ids": ["resp_prev_a", "resp_prev_b"],
+        }))
+        done2 = [p for e, p in sse_events(raw2) if e == "done"][0]
+        assert all(p["error"] is None for p in done2["prompts"])
+        assert len(seen) == 2
+        assert all(path.endswith("/responses") for path, _ in seen)
+        assert {b.get("previous_response_id") for _, b in seen} == {"resp_prev_a", "resp_prev_b"}
+    finally:
+        srv.shutdown()
+
+
+def test_final_tps_uses_usage_tokens_and_wall_clock_total():
+    """Final per-agent tps uses authoritative usage tokens, and queued waves are not double-counted."""
+    s1 = playground.RunState(0, "p1")
+    s1.started = 100.0
+    s1.add("entanglement " * 20, 100.1)
+    s1.add("entanglement " * 20, 102.1)  # 2.0s decode window, inflated estimate > 40
+    s1.usage_tokens = 40
+    s1.finish(102.2)
+    assert s1.tps == 20.0  # 40 authoritative tokens / 2.0s, NOT inflated estimate / 2.0s
+
+    # Wave 2 runs *after* wave 1 finishes (102.1s -> 104.1s): total wall-clock decode span is 4.0s.
+    s2 = playground.RunState(1, "p2")
+    s2.started = 100.0
+    s2.add("entanglement " * 20, 102.1)
+    s2.add("entanglement " * 20, 104.1)
+    s2.usage_tokens = 40
+    s2.finish(104.2)
+    assert s2.tps == 20.0
+
+    rows = [s1.snapshot(), s2.snapshot()]
+    summary = playground._summary(rows, 100.0, [s1, s2])
+    assert summary["tokens"] == 80
+    assert summary["total_tps"] == 20.0  # 80 tokens / 4.0s, NOT 20 + 20 = 40.0!

@@ -1,0 +1,18 @@
+# Compact recipe file (LLMDeck): paste into + Add recipe.
+# Qwen4-35B-A3B-NVFP4 served natively by Tortoise (qwen4-engine) on NVIDIA DGX Spark (GB10, sm_121).
+# Install the binary into PATH (e.g. ~/.local/bin/qwen4-engine via Tortoise's install.sh) or replace
+# `qwen4-engine` below with the full path to target/release/qwen4-engine.
+# Register Qwen4-35B-A3B-NVFP4 in the Weights tab (or "Search hosts" after downloading into ~/models).
+name: qwen4-35b-a3b-tortoise
+description: Qwen4-35B-A3B-NVFP4 via native Tortoise (qwen4-engine) Responses API
+framework: process-custom
+weights: Qwen4-35B-A3B-NVFP4
+command: qwen4-engine --model-dir {model} --host {bind_host} --port {port}
+args: |-
+  --max-context 262144
+  --max-slots 4
+host_port: 8089
+health_path: /health
+est_memory_gb: 42
+tags: qwen4,tortoise,nvfp4,native
+color: teal
