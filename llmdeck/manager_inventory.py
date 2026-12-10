@@ -135,6 +135,7 @@ class InventoryMixin:
                     w = self.db.get_weight(wid)
                     checks.append({**await self.check_weight(wid, hid), "name": w["name"] if w else str(wid)})
                 out["weights_all"] = checks
+                # One representative check for the simple display: the first problem, else the first.
                 out["weights"] = next((c for c in checks if c["state"] != "present"), checks[0])
             if repo:
                 try:
@@ -147,21 +148,25 @@ class InventoryMixin:
         return list(await asyncio.gather(*(one(h) for h in host_ids)))
 
     async def models_overview(self) -> dict[str, Any]:
-        """Models referenced by model recipes that are not on registered weights."""
+        """Models referenced by model recipes that are not on registered weights: which recipes use each,
+        and whether each of their hosts has the weights locally (Hugging Face cache, a mounted host path,
+        or a model dir)."""
         groups: dict[str, dict[str, Any]] = {}
         for r in self.db.list_recipes():
             if r.get("kind", "model") != "model" or not (r.get("model") or "").strip():
                 continue
             if weights_ids_of(r) and uses_weights(r):
-                continue
+                continue  # on registered weights: the registry above it has their per-host paths
             target = resolve_model_target(r["model"], r.get("volumes", ""))
             ref = target["reference"]
             g = groups.setdefault(ref, {"model": ref, "kind": target["kind"], "target": target,
                                          "recipes": [], "host_ids": set()})
             g["recipes"].append({"id": r["id"], "name": r["name"], "host_id": r["host_id"]})
             g["host_ids"].add(r["host_id"])
+            # Can move onto a registry entry (adopt_weights) when every recipe mounts the folder itself.
             g["adoptable"] = g.get("adoptable", True) and model_mount(r["model"], r.get("volumes", "")) is not None
 
+        # Build per-host item lists: one resolved target per distinct reference on that host.
         by_host: dict[int, set[str]] = {}
         for ref, g in groups.items():
             for hid in g["host_ids"]:
@@ -189,14 +194,15 @@ class InventoryMixin:
                     hosts.append({"host_id": hid, "state": "present", "error": None, "location": d.get("location")})
                 else:
                     hosts.append({"host_id": hid, "state": "missing", "error": None, "location": d.get("expected")})
-            g.pop("target")
+            g.pop("target")  # don't serialise the internal target dict
             models.append({**g, "hosts": hosts})
         return {"models": models}
 
     # ---- weights -------------------------------------------------------
 
     def _weights_for(self, recipe: dict, host_id: int) -> list[dict[str, Any]]:
-        """The recipe's selected weights entries in order, each with its path on this host."""
+        """The recipe's selected weights entries in order, each with its path on this host (empty when
+        it is not there): the first fills {weights}, the rest are matched by name for {weights:Name}."""
         out: list[dict[str, Any]] = []
         for wid in weights_ids_of(recipe):
             w = self.db.get_weight(wid)
@@ -205,7 +211,8 @@ class InventoryMixin:
         return out
 
     def _payload(self, recipe: dict) -> dict:
-        """What an executor gets: the recipe with its weights placeholders filled in for its host."""
+        """What an executor gets: the recipe with its weights placeholders filled in for its host
+        (older agents need nothing new for this, they only see the resolved paths)."""
         return agent_payload_recipe(fill_weights(recipe, self._weights_for(recipe, recipe["host_id"])))
 
     async def _check_paths(self, host_id: int, paths: list[str]) -> tuple[dict[str, dict], Optional[str]]:
@@ -218,7 +225,8 @@ class InventoryMixin:
         return {d["reference"]: d for d in res}, None
 
     async def check_weight(self, weight_id: int, host_id: int) -> dict[str, Any]:
-        """Whether a weights entry is usable on a host: unset, present, missing, or unknown."""
+        """Whether a weights entry is usable on a host: "unset" (no path there), "present", "missing" or
+        "unknown" (the host could not be asked)."""
         path = self.db.weight_path(weight_id, host_id)
         if not path:
             return {"host_id": host_id, "state": "unset", "path": None, "location": None, "error": None}
@@ -250,8 +258,7 @@ class InventoryMixin:
                 found, err = results[h["id"]]
                 d = found.get(path) if path else None
                 state = "unset" if not path else "unknown" if d is None else "present" if d["present"] else "missing"
-                cells.append({"host_id": h["id"], "state": state, "path": path,
-                              "error": err if state == "unknown" else None,
+                cells.append({"host_id": h["id"], "state": state, "path": path, "error": err if state == "unknown" else None,
                               "location": (d.get("location") or d.get("expected")) if d else None,
                               "size_gb": d.get("size_gb") if (d and d.get("present")) else None})
             out.append({"id": w["id"], "name": w["name"], "source": w["source"], "recipe_ids": w["recipe_ids"],
@@ -259,7 +266,9 @@ class InventoryMixin:
         return {"weights": out}
 
     async def discover_weights(self) -> dict[str, Any]:
-        """Ask every host for the model folders in its model dirs and match them to registered weights."""
+        """Ask every host for the model folders in its model dirs. Returns, per host, what it found;
+        suggestions (a registered entry without a path on a host, and a folder there with the same name
+        as the entry's folder elsewhere, its name or its source repo); and found folders nobody registered."""
         hosts = self.db.list_hosts()
         weights = self.db.list_weights()
 
@@ -288,12 +297,15 @@ class InventoryMixin:
                 if match:
                     suggestions.append({"weight_id": w["id"], "name": w["name"], "host_id": hid,
                                         "path": match["path"], "size_gb": match.get("size_gb")})
+        # Found folders matching a suggestion are not "unregistered" news as well.
         suggested = {(s["host_id"], s["path"]) for s in suggestions}
         unregistered = [f for f in unregistered if (f["host_id"], f["path"]) not in suggested]
         return {"hosts": out_hosts, "suggestions": suggestions, "unregistered": unregistered}
 
     def adopt_weights(self, recipe_ids: list[int], name: Optional[str] = None) -> dict[str, Any]:
-        """Move recipes whose model is a volume mount of its own onto a registry entry."""
+        """Move recipes whose model is a volume mount of its own onto a registry entry: the mount's host
+        side becomes {weights}, and its path is stored for the recipe's host. Recipes mounting the same
+        folder name share one entry (found by name, created when missing)."""
         recipes = [self._get(rid) for rid in recipe_ids]
         mounts = {}
         for r in recipes:

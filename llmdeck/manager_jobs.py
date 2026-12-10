@@ -18,7 +18,9 @@ class JobsMixin:
 
     def _new_job(self, kind: str, title: str, items: list[dict[str, Any]], runner=None, whole=None,
                  spec: Optional[dict[str, Any]] = None) -> dict[str, Any]:
-        """A background job: runner(item) for every item at once, or whole(items) deciding the order itself."""
+        """A background job: runner(item) for every item at once, or whole(items) deciding the order itself.
+        Errors end up on their item; the job always finishes. spec holds what resume_jobs() needs to
+        pick the job up after a hub restart (targets, weight id, sources, hub url)."""
         job = {"id": secrets.token_hex(4), "kind": kind, "title": title, "done": False, "items": items,
                "created": datetime.now().astimezone().isoformat(timespec="seconds"), "spec": spec or {}}
         self.jobs[job["id"]] = job
@@ -36,7 +38,7 @@ class JobsMixin:
                 cancelled = True  # hub shutdown: the job stays unfinished so resume_jobs() picks it up
                 self._persist(job)
                 raise
-            except Exception as e:
+            except Exception as e:  # a failing whole() must not leave the job hanging or the task unretrieved
                 log.exception("job %s failed", job["id"])
                 for i in items:
                     if i["state"] in ("waiting", "running"):
@@ -64,7 +66,7 @@ class JobsMixin:
         while len(self.jobs) > 20:
             oldest_done = next((jid for jid, j in self.jobs.items() if j["done"]), None)
             if oldest_done is None:
-                break
+                break  # more than 20 running: let them grow instead of losing track of one
             del self.jobs[oldest_done]
             self.db.delete_job(oldest_done)
 
@@ -73,7 +75,7 @@ class JobsMixin:
             await coro_fn(item)
         except ActionError as e:
             item["state"], item["message"] = "failed", e.message
-        except Exception as e:
+        except Exception as e:  # keep the other items going
             log.exception("job %s: %s failed", job["id"], item.get("name") or item.get("host_id"))
             item["state"], item["message"] = "failed", f"{type(e).__name__}: {e}"
         finally:
@@ -81,7 +83,9 @@ class JobsMixin:
 
     async def _follow(self, ex, task: dict[str, Any], item: dict[str, Any], prefix: str = "",
                       job: Optional[dict[str, Any]] = None, restart=None) -> dict[str, Any]:
-        """Ask the host how its transfer goes until it is done; its progress goes onto the item."""
+        """Ask the host how its transfer goes until it is done; its progress goes onto the item.
+        restart (an async callable returning a fresh task) is used when the agent lost the task in
+        its own restart (404): the transfer starts again there - copies resume from their .part."""
         item["state"] = "running"
         item["task_id"] = task["id"]
         if job is not None:
@@ -106,7 +110,7 @@ class JobsMixin:
                         self._persist(job)
                     last_progress, last_change = task.get("progress"), time.monotonic()
                     continue
-                lost += 1
+                lost += 1  # the host is busy or the network hiccups: the transfer goes on there
                 item["progress"] = f"{prefix}no answer from the host ({lost}×), still waiting"
                 if lost * self.transfer_poll > 600:
                     raise ActionError(f"No answer from the host for 10 minutes: {e.message}", 502)
@@ -122,13 +126,16 @@ class JobsMixin:
 
     def _host_items(self, host_ids: list[int]) -> list[dict[str, Any]]:
         for hid in host_ids:
-            self.executor_for(hid)
+            self.executor_for(hid)  # 404 for unknown hosts before anything starts
         return [{"host_id": hid, "name": "", "state": "waiting", "message": "", "progress": ""}
                 for hid in dict.fromkeys(host_ids)]
 
     def start_transfer_job(self, kind: str, target: str, host_ids: list[int], name: str = "",
                            weight_id: Optional[int] = None, once: bool = False, hub_url: str = "") -> dict[str, Any]:
-        """Pull an image ("pull") or download Hugging Face weights ("download") on several hosts at once."""
+        """Pull an image ("pull") or download Hugging Face weights ("download") on several hosts at once.
+        Each host runs its transfer itself; the hub only follows it. A finished download is registered in
+        the Weights tab (entry weight_id, or one found / created by name). With `once`, only the first host
+        downloads and the others copy from it over the local network (see start_copy_job)."""
         items = self._host_items(host_ids)
         state: dict[str, Any] = {"weight_id": weight_id}
         for i in items:
@@ -180,7 +187,10 @@ class JobsMixin:
     # ---- copying weights between hosts ---------------------------------------------------------
 
     def start_copy_job(self, weight_id: int, host_ids: list[int], hub_url: str = "") -> dict[str, Any]:
-        """Copy registered weights to these hosts over the local network, host to host, SHA-256 checked."""
+        """Copy registered weights to these hosts over the local network, straight from host to host (the
+        hub only arranges it). Like a snowball: every host that has them serves one copy at a time, and
+        each finished host becomes a source too - 5 machines are done in 3 rounds. Files are checked
+        with SHA-256; files a host has already are skipped."""
         w = self.db.get_weight(weight_id)
         if not w:
             raise ActionError("Weights not found", 404)
@@ -197,11 +207,11 @@ class JobsMixin:
     async def _distribute(self, job: dict[str, Any], weight_id: int, items: list[dict[str, Any]],
                           sources: Optional[list[int]], hub_url: str) -> None:
         w = self.db.get_weight(weight_id)
-        if sources is None:
+        if sources is None:  # every host whose path exists (asked, not just registered)
             checks = await asyncio.gather(*(self.check_weight(weight_id, hid) for hid in w["locations"]))
             sources = [c["host_id"] for c in checks if c["state"] == "present"]
         spec = job.setdefault("spec", {})
-        spec["sources"] = list(sources)
+        spec["sources"] = list(sources)  # resume_jobs() continues the snowball from here
         spec["weight_id"] = weight_id
         self._persist(job)
         targets = []
@@ -230,7 +240,7 @@ class JobsMixin:
                 if not item.get("source_failed"):
                     free.append(src)
                 if item["state"] == "ok":
-                    free.append(item["host_id"])
+                    free.append(item["host_id"])  # the snowball: it can serve the next one
                 self._persist(job)
             if not free and pending and not running:
                 for item in pending:
@@ -239,17 +249,23 @@ class JobsMixin:
                 break
 
     async def _links_as_files(self, ex) -> bool:
-        """Whether a copy target needs symlinks served as ordinary files."""
+        """Whether a copy target needs symlinks served as ordinary files: agents from before 0.3.0
+        cannot recreate links and do not advertise `copy_links` in their info. A local target is this
+        (current) code; when the info cannot be read, be conservative and send files (every target
+        understands those)."""
         if isinstance(ex, LocalExecutor):
             return False
         try:
-            info = await ex.info()
+            info = await ex.info()  # RemoteExecutor.info has a short connect/read timeout
         except ActionError:
             return True
         return not info.get("copy_links", False)
 
     async def _guard_copy_target(self, host_id: int, name: str) -> None:
-        """Refuse a copy into a folder that a running model on the target host mounts."""
+        """Refuse a copy into a folder that a running model on the target host mounts: replacing
+        files under a loading server can crash it. Checked: the recipe's {weights} path, its volume
+        host paths, and a native recipe's model path. An ancestor mount like ~/models cannot be seen
+        from here - the target's model dir is its own setting (rest limitation)."""
         recipes = [r for r in self.db.list_recipes() if r["host_id"] == host_id]
         if not recipes:
             return
@@ -290,6 +306,8 @@ class JobsMixin:
             raise
 
         async def restart():
+            # A fresh share (the old ticket may have expired); if the agent's copy is still running,
+            # its start_copy dedups by target folder and hands that task back.
             again = await self.executor_for(src).create_share(path, links_as_files=links_as_files)
             return await ex.start_transfer("copy", url, name, {"id": again["id"], "ticket": again["ticket"]})
 
@@ -299,19 +317,21 @@ class JobsMixin:
         item["state"] = "ok"
 
     def start_restart_job(self, recipe_ids: list[int], source: str = "user", title: str = "") -> dict[str, Any]:
-        """Restart these recipes in the background: hosts in parallel, one after another on the same host."""
+        """Restart these recipes in the background: hosts in parallel, one after another on the same host.
+        Returns the job; GET it again (jobs[id]) to follow its progress."""
         items = []
         for rid in dict.fromkeys(recipe_ids):
             r = self._get(rid)
             items.append({"recipe_id": rid, "name": r["name"], "host_id": r["host_id"], "state": "waiting",
                           "message": "", "progress": ""})
+
         return self._new_job("restart", title or "Restart", items, self._restart_runner(source),
                              spec={"source": source})
 
     def _restart_runner(self, source: str):
         async def runner(item: dict[str, Any]) -> None:
             async def run(recipe: dict) -> str:
-                item["state"] = "running"
+                item["state"] = "running"  # "waiting" until this host's lock is free
                 return await self._restart(recipe, source, force=False)
 
             item["message"] = await self._locked_recipe(item["recipe_id"], run, "restart")
@@ -326,6 +346,8 @@ class JobsMixin:
         return self._pull_job_for(recipe_id)
 
     def _pull_job_for(self, recipe_id: int, recipe: Optional[dict] = None) -> Optional[dict[str, Any]]:
+        """With recipe: a cancelled job only if it still pulls that recipe's image on its host (edited after
+        a stop: the old pull finishes on its own, and a new start pulls what the recipe now names)."""
         for j in self.jobs.values():
             if j["kind"] != "pull_start" or j["done"]:
                 continue
@@ -341,7 +363,9 @@ class JobsMixin:
 
     def _cancel_pull_jobs(self, source: str, reason: str, recipe_id: Optional[int] = None,
                           host_id: Optional[int] = None, except_recipe: Optional[int] = None) -> str:
-        """Cancel the start / switch pending pull jobs would do when their pull is done."""
+        """Cancel the start / switch pending pull jobs would do when their pull is done (the pull itself goes
+        on - an image on the host does no harm): for one recipe, or every recipe on a host (None: all hosts).
+        Returns what was cancelled, for the caller's message ("" if nothing)."""
         done = []
         for rid, markers in self._preparing.items():
             if rid == except_recipe or (recipe_id is not None and rid != recipe_id):
@@ -368,7 +392,8 @@ class JobsMixin:
         return "; ".join(done)
 
     async def _missing_image(self, recipe: dict) -> Optional[str]:
-        """The recipe's Docker image if its host certainly lacks it."""
+        """The recipe's Docker image if its host certainly lacks it ("unknown", e.g. host offline: None,
+        and the normal start reports what is wrong)."""
         image = (recipe.get("image") or "").strip()
         if not self.pull_first or recipe.get("runtime", "docker") != "docker" or not image:
             return None
@@ -378,16 +403,20 @@ class JobsMixin:
     async def _pull_first(self, recipe_id: int, action: str, source: str, force: bool,
                           drop_caches: bool = True) -> Optional[str]:
         """Before a start / switch whose image is not on the host: pull it as a background job and do the
-        start / switch when it is done."""
+        start / switch when it is done. Returns the message for the caller, or None to go on as usual.
+
+        A pull inside the start request (`docker run` pulling on its own) showed nothing while it ran, wrote
+        nothing to the activity log until it ended, and the dashboard lost track of it when the phone went to
+        sleep or the network dropped - and a switch stopped the running models before a long pull."""
         recipe = self._get(recipe_id)
         verb = "starts" if action == "start" else "switches over"
         wanted = {"source": source, "force": force, "action": action, "drop_caches": drop_caches}
 
         def still_pulling(job: dict[str, Any]) -> str:
             spec = job["spec"]
-            if spec.get("cancelled"):
+            if spec.get("cancelled"):  # stopped meanwhile, now wanted again: the pull goes on anyway
                 spec.update(wanted, cancelled=None)
-            elif action == "switch" and spec.get("action") != "switch":
+            elif action == "switch" and spec.get("action") != "switch":  # a pending start becomes the switch
                 spec.update(action="switch", source=source, drop_caches=drop_caches)
             self._persist(job)
             return f"Still pulling {spec['target']} for {recipe['name']}: it {verb} when the pull is done"
@@ -395,7 +424,7 @@ class JobsMixin:
         if job := self._pull_job_for(recipe_id, recipe):
             return still_pulling(job)
         if action == "switch" and recipe.get("kind") == "agent":
-            return None
+            return None  # refused by the switch itself
         marker: dict[str, Any] = {"host_id": recipe["host_id"], "cancelled": None}
         self._preparing.setdefault(recipe_id, []).append(marker)
         try:
@@ -403,13 +432,14 @@ class JobsMixin:
             if not image:
                 return None
             if action == "start":
+                # The cheap checks first: no 30 GB pull for a start that is refused anyway (port, memory, weights).
                 async with self.host_lock(recipe["host_id"]):
                     if (early := await self._preflight(self._get(recipe_id), source, force, action)) is not None:
                         return early
-            if marker["cancelled"]:
+            if marker["cancelled"]:  # stopped while the checks above ran: no pull job, nothing starts
                 return f"{recipe['name']} was not {'started' if action == 'start' else 'switched to'}: " \
                        f"{marker['cancelled']}"
-            if job := self._pull_job_for(recipe_id, recipe):
+            if job := self._pull_job_for(recipe_id, recipe):  # a second request got here during the awaits
                 return still_pulling(job)
         finally:
             markers = self._preparing.get(recipe_id, [])
@@ -434,13 +464,15 @@ class JobsMixin:
                f"when it is done"
 
     def _pull_start_runner(self, job: dict[str, Any]):
-        """Pull the image, then start / switch. Both ends are written to the activity log."""
+        """Pull the image (followed like any pull: progress, stall detection, picked up again after a hub
+        restart), then start / switch. Both ends are written to the activity log."""
         spec = job.setdefault("spec", {})
         pull = self._transfer_runner(job)
 
         async def runner(item: dict[str, Any]) -> None:
             recipe = self._get(item["recipe_id"])
             target, host = self._target(recipe), self._host_name(item["host_id"])
+            # Read when used: a stop / switch meanwhile cancels the follow-up, a start again revives it.
             source, action = spec.get("source", "user"), spec.get("action", "start")
             if not item.get("pulled"):
                 try:
@@ -464,6 +496,8 @@ class JobsMixin:
             item["progress"] = f"image pulled - {'starting' if action == 'start' else 'switching to'} {recipe['name']}"
             self._persist(job)
             if action == "switch":
+                # Picked up again after a hub restart, the switch may have happened already: then stopping
+                # the other models again would only undo what ran since.
                 if (await self._statuses([recipe]))[recipe["id"]]["status"] in RUNNING_STATES:
                     item["message"], item["state"] = f"{recipe['name']} is already running", "ok"
                     return
@@ -478,7 +512,10 @@ class JobsMixin:
     # ---- picking jobs up after a hub restart ------------------------------------------------------
 
     def resume_jobs(self) -> None:
-        """Load the persisted jobs and continue the unfinished ones."""
+        """Load the persisted jobs and continue the unfinished ones. The agents kept their transfers
+        running across the hub's restart; a transfer the agent lost in its own restart is started
+        again there (copies resume from their .part files). No exactly-once guarantee: an item may
+        run twice, which for pulls / downloads / copies means 'skip what is already there'."""
         for job in self.db.load_jobs():
             self.jobs[job["id"]] = job
             if not job.get("done"):
@@ -502,6 +539,7 @@ class JobsMixin:
                 runner = self._pull_start_runner(job)
                 await asyncio.gather(*(self._guarded(job, i, runner) for i in unfinished))
             elif spec.get("once"):
+                # download once, then copy: finish the download first, then distribute to the rest
                 first = items[0]
                 if first["state"] in ("waiting", "running"):
                     await self._guarded(job, first, self._transfer_runner(job))
@@ -516,7 +554,7 @@ class JobsMixin:
                 runner = self._transfer_runner(job)
                 await asyncio.gather(*(self._guarded(job, i, runner) for i in unfinished))
         except asyncio.CancelledError:
-            cancelled = True
+            cancelled = True  # hub shutdown again: stay unfinished for the next resume_jobs()
             self._persist(job)
             raise
         except Exception as e:
@@ -534,7 +572,8 @@ class JobsMixin:
                 self._persist(job)
 
     def _transfer_runner(self, job: dict[str, Any]):
-        """Resume one pull / download item."""
+        """Resume one pull / download item: follow the agent's task again when it is still there
+        (task_id), start it again when the agent lost it (404) - the download skips files it has."""
         spec = job.get("spec") or {}
         state = {"weight_id": spec.get("weight_id")}
 
@@ -564,7 +603,9 @@ class JobsMixin:
         return runner
 
     async def _resume_copy(self, job: dict[str, Any], unfinished: list[dict[str, Any]]) -> None:
-        """Continue the snowball for an unfinished copy job."""
+        """Continue the snowball: hosts that finished (plus the persisted sources) serve again, the
+        unfinished targets are reassigned. A copy still running on its agent is followed again -
+        start_copy there dedups by target folder and hands the running task back."""
         spec = job.get("spec") or {}
         sources = list(spec.get("sources") or [])
         sources += [i["host_id"] for i in job["items"] if i["state"] == "ok"]
