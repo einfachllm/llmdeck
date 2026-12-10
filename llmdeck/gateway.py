@@ -104,6 +104,14 @@ class Gateway:
                 await asyncio.sleep(self.idle_timeout)
                 if self.inflight.get(recipe_id) or recipe_id not in self._autoloaded or recipe_id in self._evicting:
                     return
+                # _autoloaded is only a hint: the model may have been stopped and started again from the
+                # dashboard or a schedule since. Only unload what the gateway itself started last.
+                if self.db.last_start_source(recipe_id) != "gateway":
+                    self._autoloaded.discard(recipe_id)
+                    return
+                # Past this point the stop must not be cancelled half-way (e.g. by _cancel_idle in _load).
+                if self._idle_timers.get(recipe_id) is asyncio.current_task():
+                    self._idle_timers.pop(recipe_id, None)
                 self._evicting.add(recipe_id)
                 try:
                     await self.manager.stop(recipe_id, "gateway:idle")

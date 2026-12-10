@@ -280,6 +280,7 @@ def test_idle_timeout_unloads_autoloaded_model(client, engine, fake_docker, monk
 
     async def fake_switch(recipe_id, source="user", drop_caches=True):
         fake_docker.containers[created["container_name"]]["state"] = "running"
+        gw.db.add_event(source, "switch", True, "started", recipe_id)
         return "ok"
 
     async def fake_stop(recipe_id, source="user"):
@@ -299,6 +300,48 @@ def test_idle_timeout_unloads_autoloaded_model(client, engine, fake_docker, monk
         assert created["id"] in gw._autoloaded
         await asyncio.sleep(0.12)
         assert stopped == [(created["id"], "gateway:idle")]
+        assert created["id"] not in gw._autoloaded
+
+    asyncio.run(run())
+
+
+def test_idle_timeout_spares_model_restarted_by_user(client, engine, fake_docker, monkeypatch):
+    """Auto-loaded, then stopped and started again from the dashboard: no longer the gateway's to unload."""
+    import asyncio
+    created, _ = engine
+    gw = client.app.state.gateway
+    gw.autoload = True
+    gw.idle_timeout = 0.05
+    fake_docker.containers[created["container_name"]]["state"] = "exited"
+    stopped = []
+
+    async def fake_switch(recipe_id, source="user", drop_caches=True):
+        fake_docker.containers[created["container_name"]]["state"] = "running"
+        gw.db.add_event(source, "switch", True, "started", recipe_id)
+        return "ok"
+
+    async def fake_stop(recipe_id, source="user"):
+        stopped.append((recipe_id, source))
+        return "stopped"
+
+    monkeypatch.setattr(gw.manager, "switch", fake_switch)
+    monkeypatch.setattr(gw.manager, "stop", fake_stop)
+
+    async def request():
+        resp = await gw.handle("POST", "chat/completions", "", {"content-type": "application/json"},
+                               b'{"model":"qwen3-8b","messages":[]}')
+        assert resp.status_code == 200
+        async for _ in resp.body_iterator:
+            pass
+
+    async def run():
+        await request()
+        assert created["id"] in gw._autoloaded
+        gw._cancel_idle(created["id"])
+        gw.db.add_event("user:admin", "start", True, "started", created["id"])  # stop + start in the dashboard
+        await request()
+        await asyncio.sleep(0.12)
+        assert stopped == []
         assert created["id"] not in gw._autoloaded
 
     asyncio.run(run())

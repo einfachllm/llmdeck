@@ -946,6 +946,12 @@ class Database:
             return self._query("SELECT * FROM events WHERE source = ? ORDER BY id DESC LIMIT ?", (source, limit))
         return self._query("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,))
 
+    def last_start_source(self, recipe_id: int) -> Optional[str]:
+        """Source of the latest successful start / switch / restart of a recipe ("gateway", "user:...", ...)."""
+        rows = self._query("SELECT source FROM events WHERE recipe_id = ? AND ok = 1 "
+                           "AND action IN ('start', 'switch', 'restart') ORDER BY id DESC LIMIT 1", (recipe_id,))
+        return rows[0]["source"] if rows else None
+
     def clear_events(self) -> None:
         self._execute("DELETE FROM events")
 
