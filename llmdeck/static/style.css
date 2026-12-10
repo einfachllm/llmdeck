@@ -1297,12 +1297,11 @@ main { max-width: 1240px; padding: 24px; }
 .live-card.error .live-card-speed { color: var(--red); }
 .live-prompt { font-size: 12.5px; color: var(--text); word-break: break-word;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.live-output { flex: 1; min-height: 60px; max-height: 130px; overflow: auto; margin: 0; white-space: pre-wrap;
-  word-break: break-word; color: var(--muted); background: var(--bg); border: 1px solid var(--border);
+.live-output { flex: 1; min-height: 110px; max-height: 220px; overflow: auto; margin: 0; white-space: pre-wrap;
+  word-break: break-word; color: var(--text); background: var(--bg); border: 1px solid var(--border);
   border-radius: 5px; padding: 8px 9px; font-size: 11.5px; line-height: 1.5; }
-.live-thinking { max-height: 100px; overflow: auto; margin: 0; white-space: pre-wrap; word-break: break-word;
-  color: var(--muted); font-style: italic; background: transparent; border-left: 2px solid var(--border-strong);
-  border-radius: 0; padding: 4px 8px; font-size: 11px; line-height: 1.45; opacity: .8; }
+.live-thinking { display: block; color: var(--muted); font-style: italic;
+  border-left: 2px solid var(--border-strong); padding-left: 8px; font-size: 11px; line-height: 1.45; opacity: .78; }
 .live-card.done .live-output { color: var(--text); }
 .live-error { color: var(--red); }
 .live-card-foot { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between;

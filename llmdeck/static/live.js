@@ -8,7 +8,7 @@ const LIVE_EXAMPLES = [
   "What is the capital of France?",
   "List three uses of a local LLM, briefly.",
 ];
-const live = { rows: [], running: false, controller: null, history: [], selected: "", showThinking: false, api: "auto", chainTurns: false, responseIds: [] };
+const live = { rows: [], running: false, controller: null, history: [], selected: "", showThinking: true, api: "auto", chainTurns: false, responseIds: [] };
 
 const LIVE_MODELS = () => state.recipes.filter((r) => kindOf(r) === "model" && r.status === "ready");
 
@@ -51,12 +51,16 @@ function liveRow(row) {
   const ptok = row.prompt_tokens != null ? `${row.prompt_estimated ? "~" : ""}${row.prompt_tokens}` : "…";
   const cached = row.cached_tokens ? `<span>cached ${row.cached_tokens}</span>` : "";
   const rid = row.response_id ? `<span title="response_id: ${esc(row.response_id)}">${esc(row.response_id.slice(0, 14))}</span>` : "";
+  const thinking = live.showThinking && row.reasoning
+    ? `<span class="live-thinking" title="The model's reasoning tokens">${esc(row.reasoning)}</span>${row.output ? "\n\n" : ""}`
+    : "";
+  const answer = row.output ? esc(row.output) : (!thinking && !row.error ? "…" : "");
+  const err = row.error ? `${thinking || answer ? "\n" : ""}<span class="live-error">${esc(row.error)}</span>` : "";
   return `<article class="live-card ${state}" data-live-row="${row.index}">
     <div class="live-card-head"><span class="live-card-num mono">AGENT ${String(n).padStart(3, "0")}</span>
       <span class="live-card-speed mono">${tps}<small> tok/s</small></span></div>
     <div class="live-prompt" title="${esc(row.prompt)}">${esc(row.prompt)}</div>
-    ${live.showThinking && row.reasoning ? `<pre class="live-thinking" title="The model's reasoning tokens (not part of the answer)">${esc(row.reasoning)}</pre>` : ""}
-    <pre class="live-output">${esc(row.output || (row.error || (live.showThinking && row.reasoning) ? "" : "…"))}${row.error ? `\n<span class="live-error">${esc(row.error)}</span>` : ""}</pre>
+    <pre class="live-output">${thinking}${answer}${err}</pre>
     <div class="live-card-foot mono"><span>${row.tokens || 0} tok</span><span>TTFT ${ttft}</span><span>prefill ${ptok} tok</span>${cached}${rid}<span>${row.elapsed || 0}s</span></div>
   </article>`;
 }
@@ -64,6 +68,11 @@ function liveRow(row) {
 function renderLiveCards() {
   $("#live-empty").classList.toggle("hidden", live.rows.length > 0);
   $("#live-cards").innerHTML = live.rows.map(liveRow).join("");
+  if (live.running) {
+    for (const el of $$("#live-cards .live-output")) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }
 }
 
 function smoothPath(values) {
