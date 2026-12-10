@@ -114,11 +114,12 @@ and [SECURITY.md](SECURITY.md).
 [Health findings](https://einfachllm.github.io/llmdeck/stable/health/) ·
 [Configuration](https://einfachllm.github.io/llmdeck/stable/configuration/)
 
-## What's new in 0.7.0
+## What's new in 0.8.0
 
-The project is now **LLMDeck** — package, pip name, Docker image, systemd unit and launchd label
-all renamed from *Local LLM Manager*. Rerun the installer to upgrade. Full history:
-[CHANGELOG.md](CHANGELOG.md).
+**OpenAI-compatible `/v1` gateway** with optional Bearer API key, on-demand model switching
+(`DGXM_GATEWAY_AUTOLOAD=1`), and idle auto-unload (`DGXM_GATEWAY_IDLE_TIMEOUT`); **recipe version
+history** with diffs and restore; and a **Benchmarks** tab to save and compare runs side by side.
+Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 
