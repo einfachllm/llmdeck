@@ -181,3 +181,89 @@ def test_api_key_opens_only_the_gateway(client, engine, monkeypatch):
     assert client.post("/v1/chat/completions", json={"model": "qwen3-8b", "messages": []}, headers=ok).status_code == 200
     assert client.get("/v1/models", headers=ok).status_code == 200
     assert client.get("/api/recipes", headers=ok).status_code == 401  # the dashboard API is not opened
+
+
+def test_api_key_enforced_even_with_no_users(client, engine, monkeypatch):
+    key = "k" * 24
+    monkeypatch.setattr(config, "API_KEY", key)
+    r = client.post("/v1/chat/completions", json={"model": "qwen3-8b", "messages": []})
+    assert r.status_code == 401 and r.json()["error"]["code"] == "invalid_api_key"
+    ok = {"Authorization": f"Bearer {key}"}
+    assert client.post("/v1/chat/completions", json={"model": "qwen3-8b", "messages": []}, headers=ok).status_code == 200
+    assert client.get("/api/recipes").status_code == 200  # dashboard remains open when no users exist
+
+
+def test_llamacpp_alias_is_recognized_and_rewritten(client, engine, fake_docker):
+    _, seen = engine
+    llama = client.post("/api/recipes", json=recipe_body(
+        name="My Llama", container_name="my-llama", framework="llamacpp", host_port=8102,
+        args="--alias my-llama-alias")).json()
+    fake_docker.containers[llama["container_name"]] = {
+        "id": "llama1", "state": "running", "status": "Up 1 second", "image": "llama"}
+    ids = [m["id"] for m in client.get("/v1/models").json()["data"]]
+    assert "my-llama-alias" in ids
+    r = client.post("/v1/chat/completions", json={"model": "my-llama-alias", "messages": []})
+    assert r.status_code == 200 and seen[-1]["url"].endswith(":8102/v1/chat/completions")
+    r2 = client.post("/v1/chat/completions", json={"model": "My Llama", "messages": []})
+    assert r2.status_code == 200 and seen[-1]["body"]["model"] == "my-llama-alias"
+
+
+def test_previous_response_id_takes_precedence_over_model(client, engine, fake_docker):
+    created, seen = engine
+    first = client.post("/v1/responses", json={"model": "qwen3-8b", "input": "hi"}).json()
+    assert first["id"] == "resp_xyz"
+    # Second recipe with the same served name, running on another port.
+    second = client.post("/api/recipes", json=recipe_body(
+        name="Alt", container_name="alt", host_port=8103, args="--served-model-name qwen3-8b")).json()
+    fake_docker.containers[second["container_name"]] = {
+        "id": "alt1", "state": "running", "status": "Up 1 second", "image": "vllm"}
+    # Stop the original recipe that owns resp_xyz: follow-up with BOTH model and previous_response_id
+    # must NOT silently route to the second engine.
+    fake_docker.containers[created["container_name"]]["state"] = "exited"
+    r = client.post("/v1/responses", json={"model": "qwen3-8b", "previous_response_id": "resp_xyz", "input": "more"})
+    assert r.status_code == 503 and r.json()["error"]["code"] == "model_not_running"
+
+
+def test_multipart_model_after_64k_and_alias_rewrite(client, engine):
+    created, _ = engine
+    gw = client.app.state.gateway
+    received = []
+
+    def raw_handler(request: httpx.Request) -> httpx.Response:
+        received.append(request.content)
+        return httpx.Response(200, json={"text": "ok"})
+
+    gw.http = httpx.AsyncClient(transport=httpx.MockTransport(raw_handler))
+    boundary = b"----boundary"
+    audio = b"\x00\xff" * 40000  # 80 KiB binary payload before the model field
+    body = (
+        b"--" + boundary + b'\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\n\r\n'
+        + audio + b"\r\n--" + boundary + b'\r\nContent-Disposition: form-data; name="model"\r\n\r\n'
+        + created["name"].encode() + b"\r\n--" + boundary + b"--\r\n"
+    )
+    r = client.post("/v1/audio/transcriptions", content=body,
+                    headers={"content-type": f"multipart/form-data; boundary={boundary.decode()}"})
+    assert r.status_code == 200
+    assert audio in received[-1]
+    assert b"\r\n\r\nqwen3-8b\r\n" in received[-1]
+
+
+def test_cancelled_upstream_send_releases_inflight(client, engine):
+    import asyncio
+    created, _ = engine
+    gw = client.app.state.gateway
+
+    async def cancel_send(*args, **kwargs):
+        raise asyncio.CancelledError()
+
+    gw.http.send = cancel_send
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(gw.forward(created, "POST", "chat/completions", "", {}, b'{"model":"qwen3-8b"}'))
+    assert gw.inflight == {}
+
+
+def test_gateway_stream_body_limit(client, engine, monkeypatch):
+    from llmdeck import main as main_mod
+    monkeypatch.setattr(main_mod, "MAX_BODY_BYTES", 64)
+    r = client.post("/v1/chat/completions", content=b"x" * 100, headers={"content-type": "application/json"})
+    assert r.status_code == 413 and r.json()["error"]["code"] == "request_too_large"

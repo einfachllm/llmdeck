@@ -70,6 +70,7 @@ class Gateway:
         self.load_timeout = load_timeout
         self.response_ids = ResponseIds()
         self.inflight: dict[int, int] = {}  # recipe id -> requests being answered right now
+        self._evicting: set[int] = set()  # recipe ids being stopped by an autoload switch
         self._loading: dict[int, asyncio.Lock] = {}
         # No overall timeout: a long generation is normal. Connecting must still fail fast.
         self.http = httpx.AsyncClient(timeout=httpx.Timeout(None, connect=10.0), transport=transport,
@@ -114,7 +115,7 @@ class Gateway:
                 if name.lower() in seen:
                     continue
                 seen.add(name.lower())
-                data.append({"id": name, "object": "model", "created": 0, "owned_by": "local-llm-manager",
+                data.append({"id": name, "object": "model", "created": 0, "owned_by": "llmdeck",
                              "status": "ready" if status == "ready" else "stopped", "recipe": r["name"]})
         return {"object": "list", "data": data}
 
@@ -122,12 +123,23 @@ class Gateway:
         statuses = await self.manager._statuses([recipe])
         return statuses.get(recipe["id"], {}).get("status") == "ready"
 
+    def _pulling(self, recipe_id: int) -> bool:
+        fn = getattr(self.manager, "pull_job_for", None)
+        pending = fn(recipe_id) if callable(fn) else None
+        return bool(pending and not pending.get("spec", {}).get("cancelled"))
+
     async def route(self, model: str, previous_response: str = "") -> tuple[Optional[dict], Optional[Response]]:
         """(recipe to forward to, None) or (None, the error to answer with)."""
-        if previous_response and not model:
+        if previous_response:
             rid = self.response_ids.get(previous_response)
-            recipe = self.db.get_recipe(rid) if rid else None
-            if recipe and await self._ready(recipe):
+            if rid is not None:
+                recipe = self.db.get_recipe(rid)
+                if not recipe:
+                    return None, error(404, f"No response with id '{previous_response}' is known to this hub",
+                                       code="response_not_found")
+                if recipe["id"] in self._evicting or not await self._ready(recipe):
+                    return None, error(503, f"'{recipe['name']}', which holds this response, is not running",
+                                       kind="server_error", headers={"Retry-After": "30"}, code="model_not_running")
                 return recipe, None
         if not model:
             return None, error(400, "The request has no \"model\" field", code="model_missing")
@@ -136,7 +148,7 @@ class Gateway:
             return None, error(404, f"The model '{model}' does not exist", code="model_not_found")
         statuses = await self.manager._statuses(candidates)
         for r in candidates:
-            if statuses.get(r["id"], {}).get("status") == "ready":
+            if statuses.get(r["id"], {}).get("status") == "ready" and r["id"] not in self._evicting:
                 return r, None
         if not self.autoload:
             return None, error(503, f"The model '{model}' is not running. Start it in the dashboard.",
@@ -148,30 +160,46 @@ class Gateway:
         requests wait; never over a model on the same host that is answering requests right now."""
         lock = self._loading.setdefault(recipe["id"], asyncio.Lock())
         retry = {"Retry-After": "30"}
-        async with lock:
-            if await self._ready(recipe):  # another request loaded it while this one waited
+        deadline = time.monotonic() + self.load_timeout
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None, error(504, f"'{recipe['name']}' is still loading; try again shortly",
+                               kind="server_error", headers=retry, code="model_loading")
+        try:
+            await asyncio.wait_for(lock.acquire(), timeout=remaining)
+        except asyncio.TimeoutError:
+            return None, error(504, f"'{recipe['name']}' is still loading; try again shortly",
+                               kind="server_error", headers=retry, code="model_loading")
+        try:
+            if recipe["id"] not in self._evicting and await self._ready(recipe):  # loaded while waiting
                 return recipe, None
-            if status not in ("starting", "loading"):
-                busy = [r for r in self._models() if r["host_id"] == recipe["host_id"] and r["id"] != recipe["id"]
-                        and self.inflight.get(r["id"])]
+            current = (await self.manager._statuses([recipe])).get(recipe["id"], {}).get("status")
+            if current not in ("starting", "loading") and not self._pulling(recipe["id"]):
+                others = [r for r in self._models() if r["host_id"] == recipe["host_id"] and r["id"] != recipe["id"]]
+                busy = [r for r in others if self.inflight.get(r["id"])]
                 if busy:
                     return None, error(503, f"Not switching to '{recipe['name']}': {busy[0]['name']} is busy "
                                             "answering requests", kind="server_error", headers=retry,
                                        code="model_busy")
+                evicting = {r["id"] for r in others}
+                self._evicting.update(evicting)
                 try:
                     await self.manager.switch(recipe["id"], "gateway")
                 except Exception as e:  # ActionError and anything the executor raises
                     return None, error(503, f"Could not start '{recipe['name']}': {getattr(e, 'message', e)}",
                                        kind="server_error", headers=retry, code="model_start_failed")
-            deadline = time.monotonic() + self.load_timeout
+                finally:
+                    self._evicting.difference_update(evicting)
             while time.monotonic() < deadline:
                 current = (await self.manager._statuses([recipe])).get(recipe["id"], {}).get("status")
                 if current == "ready":
                     return recipe, None
-                if current in ("failed", "stopped", "offline"):
+                if current in ("failed", "offline") or (current == "stopped" and not self._pulling(recipe["id"])):
                     return None, error(503, f"'{recipe['name']}' did not start ({current}). See its logs.",
                                        kind="server_error", headers=retry, code="model_start_failed")
-                await asyncio.sleep(1.0)
+                await asyncio.sleep(min(1.0, max(0.0, deadline - time.monotonic())))
+        finally:
+            lock.release()
         return None, error(504, f"'{recipe['name']}' is still loading; try again shortly",
                            kind="server_error", headers=retry, code="model_loading")
 
@@ -183,49 +211,61 @@ class Gateway:
         return f"{base}/{path}" + (f"?{query}" if query else "")
 
     async def forward(self, recipe: dict, method: str, path: str, query: str, headers: dict, body: bytes,
-                      model_rewrite: Optional[str] = None) -> Response:
+                      model_rewrite: Optional[str] = None,
+                      multipart_span: Optional[tuple[int, int]] = None) -> Response:
         """Send the request to the recipe's engine and stream its answer back."""
         if model_rewrite is not None and body:
-            try:
-                data = json.loads(body)
-                data["model"] = model_rewrite
-                body = json.dumps(data).encode()
-            except (ValueError, TypeError):
-                pass
+            if multipart_span is not None:
+                start, end = multipart_span
+                body = body[:start] + model_rewrite.encode("utf-8") + body[end:]
+            else:
+                try:
+                    data = json.loads(body)
+                    data["model"] = model_rewrite
+                    body = json.dumps(data).encode()
+                except (ValueError, TypeError):
+                    pass
         send = {k: v for k, v in headers.items() if k.lower() in FORWARD_HEADERS}
         rid = recipe["id"]
+        if rid in self._evicting:
+            return error(503, f"'{recipe['name']}' is being stopped to switch models",
+                         kind="server_error", headers={"Retry-After": "30"}, code="model_not_running")
         self.inflight[rid] = self.inflight.get(rid, 0) + 1
+        handed_off = False
         try:
             req = self.http.build_request(method, self._upstream(recipe, path, query), headers=send,
                                           content=body or None)
             upstream = await self.http.send(req, stream=True)
+            out_headers = {k: v for k, v in upstream.headers.items() if k.lower() not in DROP_RESPONSE_HEADERS}
+            # A new response id is looked for in the first bytes of the answer (JSON body or SSE `response.created`).
+            pending_id = path.rstrip("/") == "responses" and method == "POST" and upstream.status_code < 300
+
+            async def body_iter() -> AsyncIterator[bytes]:
+                nonlocal pending_id
+                peeked = b""
+                try:
+                    async for chunk in upstream.aiter_bytes():
+                        if pending_id and len(peeked) < MAX_SSE_PEEK:
+                            peeked += chunk
+                            if m := RESPONSE_ID_RE.search(peeked.decode("utf-8", "ignore")):
+                                self.response_ids.put(m.group(1), rid)
+                                pending_id = False
+                        yield chunk
+                finally:  # also when the client disconnected: close the upstream so the engine stops generating
+                    await upstream.aclose()
+                    self._done(rid)
+
+            if "text/event-stream" in upstream.headers.get("content-type", ""):
+                out_headers = {**NEVER_BUFFER, **out_headers}
+            handed_off = True
+            # The engine's own content-type stays in the headers, so no media type is added here.
+            return StreamingResponse(body_iter(), status_code=upstream.status_code, headers=out_headers)
         except httpx.HTTPError as e:
-            self._done(rid)
             return error(502, f"'{recipe['name']}' could not be reached: {e.__class__.__name__}",
                          kind="server_error", code="upstream_unreachable")
-        out_headers = {k: v for k, v in upstream.headers.items() if k.lower() not in DROP_RESPONSE_HEADERS}
-        # A new response id is looked for in the first bytes of the answer (JSON body or SSE `response.created`).
-        pending_id = path.rstrip("/") == "responses" and method == "POST" and upstream.status_code < 300
-
-        async def body_iter() -> AsyncIterator[bytes]:
-            nonlocal pending_id
-            peeked = b""
-            try:
-                async for chunk in upstream.aiter_bytes():
-                    if pending_id and len(peeked) < MAX_SSE_PEEK:
-                        peeked += chunk
-                        if m := RESPONSE_ID_RE.search(peeked.decode("utf-8", "ignore")):
-                            self.response_ids.put(m.group(1), rid)
-                            pending_id = False
-                    yield chunk
-            finally:  # also when the client disconnected: close the upstream so the engine stops generating
-                await upstream.aclose()
+        finally:
+            if not handed_off:
                 self._done(rid)
-
-        if "text/event-stream" in upstream.headers.get("content-type", ""):
-            out_headers = {**NEVER_BUFFER, **out_headers}
-        # The engine's own content-type stays in the headers, so no media type is added here.
-        return StreamingResponse(body_iter(), status_code=upstream.status_code, headers=out_headers)
 
     def _done(self, recipe_id: int) -> None:
         left = self.inflight.get(recipe_id, 1) - 1
@@ -249,6 +289,7 @@ class Gateway:
         previous = str(data.get("previous_response_id") or "") if isinstance(data, dict) else ""
         recipe: Optional[dict] = None
 
+        multipart_span: Optional[tuple[int, int]] = None
         # GET / DELETE / cancel of a stored response: only the engine that made it knows it.
         if m := RESPONSE_PATH_RE.match(path):
             rid = self.response_ids.get(m.group(1))
@@ -256,13 +297,14 @@ class Gateway:
             if not recipe:
                 return error(404, f"No response with id '{m.group(1)}' is known to this hub (it keeps ids "
                                   "until it restarts)", code="response_not_found")
-            if not await self._ready(recipe):
+            if recipe["id"] in self._evicting or not await self._ready(recipe):
                 return error(503, f"'{recipe['name']}', which holds this response, is not running",
                              kind="server_error", headers={"Retry-After": "30"}, code="model_not_running")
         elif not model and data is None and method == "POST" and body:
-            # Multipart uploads (audio) carry the model as a form field.
-            if m2 := re.search(rb'name="model"\r?\n\r?\n([^\r\n]+)', body[:65536]):
+            # Multipart uploads (audio) carry the model as a form field anywhere in the bounded body.
+            if m2 := re.search(rb'name="model"[^\r\n]*\r?\n(?:[^\r\n]+\r?\n)*\r?\n([^\r\n]+)', body):
                 model = m2.group(1).decode("utf-8", "ignore").strip()
+                multipart_span = (m2.start(1), m2.end(1))
 
         if recipe is None:
             recipe, problem = await self.route(model, previous)
@@ -270,5 +312,7 @@ class Gateway:
                 return problem
         # The client may say the recipe's name while the engine only knows its served name.
         served = self.served_name(recipe)
-        rewrite = served if (model and served and model != served and isinstance(data, dict)) else None
-        return await self.forward(recipe, method, path, query, headers, body, model_rewrite=rewrite)
+        can_rewrite = isinstance(data, dict) or multipart_span is not None
+        rewrite = served if (model and served and model != served and can_rewrite) else None
+        return await self.forward(recipe, method, path, query, headers, body, model_rewrite=rewrite,
+                                  multipart_span=multipart_span)

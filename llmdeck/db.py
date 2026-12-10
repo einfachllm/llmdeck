@@ -434,47 +434,83 @@ class Database:
         rows = self._query("SELECT * FROM recipes WHERE id = ?", (recipe_id,))
         return _recipe_out(rows[0], self.local_host_id()) if rows else None
 
+    def _local_host_id_locked(self) -> int:
+        return self._conn.execute("SELECT id FROM hosts WHERE url = '' ORDER BY id LIMIT 1").fetchone()["id"]
+
+    def _snapshot_locked(self, recipe_id: int, note: str = "", by: str = "", force: bool = False) -> Optional[int]:
+        """Record the recipe's current settings as the next version while self._lock is held."""
+        row = self._conn.execute("SELECT * FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
+        if not row:
+            return None
+        recipe = _recipe_out(dict(row), self._local_host_id_locked())
+        snap = {f: recipe.get(f) for f in VERSIONED_FIELDS}
+        digest = hashlib.sha1(json.dumps(snap, sort_keys=True, default=str).encode()).hexdigest()
+        last = self._conn.execute("SELECT version, hash FROM recipe_versions WHERE recipe_id = ? "
+                                  "ORDER BY version DESC LIMIT 1", (recipe_id,)).fetchone()
+        if not force and last and last["hash"] == digest:
+            return None
+        number = (last["version"] if last else 0) + 1
+        self._conn.execute(
+            "INSERT INTO recipe_versions (recipe_id, version, snapshot, hash, note, created_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (recipe_id, number, json.dumps(snap, default=str), digest, note[:300], by[:80], now_iso()))
+        return number
+
     def create_recipe(self, data: dict[str, Any], by: str = "") -> int:
         ts = now_iso()
         cols = ", ".join(RECIPE_FIELDS)
         marks = ", ".join("?" for _ in RECIPE_FIELDS)
-        rid = self._execute(
-            f"INSERT INTO recipes ({cols}, created_at, updated_at) VALUES ({marks}, ?, ?)",
-            _recipe_values(data) + (ts, ts),
-        )
-        self.snapshot_recipe(rid, "created", by)
+        with self._lock:
+            cur = self._conn.execute(
+                f"INSERT INTO recipes ({cols}, created_at, updated_at) VALUES ({marks}, ?, ?)",
+                _recipe_values(data) + (ts, ts),
+            )
+            rid = cur.lastrowid
+            self._snapshot_locked(rid, "created", by)
+            self._conn.commit()
         return rid
 
-    def update_recipe(self, recipe_id: int, data: dict[str, Any], note: str = "", by: str = "") -> None:
+    def update_recipe(self, recipe_id: int, data: dict[str, Any], note: str = "", by: str = "",
+                      force_version: bool = False) -> None:
         sets = ", ".join(f"{f} = ?" for f in RECIPE_FIELDS)
-        self._execute(
-            f"UPDATE recipes SET {sets}, updated_at = ? WHERE id = ?",
-            _recipe_values(data) + (now_iso(), recipe_id),
-        )
-        self.snapshot_recipe(recipe_id, note, by)
+        with self._lock:
+            self._conn.execute(
+                f"UPDATE recipes SET {sets}, updated_at = ? WHERE id = ?",
+                _recipe_values(data) + (now_iso(), recipe_id),
+            )
+            self._snapshot_locked(recipe_id, note, by, force=force_version)
+            self._conn.commit()
 
     # ---- recipe versions -----------------------------------------------
 
-    def snapshot_recipe(self, recipe_id: int, note: str = "", by: str = "") -> Optional[dict]:
+    def snapshot_recipe(self, recipe_id: int, note: str = "", by: str = "", force: bool = False) -> Optional[dict]:
         """Record the recipe's current settings as the next version - unless they are the same as the latest
         version's (a label edit, or a save without changes). Returns the new version, else None."""
-        recipe = self.get_recipe(recipe_id)
-        if not recipe:
-            return None
-        snap = {f: recipe.get(f) for f in VERSIONED_FIELDS}
-        digest = hashlib.sha1(json.dumps(snap, sort_keys=True, default=str).encode()).hexdigest()
         with self._lock:
-            last = self._conn.execute("SELECT version, hash FROM recipe_versions WHERE recipe_id = ? "
-                                      "ORDER BY version DESC LIMIT 1", (recipe_id,)).fetchone()
-            if last and last["hash"] == digest:
-                return None
-            number = (last["version"] if last else 0) + 1
-            self._conn.execute(
-                "INSERT INTO recipe_versions (recipe_id, version, snapshot, hash, note, created_by, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (recipe_id, number, json.dumps(snap, default=str), digest, note[:300], by[:80], now_iso()))
-            self._conn.commit()
-        return self.get_version(recipe_id, number)
+            number = self._snapshot_locked(recipe_id, note, by, force=force)
+            if number is not None:
+                self._conn.commit()
+        return self.get_version(recipe_id, number) if number is not None else None
+
+    def latest_version(self, recipe_id: int) -> Optional[dict]:
+        rows = self._query("SELECT * FROM recipe_versions WHERE recipe_id = ? ORDER BY version DESC LIMIT 1",
+                           (recipe_id,))
+        return self._version_out(rows[0]) if rows else None
+
+    def set_running_version(self, recipe_id: int, version_id: int) -> None:
+        self.set_setting(f"running_version:{recipe_id}", str(version_id))
+
+    def get_running_version(self, recipe_id: int) -> Optional[dict]:
+        raw = self.get_setting(f"running_version:{recipe_id}")
+        if not raw:
+            return None
+        try:
+            return self.get_version_by_id(int(raw))
+        except ValueError:
+            return None
+
+    def clear_running_version(self, recipe_id: int) -> None:
+        self.clear_setting(f"running_version:{recipe_id}")
 
     def backfill_versions(self) -> None:
         """Version 1 for recipes that existed before versions did."""

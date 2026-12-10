@@ -372,9 +372,9 @@ def seed_examples(db: Database) -> None:
 
 
 def _served_name(recipe: dict) -> str:
-    """The name clients send as "model" (vLLM/SGLang --served-model-name, TensorFold --name)."""
+    """The name clients send as "model" (vLLM/SGLang --served-model-name, llama.cpp --alias, TensorFold --name)."""
     args = recipe.get("args") or ""
-    m = re.search(r"(?:^|\s)--served-model-name(?:=|\s+)(\S+)", args)
+    m = re.search(r"(?:^|\s)(?:--served-model-name|--alias)(?:=|\s+)(\S+)", args)
     if not m and "tensorfold" in (recipe.get("framework") or ""):
         m = re.search(r"(?:^|\s)--name(?:=|\s+)(\S+)", args)
     return m.group(1).strip("'\"") if m else ""
@@ -652,14 +652,16 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 path == "/api/join" and request.method == "POST"):
             return await call_next(request)
         login_required = db.has_users()
-        if blocked := request_guard(request, login_required):
+        is_gateway = path.startswith("/v1/")
+        auth_required = login_required or (is_gateway and bool(config.API_KEY))
+        if blocked := request_guard(request, auth_required):
             return secured(blocked)
-        if not login_required:
-            request.state.role = "admin"  # no users yet: open dashboard (request_guard limits host names)
+        if not auth_required:
+            request.state.role = "admin"  # no users (and no gateway key on /v1): open dashboard
         else:
-            user = auth.session_user(db, request.cookies.get(auth.SESSION_COOKIE, ""))
+            user = auth.session_user(db, request.cookies.get(auth.SESSION_COOKIE, "")) if login_required else None
             attempted = False
-            if not user and request.headers.get("authorization"):
+            if not user and login_required and request.headers.get("authorization"):
                 client = client_ip(request)
                 if locked := too_many(client):
                     return locked
@@ -670,7 +672,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                     else:
                         throttle.failed(client)
                         logging.warning("Failed dashboard login (Basic auth) from %s", client)
-            if not user and path.startswith("/v1/") and config.API_KEY and secrets.compare_digest(
+            if not user and is_gateway and config.API_KEY and secrets.compare_digest(
                     request.headers.get("authorization", "").encode(), f"Bearer {config.API_KEY}".encode()):
                 # The gateway's API key: a member, and only for /v1/... (every other path still needs a login).
                 user = {"id": 0, "username": "api-key", "role": "member", "must_change_password": False}
@@ -1011,12 +1013,18 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
 
     @app.api_route("/v1/{path:path}", methods=["GET", "POST", "DELETE"])
     async def gateway_any(path: str, request: Request):
-        if int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES:
+        try:
+            content_length = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            content_length = 0
+        if content_length > MAX_BODY_BYTES:
             return gateway_error(413, "The request is too large", code="request_too_large")
-        body = await request.body()
-        if len(body) > MAX_BODY_BYTES:
-            return gateway_error(413, "The request is too large", code="request_too_large")
-        return await gateway.handle(request.method, path, request.url.query, dict(request.headers), body)
+        buf = bytearray()
+        async for chunk in request.stream():
+            buf += chunk
+            if len(buf) > MAX_BODY_BYTES:
+                return gateway_error(413, "The request is too large", code="request_too_large")
+        return await gateway.handle(request.method, path, request.url.query, dict(request.headers), bytes(buf))
 
     @app.post("/api/system/free-memory")
     async def free_memory(request: Request, host_id: Optional[int] = None):
@@ -1350,7 +1358,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         for wid in data.get("weights_ids") or []:
             if not db.get_weight(wid):
                 raise HTTPException(409, "That version uses weights that no longer exist")
-        db.update_recipe(recipe_id, data, note=f"restored from v{version}", by=actor(request))
+        db.update_recipe(recipe_id, data, note=f"restored from v{version}", by=actor(request), force_version=True)
         return db.get_recipe(recipe_id)
 
     # ---- benchmarks ----------------------------------------------------
@@ -1368,8 +1376,8 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
             raise HTTPException(409, "A benchmark is already running on this host")
         bench_hosts.add(host_id)
         try:
-            # A running model cannot have its settings edited, so the newest version is what it runs with.
-            version = (db.list_versions(recipe_id) or [None])[0]
+            # Record the version the engine is actually running (survives syncing a running copy).
+            version = db.get_running_version(recipe_id) or db.latest_version(recipe_id)
             try:
                 summary, agents = await bench.run_benchmark(endpoint, served, body.prompt.strip(), body.agents,
                                                             body.max_tokens, body.warmup)
@@ -1480,6 +1488,9 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
             recipes = db.list_recipes()
             existing = next((x for x in recipes if x["host_id"] == hid and x.get("copy_of") == original["id"]), None)
             if existing:
+                if (await manager.recipe_status(existing["id"]))["status"] in ("ready", "loading", "starting"):
+                    if not db.get_running_version(existing["id"]) and (prev := db.latest_version(existing["id"])):
+                        db.set_running_version(existing["id"], prev["id"])
                 db.update_recipe(existing["id"], synced_copy(existing, original))
                 updated.append(db.get_recipe(existing["id"]))
                 continue
@@ -1505,9 +1516,12 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         statuses = {x["id"]: x["status"] for x in await manager.recipes_with_status()}
         updated, running = [], []
         for c in targets:
+            is_running = statuses.get(c["id"]) in ("ready", "loading", "starting")
+            if is_running and not db.get_running_version(c["id"]) and (prev := db.latest_version(c["id"])):
+                db.set_running_version(c["id"], prev["id"])
             db.update_recipe(c["id"], synced_copy(c, original))
             updated.append(c["id"])
-            if statuses.get(c["id"]) in ("ready", "loading", "starting"):
+            if is_running:
                 running.append(c["id"])
         return {"updated": updated, "running": running}
 

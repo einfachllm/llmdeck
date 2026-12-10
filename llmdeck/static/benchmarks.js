@@ -2,7 +2,7 @@
 /* Benchmarks tab: run a saved benchmark, compare two runs, and browse / restore recipe versions.
    Loaded after app.js and uses its helpers ($, api, esc, toast, fmtTime, state, kindOf, recipeTitle). */
 
-const bench = { runs: [], selected: [], running: false, versions: [] };
+const bench = { runs: [], selected: [], running: false, versions: [], loadSeq: 0 };
 
 const benchNum = (v, d = 1) => (v == null ? "–" : Number(v).toFixed(d));
 
@@ -54,7 +54,7 @@ function renderBenchTable() {
       <td class="mono num">${benchNum(s.ttft_p95, 2)}</td>
       <td class="mono num">${s.agents ?? "–"}${s.errors ? ` <span class="bench-bad">(${s.errors} failed)</span>` : ""}</td>
       <td class="bench-note"><button class="btn small ghost" data-note="${b.id}" title="Edit note">${b.note ? esc(b.note) : "＋ note"}</button></td>
-      <td><button class="btn small ghost danger admin-only" data-del="${b.id}" title="Delete this result">✕</button></td>
+      <td><button class="btn small ghost" data-reuse="${b.id}" title="${esc(b.params?.prompt || "Reuse prompt")}">Use</button> <button class="btn small ghost danger admin-only" data-del="${b.id}" title="Delete this result">✕</button></td>
     </tr>`;
   }).join("");
   $("#btn-bench-compare").disabled = bench.selected.length !== 2;
@@ -65,9 +65,15 @@ function renderBenchTable() {
 async function loadBenchmarks() {
   renderBenchForm();
   renderBenchFilters();
+  const filter = $("#bench-filter").value;
+  const seq = ++bench.loadSeq;
+  const url = filter ? `/api/benchmarks?limit=300&recipe_id=${encodeURIComponent(filter)}` : "/api/benchmarks?limit=300";
+  let runs;
   try {
-    bench.runs = await api("/api/benchmarks?limit=300");
+    runs = await api(url);
   } catch (e) { toast(e.message, "bad"); return; }
+  if (seq !== bench.loadSeq) return;
+  bench.runs = runs;
   bench.selected = bench.selected.filter((id) => bench.runs.some((b) => b.id === id));
   renderBenchTable();
   if ($("#hist-recipe").value) loadHistory();
@@ -152,6 +158,18 @@ $("#bench-rows").addEventListener("click", async (ev) => {
     try { await api(`/api/benchmarks/${id}`, { method: "PUT", body: { note: text } }); await loadBenchmarks(); } catch (e) { toast(e.message, "bad"); }
     return;
   }
+  const reuse = ev.target.closest("[data-reuse]");
+  if (reuse) {
+    const run = bench.runs.find((b) => b.id === Number(reuse.dataset.reuse));
+    if (run && run.params) {
+      $("#bench-prompt").value = run.params.prompt || "";
+      if (run.params.agents) $("#bench-agents").value = run.params.agents;
+      if (run.params.max_tokens) $("#bench-maxtokens").value = run.params.max_tokens;
+      $("#bench-prompt").focus();
+      toast(`Loaded prompt from run #${run.id}`);
+    }
+    return;
+  }
   const del = ev.target.closest("[data-del]");
   if (del && window.confirm("Delete this benchmark result?")) {
     try { await api(`/api/benchmarks/${del.dataset.del}`, { method: "DELETE" }); await loadBenchmarks(); } catch (e) { toast(e.message, "bad"); }
@@ -163,8 +181,12 @@ $("#bench-rows").addEventListener("click", async (ev) => {
 async function loadHistory() {
   const id = $("#hist-recipe").value;
   const box = $("#hist-list");
-  if (!id) { box.innerHTML = `<p class="muted">Pick a recipe to see every version of its settings.</p>`; return; }
-  try { bench.versions = await api(`/api/recipes/${id}/versions`); } catch (e) { toast(e.message, "bad"); return; }
+  if (!id) { delete box.dataset.recipe; box.innerHTML = `<p class="muted">Pick a recipe to see every version of its settings.</p>`; return; }
+  let versions;
+  try { versions = await api(`/api/recipes/${id}/versions`); } catch (e) { toast(e.message, "bad"); return; }
+  if ($("#hist-recipe").value !== id) return; // a newer selection owns the list
+  bench.versions = versions;
+  box.dataset.recipe = id;
   const recipe = state.recipes.find((r) => String(r.id) === id);
   const running = recipe && ["ready", "loading", "starting"].includes(recipe.status);
   box.innerHTML = bench.versions.map((v, i) => `<div class="bench-version" data-v="${v.version}">
@@ -180,7 +202,8 @@ async function loadHistory() {
 }
 
 $("#hist-list").addEventListener("click", async (ev) => {
-  const id = $("#hist-recipe").value;
+  const id = ev.currentTarget.dataset.recipe;
+  if (!id) return;
   const row = ev.target.closest("[data-v]");
   if (!row) return;
   const v = Number(row.dataset.v);
@@ -208,5 +231,5 @@ $("#hist-list").addEventListener("click", async (ev) => {
 
 $("#btn-bench-run").addEventListener("click", runBenchmark);
 $("#btn-bench-compare").addEventListener("click", compareSelected);
-$("#bench-filter").addEventListener("change", renderBenchTable);
+$("#bench-filter").addEventListener("change", loadBenchmarks);
 $("#hist-recipe").addEventListener("change", loadHistory);

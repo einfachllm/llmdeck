@@ -72,7 +72,7 @@ def summarize(done: dict) -> tuple[dict, list[dict]]:
     rows = done.get("prompts") or []
     ok = [r for r in rows if not r.get("error")]
     ttfts = [r["ttft"] for r in ok if r.get("ttft") is not None]
-    tps = [r["tps"] for r in ok if r.get("tps")]
+    tps = [r["tps"] for r in ok if r.get("tps") is not None]
     tokens = sum(r.get("tokens") or 0 for r in ok)
     elapsed = done.get("elapsed") or 0
     summary = {

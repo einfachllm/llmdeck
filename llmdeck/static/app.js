@@ -1012,6 +1012,7 @@ async function loadRecipes() {
     recordMetrics(state.recipes);
     if (watchStarts(state.recipes)) await loadStartTimes();  // a boot just finished
     renderRecipes();
+    if (typeof renderBenchForm === "function") renderBenchForm();
     if (state.hosts.length) { renderHostsStrip(); renderHostStrip(); }  // health badges + VRAM segments follow the recipes
     if (state.tab === "hosts") { renderTopology(); renderPorts(); }
   } catch (e) {

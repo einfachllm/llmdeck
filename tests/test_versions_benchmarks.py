@@ -209,3 +209,49 @@ def test_members_may_benchmark_but_not_restore(client):
     assert auth.allowed("member", "POST", "/api/recipes/{recipe_id}/benchmarks")
     assert not auth.allowed("member", "POST", "/api/recipes/{recipe_id}/versions/{version}/restore")
     assert not auth.allowed("member", "DELETE", "/api/benchmarks/{benchmark_id}")
+
+
+def test_summary_includes_zero_speed_successful_agents():
+    done = {"elapsed": 2.0, "prompts": [
+        {"index": 0, "tokens": 0, "tps": 0.0, "ttft": 0.1, "error": None},
+        {"index": 1, "tokens": 100, "tps": 50.0, "ttft": 0.3, "error": None}]}
+    s, _ = bench.summarize(done)
+    assert s["avg_tps"] == 25.0 and s["min_tps"] == 0.0
+
+
+def test_restore_same_settings_still_records_version(client):
+    r = client.post("/api/recipes", json=recipe_body(args="--max-model-len 4096")).json()
+    rid = r["id"]
+    client.put(f"/api/recipes/{rid}", json=recipe_body(args="--max-model-len 8192"))
+    client.put(f"/api/recipes/{rid}", json=recipe_body(args="--max-model-len 4096"))
+    assert len(client.get(f"/api/recipes/{rid}/versions").json()) == 3
+    # Restoring v1 when v3 already has the same settings must still record v4.
+    assert client.post(f"/api/recipes/{rid}/versions/1/restore").status_code == 200
+    versions = client.get(f"/api/recipes/{rid}/versions").json()
+    assert len(versions) == 4 and versions[0]["version"] == 4 and "restored from v1" in versions[0]["note"]
+
+
+def test_benchmark_records_running_version_after_sync(client, fake_docker, monkeypatch):
+    async def healthy(self, c, recipe):
+        return True
+
+    async def fake_run(endpoint, model, prompt, agents, max_tokens, warmup=True):
+        return {"agents": agents, "errors": 0, "throughput_tps": 100.0, "avg_tps": 50.0, "ttft_p95": 0.2}, []
+
+    monkeypatch.setattr(executor_mod.LocalExecutor, "_healthy", healthy)
+    monkeypatch.setattr(bench, "run_benchmark", fake_run)
+    h2 = client.post("/api/hosts", json={"name": "box2", "url": "http://10.0.0.2:8090", "token": "t" * 24}).json()
+    orig = client.post("/api/recipes", json=recipe_body(args="--served-model-name qwen --max-model-len 4096")).json()
+    copy = client.post(f"/api/recipes/{orig['id']}/copies", json={"host_ids": [h2["id"]]}).json()["created"][0]
+    # Pretend the copy is running v1 on host 2 (override host_id to local so fake_docker serves it).
+    db = client.app.state.db
+    db._execute("UPDATE recipes SET host_id = ? WHERE id = ?", (db.local_host_id(), copy["id"]))
+    fake_docker.containers[copy["container_name"]] = {
+        "id": "copy1", "state": "running", "status": "Up 1 second", "image": "vllm"}
+    # Edit original and sync while copy is running: copy gets v2 saved, but engine still runs v1.
+    client.put(f"/api/recipes/{orig['id']}", json=recipe_body(args="--served-model-name qwen --max-model-len 8192"))
+    sync = client.post(f"/api/recipes/{orig['id']}/sync").json()
+    assert copy["id"] in sync["running"]
+    assert len(client.get(f"/api/recipes/{copy['id']}/versions").json()) == 2
+    saved = client.post(f"/api/recipes/{copy['id']}/benchmarks", json={"prompt": "hi", "agents": 2}).json()
+    assert saved["version"] == 1
