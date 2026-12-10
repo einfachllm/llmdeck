@@ -370,6 +370,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../gateway/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenAI gateway
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks & history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../weights/" class="md-nav__link">
         
   
@@ -603,6 +657,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#gateway-v1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gateway (/v1)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#modes-hub-and-agent" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -707,6 +772,17 @@
     <span class="md-ellipsis">
       
         Dashboard and network
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gateway-v1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gateway (/v1)
       
     </span>
   </a>
@@ -850,6 +926,33 @@ hub mode otherwise).</p>
 <td><code>DGXM_HEALTH_HOST</code></td>
 <td><code>DGXM_PUBLISH_IP</code>, else <code>127.0.0.1</code></td>
 <td>Host the manager probes model health endpoints on (the published port is appended). Set it when models are only reachable under a different address than the probe default.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="gateway-v1">Gateway (<code>/v1</code>)<a class="headerlink" href="#gateway-v1" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DGXM_API_KEY</code></td>
+<td><em>(empty = off)</em></td>
+<td>Key OpenAI-style clients send as <code>Authorization: Bearer &lt;key&gt;</code>; at least <code>16</code> characters. Opens <code>/v1/...</code> only, as a member. See <a href="../gateway/">OpenAI gateway</a>.</td>
+</tr>
+<tr>
+<td><code>DGXM_GATEWAY_AUTOLOAD</code></td>
+<td>off</td>
+<td><code>1</code> = a request for a model that is not running switches to it and waits.</td>
+</tr>
+<tr>
+<td><code>DGXM_GATEWAY_LOAD_TIMEOUT</code></td>
+<td><code>600</code></td>
+<td>Seconds a request waits for a model it started.</td>
 </tr>
 </tbody>
 </table>
