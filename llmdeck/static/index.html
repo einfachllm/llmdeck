@@ -140,14 +140,25 @@
           </div>
           <label class="live-field" for="live-prompts">Prompt</label>
           <textarea id="live-prompts" class="live-prompts mono" rows="6" maxlength="8000" spellcheck="false" placeholder="Explain quantum computing and Bitcoin in simple terms."></textarea>
-          <label class="live-field">Agents (1–128)
-            <input id="live-agents" type="number" min="1" max="128" value="8">
-          </label>
+          <div class="live-setup-row">
+            <label class="live-field">Agents (1–128)
+              <input id="live-agents" type="number" min="1" max="128" value="8">
+            </label>
+            <label class="live-field">API
+              <select id="live-api">
+                <option value="auto" selected>Auto (chat → responses)</option>
+                <option value="responses">Responses (/v1/responses)</option>
+                <option value="chat">Chat (/v1/chat/completions)</option>
+              </select>
+            </label>
+          </div>
           <div class="live-controls">
             <button type="button" class="btn primary" id="btn-live-run">▶ Run agents</button>
             <button type="button" class="btn stop hidden" id="btn-live-stop">■ Stop</button>
             <button type="button" class="btn ghost" id="btn-live-example">Load examples</button>
             <button type="button" class="btn ghost small" id="btn-live-thinking" aria-pressed="false" title="Show the model's thinking tokens on each card">💭 Thinking: off</button>
+            <button type="button" class="btn ghost small" id="btn-live-chain" aria-pressed="false" title="Send each agent's previous_response_id on the next run (/v1/responses stateful multi-turn)">🔗 Chain turns: off</button>
+            <button type="button" class="btn ghost small hidden" id="btn-live-reset" title="Clear stored previous_response_id values and start fresh">↺ Reset session</button>
             <span class="live-status muted" id="live-status" role="status"></span>
           </div>
         </div>

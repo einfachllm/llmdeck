@@ -8,7 +8,7 @@ const LIVE_EXAMPLES = [
   "What is the capital of France?",
   "List three uses of a local LLM, briefly.",
 ];
-const live = { rows: [], running: false, controller: null, history: [], selected: "", showThinking: false };
+const live = { rows: [], running: false, controller: null, history: [], selected: "", showThinking: false, api: "auto", chainTurns: false, responseIds: [] };
 
 const LIVE_MODELS = () => state.recipes.filter((r) => kindOf(r) === "model" && r.status === "ready");
 
@@ -25,7 +25,21 @@ function renderLiveModels() {
   $("#live-endpoint").textContent = chosen ? maskEndpoint(`${endpointUrl(chosen)}`) : "–";
   $("#live-maxtokens").disabled = !chosen;
   $("#live-agents").disabled = !chosen;
+  if ($("#live-api")) $("#live-api").disabled = !chosen;
   $("#btn-live-run").disabled = !chosen || live.running;
+}
+
+function updateLiveChainUi() {
+  const b = $("#btn-live-chain");
+  const r = $("#btn-live-reset");
+  const active = live.responseIds.filter(Boolean).length;
+  if (b) {
+    b.textContent = live.chainTurns
+      ? (active ? `🔗 Chain turns: on (${active})` : "🔗 Chain turns: on")
+      : "🔗 Chain turns: off";
+    b.setAttribute("aria-pressed", String(live.chainTurns));
+  }
+  if (r) r.classList.toggle("hidden", !active);
 }
 
 function liveRow(row) {
@@ -34,13 +48,15 @@ function liveRow(row) {
   const state = row.error ? "error" : row.finished ? "done" : "live";
   const ttft = row.ttft != null ? `${Number(row.ttft).toFixed(2)}s` : "…";
   const ptok = row.prompt_tokens != null ? `${row.prompt_estimated ? "~" : ""}${row.prompt_tokens}` : "…";
+  const cached = row.cached_tokens ? `<span>cached ${row.cached_tokens}</span>` : "";
+  const rid = row.response_id ? `<span title="response_id: ${esc(row.response_id)}">${esc(row.response_id.slice(0, 14))}</span>` : "";
   return `<article class="live-card ${state}" data-live-row="${row.index}">
     <div class="live-card-head"><span class="live-card-num mono">AGENT ${String(n).padStart(3, "0")}</span>
       <span class="live-card-speed mono">${tps}<small> tok/s</small></span></div>
     <div class="live-prompt" title="${esc(row.prompt)}">${esc(row.prompt)}</div>
     ${live.showThinking && row.reasoning ? `<pre class="live-thinking" title="The model's reasoning tokens (not part of the answer)">${esc(row.reasoning)}</pre>` : ""}
     <pre class="live-output">${esc(row.output || (row.error || (live.showThinking && row.reasoning) ? "" : "…"))}${row.error ? `\n<span class="live-error">${esc(row.error)}</span>` : ""}</pre>
-    <div class="live-card-foot mono"><span>${row.tokens || 0} tok</span><span>TTFT ${ttft}</span><span>prefill ${ptok} tok</span><span>${row.elapsed || 0}s</span></div>
+    <div class="live-card-foot mono"><span>${row.tokens || 0} tok</span><span>TTFT ${ttft}</span><span>prefill ${ptok} tok</span>${cached}${rid}<span>${row.elapsed || 0}s</span></div>
   </article>`;
 }
 
@@ -115,11 +131,21 @@ async function runLive() {
   updateLiveSummary({ prompts: live.rows, tokens: 0, total_tps: 0, elapsed: 0, ttft: null, prefill_tps: null });
   setLiveRunning(true);
   live.controller = new AbortController();
+  const apiMode = ($("#live-api")?.value || live.api || "auto");
+  const reqBody = {
+    recipe_id: chosen.id,
+    model: servedName(chosen) || chosen.model || chosen.name,
+    prompts,
+    max_tokens: maxTokens,
+    api: live.chainTurns ? "responses" : apiMode,
+  };
+  if (live.chainTurns && live.responseIds.some(Boolean)) {
+    reqBody.previous_response_ids = Array.from({ length: agents }, (_, i) => live.responseIds[i] || null);
+  }
   try {
     const res = await fetch("/api/live/run", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recipe_id: chosen.id, model: servedName(chosen) || chosen.model || chosen.name,
-                             prompts, max_tokens: maxTokens }),
+      body: JSON.stringify(reqBody),
       signal: live.controller.signal,
     });
     if (!res.ok || !res.body) {
@@ -147,6 +173,10 @@ async function runLive() {
         if (event === "progress" || event === "done") {
           if (event === "done") gotDone = true;
           live.rows = payload.prompts || live.rows;
+          for (const r of live.rows) {
+            if (r.response_id) live.responseIds[r.index] = r.response_id;
+          }
+          updateLiveChainUi();
           renderLiveCards();
           updateLiveSummary(payload);
           if (event === "progress") {
@@ -167,7 +197,8 @@ async function runLive() {
   }
 }
 
-$("#live-model").addEventListener("change", (ev) => { live.selected = ev.target.value; renderLiveModels(); });
+$("#live-model").addEventListener("change", (ev) => { live.selected = ev.target.value; live.responseIds = []; updateLiveChainUi(); renderLiveModels(); });
+$("#live-api")?.addEventListener("change", (ev) => { live.api = ev.target.value; });
 $("#btn-live-run").addEventListener("click", runLive);
 $("#btn-live-stop").addEventListener("click", stopLive);
 $("#btn-live-example").addEventListener("click", () => { $("#live-prompts").value = LIVE_EXAMPLES[0]; });
@@ -177,6 +208,19 @@ $("#btn-live-thinking").addEventListener("click", () => {
   b.textContent = live.showThinking ? "💭 Thinking: on" : "💭 Thinking: off";
   b.setAttribute("aria-pressed", String(live.showThinking));
   renderLiveCards();
+});
+$("#btn-live-chain")?.addEventListener("click", () => {
+  live.chainTurns = !live.chainTurns;
+  if (live.chainTurns && $("#live-api")) {
+    live.api = "responses";
+    $("#live-api").value = "responses";
+  }
+  updateLiveChainUi();
+});
+$("#btn-live-reset")?.addEventListener("click", () => {
+  live.responseIds = [];
+  updateLiveChainUi();
+  toast("Cleared previous_response_id session", "ok");
 });
 
 /* Machines asking to be added (DGXM_HUB_URL on that machine): approve only if the codes match. */
