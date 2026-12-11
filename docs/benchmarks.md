@@ -5,6 +5,8 @@ it ran with, so weeks later you can still answer "did `--max-model-len 65536` ma
 
 Open the **Benchmarks** tab.
 
+![Benchmarks tab with saved results, side-by-side comparison and recipe version history](screenshots/benchmarks-light.png)
+
 ## Recipe versions
 
 The hub keeps a version of a recipe's settings every time you save a change that affects how the model

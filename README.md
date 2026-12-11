@@ -62,20 +62,24 @@ All built-in engines serve an OpenAI-compatible API, so your apps don't care whi
 
 ## See it
 
-| Live playground: tok/s per agent | Weights on every host |
+| Live playground: 4-col grid, Responses API & chaining | Saved benchmarks, comparison & recipe history |
 |---|---|
-| ![Live playground](docs/screenshots/live-playground-light.png) | ![Weights](docs/screenshots/weights-light.png) |
+| ![Live playground](docs/screenshots/live-playground-light.png) | ![Benchmarks and recipe history](docs/screenshots/benchmarks-light.png) |
 
-| Hosts graph with live metrics | Add a recipe: paste YAML or a script |
+| Hosts graph with live metrics | Weights on every host |
 |---|---|
-| ![Hosts](docs/screenshots/hosts-light.png) | ![Add a recipe](docs/screenshots/add-recipe-light.png) |
+| ![Hosts](docs/screenshots/hosts-light.png) | ![Weights](docs/screenshots/weights-light.png) |
 
 <details>
 <summary>More screenshots</summary>
 
-| Recipe editor with command preview | Schedules & timeline |
+| Add a recipe: paste YAML or a script | Recipe editor with command preview |
 |---|---|
-| ![Recipe editor](docs/screenshots/recipe-editor-light.png) | ![Schedules](docs/screenshots/schedules-light.png) |
+| ![Add a recipe](docs/screenshots/add-recipe-light.png) | ![Recipe editor](docs/screenshots/recipe-editor-light.png) |
+
+| Schedules & timeline | |
+|---|---|
+| ![Schedules](docs/screenshots/schedules-light.png) | |
 
 The **🙈 Blur** toggle hides host names and IPs, which is handy for screen shares.
 </details>
