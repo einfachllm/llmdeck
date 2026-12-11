@@ -99,7 +99,7 @@ keyboard shortcuts · installable on your phone's home screen · a JSON API for 
 Anyone who can log in or holds an agent token can run any container on your machines, so keep the
 manager on a trusted network. [Tailscale](https://einfachllm.github.io/llmdeck/stable/several-machines/)
 is the recommended setup. The installers generate strong passwords and tokens, weak ones are refused,
-and logins are rate-limited. Details: [Security & users](https://einfachllm.github.io/llmdeck/dev/security/)
+and logins are rate-limited. Details: [Security & users](https://einfachllm.github.io/llmdeck/stable/security/)
 and [SECURITY.md](SECURITY.md).
 
 ## Documentation
@@ -108,9 +108,12 @@ and [SECURITY.md](SECURITY.md).
 
 [Quick start](https://einfachllm.github.io/llmdeck/stable/quick-start/) ·
 [Recipes](https://einfachllm.github.io/llmdeck/stable/recipes/) ·
+[Live playground](https://einfachllm.github.io/llmdeck/stable/live/) ·
+[OpenAI gateway](https://einfachllm.github.io/llmdeck/stable/gateway/) ·
+[Benchmarks & history](https://einfachllm.github.io/llmdeck/stable/benchmarks/) ·
 [Weights](https://einfachllm.github.io/llmdeck/stable/weights/) ·
 [Several machines](https://einfachllm.github.io/llmdeck/stable/several-machines/) ·
-[Schedules](https://einfachllm.github.io/llmdeck/dev/schedules/) ·
+[Schedules](https://einfachllm.github.io/llmdeck/stable/schedules/) ·
 [Health findings](https://einfachllm.github.io/llmdeck/stable/health/) ·
 [Configuration](https://einfachllm.github.io/llmdeck/stable/configuration/)
 
@@ -118,8 +121,11 @@ and [SECURITY.md](SECURITY.md).
 
 **OpenAI-compatible `/v1` gateway** with optional Bearer API key, on-demand model switching
 (`DGXM_GATEWAY_AUTOLOAD=1`), and idle auto-unload (`DGXM_GATEWAY_IDLE_TIMEOUT`); **recipe version
-history** with diffs and restore; and a **Benchmarks** tab to save and compare runs side by side.
-Full history: [CHANGELOG.md](CHANGELOG.md).
+history** with diffs and restore; a **Benchmarks** tab to save and compare runs side by side;
+**Live playground `/v1/responses` support** with stateful multi-turn chaining (`previous_response_id`),
+a **Reasoning** effort selector (`off`/`low`/`medium`/`high`), accurate `usage`-based tok/s, and a
+4-column card grid; plus the **Tortoise** (`qwen4-engine`) example recipe. Full history:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 

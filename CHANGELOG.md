@@ -6,7 +6,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [0.8.0] - 2026-12-10
+## [0.8.0] - 2026-12-11
 
 ### Added
 - **OpenAI-compatible gateway at `/v1`.** One endpoint for every running model on every host: the hub
@@ -26,6 +26,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   speed and errors together with the recipe version, host and prompt. Tick two results to compare them:
   percent change per metric, which side is better, warnings for unlike runs, and the recipe settings that
   differ between the two versions.
+- **Live playground `/v1/responses`, multi-turn chaining and reasoning effort.** Pick
+  `Auto (chat → responses)`, `Responses (/v1/responses)` or `Chat (/v1/chat/completions)` in the Live
+  tab (in Auto mode, engines that only serve `/v1/responses` are used automatically). Choose a
+  **Reasoning** effort (`Default`, `Off`, `Low`, `Medium`, `High`) to control thinking on reasoning
+  models. Turn on **Chain turns** to send each agent's `previous_response_id` on the next run (with
+  **Reset session** to clear stored IDs). Cards also display `cached` prompt tokens and the
+  `response_id` when reported.
+- New example recipe `qwen4-35b-a3b-tortoise.yaml`: Qwen4-35B-A3B-NVFP4 served natively by Tortoise
+  (`qwen4-engine`) on DGX Spark (GB10) with 262k context, 4 continuous-batching slots and the OpenAI
+  Responses API.
 
 ### Changed
 - **Modularized hub backend and dashboard frontend.** Split `llmdeck/main.py` into `llmdeck/schemas.py`
@@ -33,6 +43,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `llmdeck/manager_jobs.py` from `llmdeck/manager.py`, and split `llmdeck/static/app.js` into focused
   scripts (`live.js`, `editor.js`, `weights.js`, `copies.js`, `schedules.js`, `admin.js`) with no build
   step required.
+- **Wider Live playground grid:** agent cards now lay out in 4 columns on wide screens (2 columns below
+  1200 px).
+
+### Fixed
+- **Accurate Live playground tok/s:** finished cards now compute tok/s from the engine's reported `usage`
+  completion token count when available (instead of the heuristic chunk count), and the streaming
+  estimator is tuned to ~5–6 characters per token.
+- **Gateway idle auto-unload safety:** idle unload checks the latest start/switch/restart event so it
+  only stops models that gateway auto-load itself started last, and detaches the timer before stopping to
+  avoid racing with a concurrent autoload switch.
 
 ## [0.7.0] - 2026-12-06
 

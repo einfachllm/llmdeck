@@ -34,8 +34,9 @@ flowchart LR
 - **The dashboard** is the one place where you control everything. It runs on one of your machines (the
   *hub*).
 - **Every other machine** has a small helper installed (an *agent*) that does what the dashboard asks.
-- **Your apps talk to the models directly.** The dashboard only switches models on and off. It never sees
-  your chats.
+- **Your apps talk to the models directly** (or optionally through the hub's
+  [OpenAI-compatible `/v1` gateway](gateway.md) if you want one fixed URL with on-demand model switching).
+  By default, the dashboard only switches models on and off and never sees your chats.
 
 !!! tip "Only one machine?"
     Then the dashboard and the models live on the same computer. You don't need anything else.

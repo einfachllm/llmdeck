@@ -33,7 +33,13 @@ silicon, or any Linux box – from any browser on your network.
   → [Several machines](several-machines.md#the-hosts-tab)
 - **Start, stop, restart or "switch to"** a model - switching stops the other models on that machine and
   frees memory first, with a preview of what it frees and whether the endpoint stays - plus live status,
-  logs and **schedules**.
+  logs and **schedules**. → [Schedules](schedules.md)
+- **OpenAI-compatible `/v1` gateway.** Point your apps at one hub URL and pick models by name; optionally
+  start models on demand (`DGXM_GATEWAY_AUTOLOAD=1`) and unload them after inactivity.
+  → [OpenAI gateway](gateway.md)
+- **Live playground, benchmarks & recipe history.** Test up to 128 concurrent agents live (Chat or
+  Responses API), save benchmark runs tied to numbered recipe versions, and compare changes side by side.
+  → [Live playground](live.md) · [Benchmarks & history](benchmarks.md)
 
 ## Where to start
 
@@ -46,6 +52,14 @@ silicon, or any Linux box – from any browser on your network.
 -   **[Recipes](recipes.md)**
 
     Add recipes by pasting YAML or a script, and move them between machines and managers.
+
+-   **[OpenAI gateway](gateway.md)**
+
+    One `/v1` endpoint for all your models, with optional on-demand switching and idle unload.
+
+-   **[Benchmarks & history](benchmarks.md)**
+
+    Track numbered recipe versions, save benchmark runs and compare changes side by side.
 
 -   **[Weights](weights.md)**
 
@@ -65,5 +79,5 @@ silicon, or any Linux box – from any browser on your network.
 
 </div>
 
-Settings are in the [Configuration](configuration.md) reference. Schedules, security, upgrading and
-monitoring are in the [README on GitHub](https://github.com/einfachllm/llmdeck#readme) for now.
+See also [Live playground](live.md), [Schedules](schedules.md), [Health findings](health.md) and
+[Security & users](security.md).
