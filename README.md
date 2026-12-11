@@ -40,8 +40,12 @@ Open `http://<machine>:8090` and log in as `admin`. Prefer Docker? Run
 - **📈 Know what's happening.** Live tokens/s, running requests, KV-cache use, typical boot time, and
   health findings that explain a failed start in plain words (e.g. *CUDA out of memory*, plus what
   usually helps).
-- **⚡ Benchmark in seconds.** The live playground sends one prompt to up to 128 concurrent agents and
-  shows tok/s, TTFT and prefill speed per agent in real time.
+- **🌐 One OpenAI-compatible `/v1` gateway.** Point any app at `http://<hub>:8090/v1` and pick models by
+  name across all your machines — `chat/completions`, `responses`, `embeddings` and streaming included.
+  Optionally auto-load models on demand and unload them after inactivity.
+- **⚡ Benchmark & compare in seconds.** Test up to 128 concurrent agents live (Chat or Responses API,
+  multi-turn chaining, reasoning effort), save benchmark runs tied to **numbered recipe versions**, and
+  compare changes side by side with diffs and one-click restore.
 
 ## Works with your engines
 
