@@ -802,7 +802,13 @@ silicon, or any Linux box – from any browser on your network.</p>
   → <a href="several-machines/#the-hosts-tab">Several machines</a></li>
 <li><strong>Start, stop, restart or "switch to"</strong> a model - switching stops the other models on that machine and
   frees memory first, with a preview of what it frees and whether the endpoint stays - plus live status,
-  logs and <strong>schedules</strong>.</li>
+  logs and <strong>schedules</strong>. → <a href="schedules/">Schedules</a></li>
+<li><strong>OpenAI-compatible <code>/v1</code> gateway.</strong> Point your apps at one hub URL and pick models by name; optionally
+  start models on demand (<code>DGXM_GATEWAY_AUTOLOAD=1</code>) and unload them after inactivity.
+  → <a href="gateway/">OpenAI gateway</a></li>
+<li><strong>Live playground, benchmarks &amp; recipe history.</strong> Test up to 128 concurrent agents live (Chat or
+  Responses API), save benchmark runs tied to numbered recipe versions, and compare changes side by side.
+  → <a href="live/">Live playground</a> · <a href="benchmarks/">Benchmarks &amp; history</a></li>
 </ul>
 <h2 id="where-to-start">Where to start<a class="headerlink" href="#where-to-start" title="Permanent link">&para;</a></h2>
 <div class="grid cards">
@@ -814,6 +820,14 @@ silicon, or any Linux box – from any browser on your network.</p>
 <li>
 <p><strong><a href="recipes/">Recipes</a></strong></p>
 <p>Add recipes by pasting YAML or a script, and move them between machines and managers.</p>
+</li>
+<li>
+<p><strong><a href="gateway/">OpenAI gateway</a></strong></p>
+<p>One <code>/v1</code> endpoint for all your models, with optional on-demand switching and idle unload.</p>
+</li>
+<li>
+<p><strong><a href="benchmarks/">Benchmarks &amp; history</a></strong></p>
+<p>Track numbered recipe versions, save benchmark runs and compare changes side by side.</p>
 </li>
 <li>
 <p><strong><a href="weights/">Weights</a></strong></p>
@@ -833,8 +847,8 @@ silicon, or any Linux box – from any browser on your network.</p>
 </li>
 </ul>
 </div>
-<p>Settings are in the <a href="configuration/">Configuration</a> reference. Schedules, security, upgrading and
-monitoring are in the <a href="https://github.com/einfachllm/llmdeck#readme">README on GitHub</a> for now.</p>
+<p>See also <a href="live/">Live playground</a>, <a href="schedules/">Schedules</a>, <a href="health/">Health findings</a> and
+<a href="security/">Security &amp; users</a>.</p>
 
 
 

@@ -947,8 +947,9 @@ and from there you start, stop and switch models on every machine you have.</p>
 <li><strong>The dashboard</strong> is the one place where you control everything. It runs on one of your machines (the
   <em>hub</em>).</li>
 <li><strong>Every other machine</strong> has a small helper installed (an <em>agent</em>) that does what the dashboard asks.</li>
-<li><strong>Your apps talk to the models directly.</strong> The dashboard only switches models on and off. It never sees
-  your chats.</li>
+<li><strong>Your apps talk to the models directly</strong> (or optionally through the hub's
+  <a href="../gateway/">OpenAI-compatible <code>/v1</code> gateway</a> if you want one fixed URL with on-demand model switching).
+  By default, the dashboard only switches models on and off and never sees your chats.</li>
 </ul>
 <div class="admonition tip">
 <p class="admonition-title">Only one machine?</p>

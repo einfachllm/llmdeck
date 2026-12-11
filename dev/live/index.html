@@ -416,6 +416,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#multi-turn-chaining-v1responses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multi-turn chaining (/v1/responses)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ttft-and-prefill" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -726,6 +737,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#multi-turn-chaining-v1responses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multi-turn chaining (/v1/responses)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ttft-and-prefill" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -783,15 +805,28 @@ model or an engine setting quickly — not for logging your agents' traffic.</p>
 <li>Open <strong>Live</strong> and select the model. The endpoint it serves is shown below the selector.</li>
 <li>Type <strong>one prompt</strong>. Every agent runs this same prompt — that makes tok/s directly comparable.
    <strong>Load examples</strong> fills in a starter prompt.</li>
-<li>Choose how many <strong>agents</strong> to open (1–128). All of them start at once and run the same prompt,
-   then press <strong>▶ Run agents</strong>.</li>
+<li>Choose how many <strong>agents</strong> to open (1–128), an optional <strong>Reasoning</strong> effort (<code>Default</code>,
+   <code>Off (no thinking)</code>, <code>Low</code>, <code>Medium</code>, <code>High</code>), and the <strong>API</strong> mode:</li>
+<li><strong>Auto (chat → responses)</strong> <em>(default)</em>: tries <code>/v1/chat/completions</code> first and falls back to
+     <code>/v1/responses</code> automatically for engines that only serve the Responses API.</li>
+<li><strong>Responses (<code>/v1/responses</code>)</strong>: uses the OpenAI Responses API directly.</li>
+<li><strong>Chat (<code>/v1/chat/completions</code>)</strong>: uses Chat Completions only.</li>
+<li>Press <strong>▶ Run agents</strong> — all agents start at once and run the same prompt.</li>
 </ol>
-<p>Reasoning models stream their thinking in <code>reasoning_content</code> and the answer in <code>content</code>. The
-<strong>💭 Thinking</strong> button shows or hides the thinking text on each card; tok/s always counts both, so the
-speed stays honest. Thinking is hidden by default.</p>
-<p>Every agent is one OpenAI-compatible streaming chat completion. While the
-answers stream in, each card shows its prompt, its latest tokens/second, the tokens generated so far
-and the elapsed time. A failed request shows its error on the card instead of stopping the others.</p>
+<p>Reasoning models stream their thinking in <code>reasoning_content</code> (or Responses reasoning deltas) and the
+answer in <code>content</code>. The <strong>💭 Thinking</strong> button shows or hides the thinking text on each card; tok/s
+always counts both, so the speed stays honest. Thinking is hidden by default.</p>
+<h2 id="multi-turn-chaining-v1responses">Multi-turn chaining (<code>/v1/responses</code>)<a class="headerlink" href="#multi-turn-chaining-v1responses" title="Permanent link">&para;</a></h2>
+<p>Turn on <strong>🔗 Chain turns</strong> to test stateful multi-turn sessions (and KV-cache / prefix reuse) with
+engines that implement <code>/v1/responses</code>. Turning it on switches the API mode to <strong>Responses</strong>: after each
+run, the hub remembers every agent's <code>response_id</code> and sends it as <code>previous_response_id</code> on the next
+run. Each card's footer shows the active <code>response_id</code> and any <code>cached</code> prompt tokens reported by the
+engine. Click <strong>↺ Reset session</strong> (or select a different model) to clear the stored response IDs and
+start fresh.</p>
+<p>Every agent runs one streaming request. Cards are arranged in a 4-column grid on wide screens (2 columns
+below 1200 px). While answers stream in, each card shows its prompt, its latest tokens/second, the tokens
+generated so far, cached tokens (when reported) and the elapsed time. A failed request shows its error on
+the card instead of stopping the others.</p>
 <p>The summary shows combined tokens/second, total tokens, elapsed time, average TTFT, prefill tok/s,
 per-agent speed and a sparkline of the combined rate. <strong>■ Stop</strong> cancels an in-flight run.</p>
 <h2 id="ttft-and-prefill">TTFT and prefill<a class="headerlink" href="#ttft-and-prefill" title="Permanent link">&para;</a></h2>
@@ -807,14 +842,15 @@ They are sent only to the selected model endpoint. The hub derives that endpoint
 recipe you selected, so the feature cannot be used to probe arbitrary addresses on your network.</p>
 </div>
 <h2 id="how-the-speed-is-measured">How the speed is measured<a class="headerlink" href="#how-the-speed-is-measured" title="Permanent link">&para;</a></h2>
-<p>Completion tokens are counted from the streamed response chunks (or the server's <code>usage</code> total when
-it reports one) and divided by the time from the first to the last token. That includes thinking and
-answer tokens. The pause after the last token (before <code>usage</code> / <code>[DONE]</code>) is not counted, so a card
-does not fall to a bogus 0.6 tok/s at the end. A prompt that fails has no token speed.</p>
-<p>Every agent (up to 128) starts at once; there is no throttle setting. Speed readings are smoothed
-with a short moving average and the sparkline is a curve, so the chart moves gently instead of
-jumping between samples. A finished agent's tok/s is its average over the whole generation, so
-short answers get a real number instead of 0.0.</p>
+<p>While a response is streaming, tokens are estimated from the streamed chunks (~5–6 characters per token)
+and smoothed with a short moving average so the chart moves gently. When an agent finishes, its final
+tok/s uses the engine's reported <code>usage</code> completion token count when available (falling back to the
+streamed estimate), divided by the active generation window from the first to the last token. That
+includes thinking and answer tokens. The pause after the last token (before <code>usage</code> / <code>[DONE]</code>) is not
+counted, so a card does not fall to a bogus 0.6 tok/s at the end. A prompt that fails has no token speed.</p>
+<p>Every agent (up to 128) starts at once; there is no throttle setting. The sparkline is a smoothed curve
+of the combined rate, and a finished agent's tok/s is its average over the whole generation, so short
+answers get a real number instead of 0.0.</p>
 
 
 
