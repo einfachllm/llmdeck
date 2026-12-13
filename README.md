@@ -11,7 +11,7 @@ that Linux box under the desk. Save each working setup once as a **recipe** for 
 MLX or any other engine. Then start, stop or **switch** models with one click, from any browser on your
 network, including your phone.
 
-![Recipes dashboard: host memory, Now serving and the model library](docs/screenshots/recipes-light.png)
+![Recipes dashboard: host memory and the model library](docs/screenshots/recipes-light.png)
 
 ## Try it in 30 seconds
 

@@ -23,6 +23,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `GET`/`PUT /api/usage/prices`.
 
 ### Changed
+- **Recipes: no separate "Now serving" section.** Running models are cards in the model library, sorted
+  first, with their endpoint, live speed and Stop / Restart / Logs on the card. This saves the space the
+  wide rows took.
 - **New dark theme:** graphite with a teal accent, replacing the warm dark palette. The light theme is
   unchanged.
 

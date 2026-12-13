@@ -412,13 +412,13 @@ input[readonly] { opacity: .6; }
 .card[data-color=orange] { --card-accent: #f2884b; }
 .card[data-color=yellow] { --card-accent: #f0c93a; }
 .card[data-color=red]    { --card-accent: #ef5b5b; }
-.card[data-color]:not([data-color=""]):not([data-color=black]):not(.lib-card):not(.serving-card) {
+.card[data-color]:not([data-color=""]):not([data-color=black]):not(.lib-card) {
   background: color-mix(in srgb, var(--card-accent) 11%, var(--panel));
   border-left: 4px solid var(--card-accent);
 }
-.card[data-color=black]:not(.lib-card):not(.serving-card) { background: #05070c; border-color: #1a2133; border-left: 4px solid #000; color: #e3e8f2; }
-.card[data-color=black]:not(.lib-card):not(.serving-card) .card-desc,
-.card[data-color=black]:not(.lib-card):not(.serving-card) .kv dt { color: #6f7a91; }
+.card[data-color=black]:not(.lib-card) { background: #05070c; border-color: #1a2133; border-left: 4px solid #000; color: #e3e8f2; }
+.card[data-color=black]:not(.lib-card) .card-desc,
+.card[data-color=black]:not(.lib-card) .kv dt { color: #6f7a91; }
 
 /* engine colour: one neutral card background, the left border and pet badge carry the engine */
 .card[data-engine="vllm"]      {--eng-color:var(--eng-vllm)}
@@ -428,8 +428,7 @@ input[readonly] { opacity: .6; }
 .card[data-engine="mlx"]       {--eng-color:var(--eng-mlx)}
 .card[data-engine="custom"]    {--eng-color:var(--eng-custom)}
 
-.card.lib-card[data-engine],
-.card.serving-card[data-engine]{
+.card.lib-card[data-engine]{
   background:var(--panel);
   border-left:4px solid var(--eng-color);
   transition:box-shadow .2s, transform .2s;
@@ -438,7 +437,7 @@ input[readonly] { opacity: .6; }
   box-shadow:0 6px 20px color-mix(in srgb,var(--eng-color) 18%,transparent);
   transform:translateY(-1px);
 }
-.card.serving-card[data-engine]{
+.card.lib-card.is-live[data-engine]{
   background:linear-gradient(90deg,color-mix(in srgb,var(--eng-color) 7%,var(--panel)),var(--panel) 45%);
   box-shadow:0 0 0 1px color-mix(in srgb,var(--eng-color) 35%,transparent),
              0 6px 22px color-mix(in srgb,var(--eng-color) 14%,transparent);
@@ -982,30 +981,16 @@ span.hf { cursor: default; padding: 0 7px; }
 #serving-sec { margin-bottom: 18px; }
 #serving-sec:empty { display: none; }
 
-/* ---- now serving: wide hero row ---- */
-.serving-card { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto; gap: 20px; align-items: center;
-  padding: 16px 20px; border-color: color-mix(in srgb, var(--green) 45%, transparent);
-  background: linear-gradient(120deg, color-mix(in srgb, var(--green) 7%, transparent), var(--panel) 55%); }
-.serving-card.is-loading, .serving-card.is-starting { border-color: color-mix(in srgb, var(--yellow) 50%, transparent);
-  background: linear-gradient(120deg, color-mix(in srgb, var(--yellow) 6%, transparent), var(--panel) 55%); }
-.sv-title { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-.sv-title .card-title { font-size: 16.5px; }
-.sv-sub { color: var(--muted); font-size: 12.5px; margin-top: 4px; word-break: break-word; }
-.sv-status { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+/* ---- running model card: endpoint to copy and live numbers ---- */
 .endpoint-box { display: flex; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid var(--border);
   border-radius: 8px; padding: 7px 11px; margin-top: 9px; max-width: 440px; }
 .endpoint-box code, .endpoint-box a { font-size: 12.5px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
 .endpoint-box .copy-mini { margin-left: auto; flex: none; }
-.sv-metrics { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-.sv-metrics .card-metrics { white-space: normal; overflow-x: visible; }
-/* The chart scales with the column via viewBox; a fixed CSS width on the 72px-wide SVG
-   overflowed the flex column and produced a horizontal scrollbar. */
-.sv-metrics .spark { width: 100%; max-width: 100%; height: 34px; }
-.sv-metrics .spark polyline { stroke: var(--green); }
-.sv-actions { display: flex; flex-direction: column; gap: 7px; min-width: 116px; }
-.sv-actions .row2 { display: flex; gap: 7px; }
-.sv-actions .row2 .btn { flex: 1; justify-content: center; }
-@media (max-width: 1100px) { .serving-card { grid-template-columns: 1fr; } .sv-actions { flex-direction: row; flex-wrap: wrap; } }
+.lib-card.is-live .live-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.lib-card.is-live .endpoint-box { margin-top: 0; max-width: none; }
+.lib-card.is-live .card-metrics { white-space: normal; overflow-x: visible; }
+.lib-card.is-live .card-actions { display: flex; gap: 7px; }
+.lib-card.is-live .card-actions .stop { flex: 1; justify-content: center; }
 
 /* ---- compact library card ---- */
 .card.lib-card { cursor: pointer; max-width: 760px; min-width: 0; }
@@ -1206,17 +1191,15 @@ main { max-width: 1240px; padding: 24px; }
 
 /* ---- active bay: the serving model is framed, not glowing ---- */
 .card { border-radius: var(--radius); transition: border-color .1s ease-out; }
-.card.serving-card[data-engine] {
+.card.lib-card.is-live[data-engine] {
   background: var(--panel);
   border: 2px solid var(--text);
   border-left: 4px solid var(--eng-color);
   box-shadow: none;
 }
-.card.serving-card { background: var(--panel); }
-.card.serving-card.is-loading, .card.serving-card.is-starting { background: var(--panel); border-color: var(--yellow); }
+.card.lib-card.is-live.is-loading, .card.lib-card.is-live.is-starting { border-color: var(--yellow); border-left-color: var(--eng-color); }
 .card.is-ready { box-shadow: none; }
 .card.lib-card[data-engine]:hover { box-shadow: none; transform: none; border-color: var(--border-strong); }
-.sv-title .card-title { font-family: "Space Grotesk", "Inter", sans-serif; font-size: 17px; }
 .card-title { font-family: "Space Grotesk", "Inter", sans-serif; letter-spacing: .005em; }
 .endpoint-box { border-radius: 6px; }
 .endpoint-box code, .endpoint-box a { font-family: "JetBrains Mono", ui-monospace, monospace; }
@@ -1378,3 +1361,4 @@ td.num { text-align: right; }
 @media (max-width: 640px) { .bench-setup-row, .bench-setup-row:last-of-type { grid-template-columns: 1fr; } .bench-setup-row .bench-wide { grid-column: auto; } }
 #bench-prompt { min-height: 0; height: 84px; resize: vertical; }
 .bench-bar select { max-width: 320px; }
+.card.lib-card.is-live[data-engine]:hover { border-color: var(--text); border-left-color: var(--eng-color); }

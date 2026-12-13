@@ -62,10 +62,10 @@ flowchart LR
     class r card
 ```
 
-In the dashboard, running models appear as **Now serving** rows with their endpoint and live metrics,
-and the stopped ones as cards in the **model library** (light theme here):
+In the dashboard, every recipe is a card in the **model library**. Running models come first, and their
+cards show the endpoint and live metrics (light theme here):
 
-![Recipes dashboard: Now serving and the model library, light theme](screenshots/recipes-light.png)
+![Recipes dashboard: host memory and the model library, light theme](screenshots/recipes-light.png)
 
 You will soon have many recipes: one model in two sizes, the same model on several machines, a fast
 model for coding and a big one for hard questions. That is fine. Each card is independent, and

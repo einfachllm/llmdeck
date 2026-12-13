@@ -93,15 +93,15 @@ and restart the service.
 
 3. **Import**, check the fields and the command preview, then **Save**.
 4. Click **Start** on the new card. The status goes from *starting* to *loading* to *ready*; the running
-   model moves into the dashboard's **Now serving** section with its endpoint and live speed, requests
-   and KV-cache use:
+   model moves to the front of the library, and its card shows its endpoint and live speed, requests and
+   KV-cache use:
 
-    ![Recipes dashboard: host memory, Now serving and the model library](screenshots/recipes-light.png)
+    ![Recipes dashboard: host memory and the model library](screenshots/recipes-light.png)
 
 A second model with the same settings: **⧉ Duplicate** in the card's **⋯** menu, then change the model. In
 the editor, **Recipe file…** exports a recipe as YAML.
 
-When the model is ready, its OpenAI-compatible API is at the endpoint shown in its **Now serving** row:
+When the model is ready, its OpenAI-compatible API is at the endpoint shown on its card:
 
 ```bash
 curl http://<machine>:<port>/v1/models
