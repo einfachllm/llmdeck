@@ -49,6 +49,17 @@ function recordConsole(recipes) {
   cx.peak.prompt = Math.max(cx.peak.prompt, a.prompt);
 }
 
+/* Generation speed of one request. Over the time after the first token when that is long enough to
+ * measure; else (an answer that came in one piece) over the whole request, which includes the prompt. */
+const MIN_DECODE_MS = 100;
+function reqTps(r) {
+  const out = r.output_tokens, total = r.total_ms;
+  if (!out || !total) return "–";
+  const decode = r.ttft_ms != null ? total - r.ttft_ms : 0;
+  if (out > 1 && decode >= MIN_DECODE_MS) return fmtTps((out - 1) / (decode / 1000));
+  return `<span title="Answer arrived in one piece: tokens over the whole request">≥${fmtTps(out / (total / 1000))}</span>`;
+}
+
 /* An area (or line) chart of the sampled history, with a hover title per sample. */
 function cxHistoryChart(key, { w = 400, h = 130, area = true, label = "" } = {}) {
   const pts = cx.hist;
@@ -156,11 +167,11 @@ function renderConsole() {
     return `<tr>
       <td class="mono muted">${esc(clockOf(r.ts))}</td>
       <td>${esc(r.client)}</td>
-      <td class="mono">${esc(r.model || "–")}</td>
+      <td class="mono cx-model" title="${esc(r.model || "")}">${esc(r.model || "–")}</td>
       <td class="mono num">${fmtCount(r.prompt_tokens)}</td>
       <td class="mono num">${r.output_tokens == null ? "–" : `${r.estimated ? "~" : ""}${fmtCount(r.output_tokens)}`}</td>
       <td class="mono num${bad ? " bad" : ""}">${bad ? `HTTP ${r.status}` : fmtMs(r.ttft_ms)}${r.waited_load ? ` <span class="cx-pill" title="Waited for the model to load">load</span>` : ""}</td>
-      <td class="mono num">${!bad && r.output_tokens && r.total_ms && r.ttft_ms != null && r.total_ms > r.ttft_ms ? fmtTps(r.output_tokens / ((r.total_ms - r.ttft_ms) / 1000)) : "–"}</td>
+      <td class="mono num">${bad ? "–" : reqTps(r)}</td>
     </tr>`;
   }).join("");
   const table = recent.length ? `<div class="table-wrap"><table class="cx-table">
@@ -235,7 +246,9 @@ function deltaHtml(now, prev, { lowerIsBetter = false, unit = "%" } = {}) {
   const pct = ((now - prev) / prev) * 100;
   if (Math.abs(pct) < 0.5) return `<span class="muted">same as before</span>`;
   const better = lowerIsBetter ? pct < 0 : pct > 0;
-  return `<span class="${better ? "good" : "warn"}">${pct > 0 ? "▲" : "▼"} ${Math.abs(Math.round(pct))} ${unit}</span> <span class="muted">vs previous period</span>`;
+  // Past +200 %, a factor reads better ("×181" rather than "18067 %").
+  const amount = pct > 200 ? `×${now / prev < 10 ? +(now / prev).toFixed(1) : fmtCount(now / prev)}` : `${Math.abs(Math.round(pct))} ${unit}`;
+  return `<span class="${better ? "good" : "warn"}">${pct > 0 ? "▲" : "▼"} ${amount}</span> <span class="muted">vs previous period</span>`;
 }
 
 function stackedChart(u) {
