@@ -592,10 +592,7 @@ $("#topology").addEventListener("click", async (ev) => {
     if (!r) return;
     const act = ract.dataset.tact;
     if (act === "start") {
-      const res = await runAction(id, `/api/recipes/${id}/start`, null, await startBusyLabel(r));
-      if (res instanceof Error && /memory/i.test(res.message) && confirm(`${blurHostText(res.message)}\n\nStart anyway?`)) {
-        await runAction(id, `/api/recipes/${id}/start?force=true`, null, "Starting…");
-      }
+      await startRecipe(r);
     } else if (act === "stop") {
       await runAction(id, `/api/recipes/${id}/stop`, null, "Stopping…");
     } else if (act === "logs") {
@@ -1406,7 +1403,8 @@ function renderRecipes() {
     <span class="hint">${view.sort === "manual" ? "drag cards to reorder" : "click a card for details · ⋯ for actions"}</span></div>` : "";
   $("#recipes").innerHTML = html + (lib.length
     ? libHead + (view.group ? groupedHtml(lib) : plainCardsHtml(lib))
-    : (list.length ? "" : `<div class="empty">No recipe matches the current filter.</div>`));
+    : (list.length ? "" : `<div class="empty">No recipe matches the current filter.</div>`))
+    + (typeof catalogHtml === "function" && !view.search && !view.status ? catalogHtml() : "");
   if (drawerId != null) renderDrawer();
 }
 
@@ -1702,10 +1700,7 @@ async function handleRecipeCardsClick(ev) {
     if (!r) return;
     const act = btn.dataset.act;
     if (act === "start") {
-      const res = await runAction(id, `/api/recipes/${id}/start`, null, await startBusyLabel(r));
-      if (res instanceof Error && /memory/i.test(res.message) && confirm(`${blurHostText(res.message)}\n\nStart anyway?`)) {
-        await runAction(id, `/api/recipes/${id}/start?force=true`, null, "Starting…");
-      }
+      await startRecipe(r);
     } else if (act === "stop") {
       const ok = await runAction(id, `/api/recipes/${id}/stop`, null, "Stopping…", { silent: true });
       if (ok === true) toast(`Stopped “${recipeTitle(r)}”`, "ok", {

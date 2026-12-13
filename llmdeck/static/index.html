@@ -523,6 +523,17 @@
     </form>
   </dialog>
 
+  <!-- Start found the weights missing: get them, then start -->
+  <dialog id="dlg-getweights" class="dialog" aria-labelledby="getw-title">
+    <form method="dialog">
+      <div class="dialog-head"><h3 id="getw-title">Get the weights</h3><button type="button" class="x" data-close>&times;</button></div>
+      <p class="hint" id="getw-hint"></p>
+      <div id="getw-list" class="getw-list"></div>
+      <label class="transfer-once"><input type="checkbox" id="getw-autostart" checked> Start the model when the weights are there</label>
+      <div class="dialog-foot"><span class="actions-gap"></span><button type="button" class="btn ghost" data-close>Cancel</button></div>
+    </form>
+  </dialog>
+
   <!-- Copy a recipe to other hosts -->
   <dialog id="dlg-copy" class="dialog" aria-labelledby="copy-title">
     <form id="form-copy" method="dialog">
@@ -730,6 +741,7 @@
   <script src="/static/editor.js"></script>
   <script src="/static/weights.js"></script>
   <script src="/static/copies.js"></script>
+  <script src="/static/catalog.js"></script>
   <script src="/static/schedules.js"></script>
   <script src="/static/wizard.js"></script>
   <script src="/static/benchmarks.js"></script>

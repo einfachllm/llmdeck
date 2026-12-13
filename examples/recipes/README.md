@@ -1,6 +1,7 @@
 # Importable recipes
 
-Ready-made recipes you paste into the manager instead of typing fields: click **＋ Add recipe**, paste
+These recipes are built into LLMDeck: a fresh install has every example model in its library, and the
+**Catalog** under the library adds the others. You can also paste them in yourself: click **＋ Add recipe**, paste
 a whole file from this folder, review the draft (name, port, paths) and create.
 
 Two formats are accepted:
@@ -23,7 +24,7 @@ folder.
 
 | File | Engine | What it is |
 |---|---|---|
-| [`qwen38-mtp.yaml`](qwen38-mtp.yaml) | vLLM | Qwen3.8-27B-NVFP4 with the model's own MTP drafts - the small compact recipe, and the one a fresh install starts with. |
+| [`qwen38-mtp.yaml`](qwen38-mtp.yaml) | vLLM | Qwen3.8-27B-NVFP4 with the model's own MTP drafts - the small compact recipe. |
 | [`qwen38-dflash.yaml`](qwen38-dflash.yaml) | vLLM | Qwen3.8-27B-NVFP4 with the DFlash2 drafter: speculative decoding, model and drafter from one registered folder. |
 | [`qwen38-dflash-docker.sh`](qwen38-dflash-docker.sh) | vLLM | The same recipe as a **starter script**: a plain `docker run`, and the fields the manager reads out of it. |
 | [`qwen38-sglang.yaml`](qwen38-sglang.yaml) | SGLang | The same model and drafter on SGLang's official image, **same port** - **Switch to** swaps the engine. |

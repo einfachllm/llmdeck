@@ -1362,3 +1362,16 @@ td.num { text-align: right; }
 #bench-prompt { min-height: 0; height: 84px; resize: vertical; }
 .bench-bar select { max-width: 320px; }
 .card.lib-card.is-live[data-engine]:hover { border-color: var(--text); border-left-color: var(--eng-color); }
+
+/* ---- catalog and "get the weights" ---- */
+.catalog-head { margin-top: 26px; }
+.catalog-card { border-style: dashed; }
+.catalog-card .card-actions { display: flex; gap: 7px; }
+.catalog-card .card-actions .go { flex: 1; justify-content: center; }
+.getw-list { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 12px; }
+.getw-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center;
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--panel-2); }
+.getw-row .muted { font-size: 12px; margin-top: 3px; }
+.getw-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+#dlg-getweights .hint { margin: 12px 18px 0; }
+#dlg-getweights .getw-list { margin: 12px 18px; }

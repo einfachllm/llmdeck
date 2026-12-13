@@ -57,6 +57,7 @@ function jobItemState(j, i) {
 // A job that changes what hosts have: refresh what the open tab shows once it is done.
 function afterJob(j) {
   loadRecipes();
+  if (j.kind === "download" || j.kind === "copy") startWaitingFor(j);
   if (j.kind === "download" || j.kind === "copy") afterWeightsChange();
 }
 

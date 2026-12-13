@@ -7,6 +7,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Recipe catalog in the app.** A fresh install starts with every example model in its library (not just
+  one), and a **Catalog** section under the library adds the rest with **＋ Add** / **▶ Add & start**
+  (`GET /api/catalog`, `POST /api/catalog/{file}`). The examples ship inside the package (`llmdeck/seed/`).
+- **Start gets missing weights.** When a model's weights are not on its machine, **Start** offers to
+  download them from Hugging Face, copy them from a machine that has them, or set the folder, and starts
+  the model by itself once they have arrived (`GET /api/recipes/{id}/weights`). A download remembers the
+  Hugging Face id on the weights entry.
 - **Console tab.** Live decode and prefill speed over all running models (with peaks and a 5-minute
   chart), time to first token, KV-cache and prefix-cache use, a memory map per machine (one cell per GB,
   each model in its colour, bright while it generates), the latest requests through `/v1`, and today's

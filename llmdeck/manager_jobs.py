@@ -182,6 +182,8 @@ class JobsMixin:
             w = next((w for w in self.db.list_weights() if w["name"].lower() == wname.lower()
                       or (w["source"] and w["source"] == repo)), None)
             state["weight_id"] = w["id"] if w else self.db.create_weight(wname, repo, {})
+        elif not (self.db.get_weight(state["weight_id"]) or {}).get("source"):
+            self.db.set_weight_source(state["weight_id"], repo)  # the next host's download knows the repo
         self.db.set_weight_location(state["weight_id"], host_id, path)
 
     # ---- copying weights between hosts ---------------------------------------------------------
