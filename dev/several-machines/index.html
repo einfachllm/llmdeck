@@ -981,8 +981,8 @@ open it. On a phone the machines stack along one line.</p>
 </ol>
 <p><strong>Images and weights on every machine:</strong></p>
 <ul>
-<li><strong>Images:</strong> in the <strong>Images</strong> tab, <strong>⤓ Pull…</strong> on an image runs <code>docker pull</code> on the machines you tick,
-  all at once (private registries: <code>docker login</code> on each machine once).</li>
+<li><strong>Images:</strong> a recipe's Docker image is pulled on a machine the first time the recipe starts there
+  (private registries: <code>docker login</code> on each machine once).</li>
 <li><strong>Weights from Hugging Face:</strong> in the <strong>Weights</strong> tab, <strong>⬇ Download from Hugging Face…</strong>. By default only the first
   ticked machine downloads; the others then copy from it over your network, so the model comes over the
   internet once. Needs the <code>hf</code> command there (<code>pip install -U huggingface_hub</code>); gated models need

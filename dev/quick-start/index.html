@@ -855,7 +855,7 @@ is for any other binary. For importing start scripts, also run <code>brew instal
 <span class="nb">cd</span><span class="w"> </span>llmdeck
 cp<span class="w"> </span>.env.example<span class="w"> </span>.env
 </code></pre></div>
-<p>Set <code>DGXM_PASSWORD</code> in <code>.env</code> (at least 12 characters, e.g. from <code>openssl rand -base64 18</code>), then:</p>
+<p>The initial login is <code>admin</code> / <code>admin</code> (<code>DGXM_PASSWORD</code> in <code>.env</code>). Then:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
 <p>Add <code>--build</code> to build the image yourself. The base file runs on any host; on NVIDIA hosts add
@@ -867,10 +867,10 @@ cp<span class="w"> </span>.env.example<span class="w"> </span>.env
 <p>Run the installers as your normal user, <strong>not with <code>sudo</code></strong>: they ask for it themselves where the
 service file needs it, and under sudo the service would run as root.</p>
 <h2 id="2-log-in">2. Log in<a class="headerlink" href="#2-log-in" title="Permanent link">&para;</a></h2>
-<p>Open <code>http://&lt;machine&gt;:8090</code> in a browser and log in as <strong>admin</strong> with the password from the installer
-(or the one you set in <code>.env</code>).</p>
-<p>To change the password, edit <code>DGXM_PASSWORD</code> in <code>.env</code> (at least 12 characters, no well-known passwords)
-and restart the service.</p>
+<p>Open <code>http://&lt;machine&gt;:8090</code> in a browser and log in as <strong>admin</strong> / <strong>admin</strong>. The dashboard then asks
+you to choose your own password (at least 3 characters). Choose a real one when other machines can reach
+the port: whoever logs in can start any container.</p>
+<p>Forgot it? Put a new <code>DGXM_PASSWORD</code> in <code>.env</code> and restart the service: it works for one login.</p>
 <h2 id="3-start-your-first-model">3. Start your first model<a class="headerlink" href="#3-start-your-first-model" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Click <strong>＋ Add recipe</strong> (shortcut <code>i</code>).</li>
@@ -894,14 +894,14 @@ nothing is started. This is not a sandbox - see
 </li>
 <li>
 <p>Click <strong>Start</strong> on the new card. The status goes from <em>starting</em> to <em>loading</em> to <em>ready</em>; the running
-   model moves into the dashboard's <strong>Now serving</strong> section with its endpoint and live speed, requests
-   and KV-cache use:</p>
-<p><img alt="Recipes dashboard: host memory, Now serving and the model library" src="../screenshots/recipes-light.png" /></p>
+   model moves to the front of the library, and its card shows its endpoint and live speed, requests and
+   KV-cache use:</p>
+<p><img alt="Recipes dashboard: host memory and the model library" src="../screenshots/recipes-light.png" /></p>
 </li>
 </ol>
 <p>A second model with the same settings: <strong>⧉ Duplicate</strong> in the card's <strong>⋯</strong> menu, then change the model. In
 the editor, <strong>Recipe file…</strong> exports a recipe as YAML.</p>
-<p>When the model is ready, its OpenAI-compatible API is at the endpoint shown in its <strong>Now serving</strong> row:</p>
+<p>When the model is ready, its OpenAI-compatible API is at the endpoint shown on its card:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>http://&lt;machine&gt;:&lt;port&gt;/v1/models
 </code></pre></div>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>

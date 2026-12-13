@@ -914,8 +914,8 @@ hub mode otherwise).</p>
 </tr>
 <tr>
 <td><code>DGXM_PASSWORD</code></td>
-<td><em>(empty)</em></td>
-<td>Dashboard password, at least <code>12</code> characters (shorter values or <code>change-me</code> refuse to start). <strong>Empty = no login</strong>: the manager only answers to requests addressed by IP, <code>localhost</code> or a local/Tailscale name - never by an arbitrary Host header. Always set it when other machines can reach the port: the manager can start arbitrary containers.</td>
+<td><code>admin</code></td>
+<td>Initial password of <code>DGXM_USER</code> (login <code>admin</code> / <code>admin</code>), at least <code>3</code> characters. It works for the first login, then the dashboard asks for your own. <strong>Set but empty (<code>DGXM_PASSWORD=</code>) = no login</strong>: the manager only answers to requests addressed by IP, <code>localhost</code> or a local/Tailscale name - never by an arbitrary Host header. Always set it when other machines can reach the port: the manager can start arbitrary containers.</td>
 </tr>
 <tr>
 <td><code>DGXM_PUBLISH_IP</code></td>

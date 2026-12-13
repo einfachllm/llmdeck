@@ -443,6 +443,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#usage-and-the-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Usage and the Console
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v1responses" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -737,6 +748,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#usage-and-the-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Usage and the Console
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v1responses" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -845,6 +867,22 @@ So every endpoint your engine implements works, for example:</p>
 the request to the engine too, so the engine stops generating.</p>
 <p><strong>Model names.</strong> Send the name the engine serves (<code>--served-model-name</code>) or the recipe's name. If you
 send the recipe name, the hub rewrites it to the served name for the engine.</p>
+<h2 id="usage-and-the-console">Usage and the Console<a class="headerlink" href="#usage-and-the-console" title="Permanent link">&para;</a></h2>
+<p>The hub keeps one row per gateway request: when, which client and model, the status, the token counts
+the engine reports in its <code>usage</code> object, the time to the first byte of the answer and the total time.
+The prompt and the answer are never stored. Rows are deleted after <code>DGXM_RETENTION_DAYS</code> (90 by default).
+The <strong>Usage</strong> and <strong>Console</strong> tabs show them.</p>
+<p><strong>Name your app</strong> with an <code>X-Client</code> header so it gets its own row in the Usage tab:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>http://&lt;hub&gt;:8090/v1/chat/completions<span class="w"> </span>-H<span class="w"> </span><span class="s2">"X-Client: notes-app"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span>-d<span class="w"> </span><span class="s1">'{"model": "qwen3-8b", "messages": [{"role": "user", "content": "Hi"}]}'</span>
+</code></pre></div>
+<p>Without it, the hub uses the <code>X-Title</code> header, then the request's <code>user</code> field, then the User-Agent's
+product name (for example <code>OpenAI</code> for the official SDKs).</p>
+<p><strong>Token counts in streams.</strong> A stream carries a <code>usage</code> object only if the client asks for one with
+<code>"stream_options": {"include_usage": true}</code>. Without it, the hub counts the stream's content events
+(about one token each) and marks the numbers as estimated.</p>
+<p><strong>Cost estimate.</strong> Admins can set prices in USD per million tokens (input, cached input, output) under
+<strong>Usage → Prices</strong> to see what the same traffic would cost on a paid API. Leave them at 0 to hide it.</p>
 <h2 id="v1responses">/v1/responses<a class="headerlink" href="#v1responses" title="Permanent link">&para;</a></h2>
 <p><code>previous_response_id</code>, <code>GET /v1/responses/{id}</code>, <code>DELETE /v1/responses/{id}</code> and cancelling need the
 engine that created the response. The hub remembers which recipe produced each response id and sends

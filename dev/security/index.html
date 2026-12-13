@@ -775,18 +775,19 @@
 <h1 id="security-users-and-monitoring">Security, users and monitoring<a class="headerlink" href="#security-users-and-monitoring" title="Permanent link">&para;</a></h1>
 <h2 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h2>
 <p>Anyone who can log in to the dashboard, or who knows an agent's token, can run any container or command
-on those machines - effectively root. So: always set <code>DGXM_PASSWORD</code>, use a long random agent token, and
+on those machines - effectively root. So: choose a real password at the first login, use a long random agent token, and
 keep everything on a trusted network or VPN (or behind an HTTPS reverse proxy). Report vulnerabilities
 as described in <a href="https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md">SECURITY.md</a>.</p>
-<p>Built-in protections: the installers generate a random password; the hub refuses to start with a password
-under 12 characters or a well-known one (<code>change-me</code>, <code>admin</code>, …), an agent with a token under 32 characters;
+<p>Built-in protections: the initial login <code>admin</code> / <code>admin</code> works once, then the dashboard asks for your own
+password (at least 3 characters; choose a real one when the port is reachable from other machines); an
+agent refuses to start with a token under 32 characters;
 after 10 wrong logins within 10 minutes an address is locked out for the rest of that window (logged);
 the database (it stores agent tokens) is readable by its owner only; requests that change
 something are only accepted from the dashboard itself (other websites cannot use your browser's saved
 login), and the dashboard cannot be embedded in other sites. Without any users it only answers when
 opened by IP address, <code>localhost</code> or a local/Tailscale name. Behind a reverse proxy, pass the original host (<code>X-Forwarded-Host</code>).</p>
 <h2 id="users-and-roles">Users and roles<a class="headerlink" href="#users-and-roles" title="Permanent link">&para;</a></h2>
-<p>Then open <code>http://&lt;machine&gt;:8090</code> and log in as <code>admin</code> with that password on the login page. That password
+<p>Then open <code>http://&lt;machine&gt;:8090</code> and log in as <code>admin</code> / <code>admin</code> on the login page. That password
 works once: right after logging in you choose your own, and from then on only yours works (the database keeps
 just its hash, never the password). The same goes for passwords an admin sets for others. Add more people
 under <strong>Users</strong>: <strong>admins</strong> can do everything, <strong>members</strong> see everything and start, stop, restart and switch

@@ -1167,9 +1167,9 @@ model on two engines as well: same weights entry, different image and port.</p>
 <ul>
 <li><strong>Host strip</strong> on top: one card per machine with a memory bar (one coloured segment per running model,
   plus GB free), GPU load and temperatures, what runs there, and the next scheduled run.</li>
-<li><strong>Now serving:</strong> the running models as wide rows with the endpoint (one click to copy), live tokens/s,
-  requests and KV-cache use, and Stop / Restart / Logs.</li>
-<li><strong>Model library:</strong> the stopped recipes as compact cards. Each shows the estimated VRAM footprint, the
+<li><strong>Model library:</strong> every recipe as a compact card, running ones first. A running model's card shows
+  the endpoint (one click to copy), live tokens/s, requests and KV-cache use, and Stop / Restart / Logs.
+  A stopped one's card shows the estimated VRAM footprint, the
   typical boot time (median of recent starts) and a fit line: <em>fits now</em> with the free memory, or what a
   <strong>⇄ Switch to</strong> would stop and free. One primary button per card (Start or Switch to); everything else
   lives behind <strong>⋯</strong> (Logs, Edit, Duplicate, Copy to hosts, Pin, Delete).</li>
