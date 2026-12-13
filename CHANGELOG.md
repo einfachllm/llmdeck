@@ -26,6 +26,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Recipes: no separate "Now serving" section.** Running models are cards in the model library, sorted
   first, with their endpoint, live speed and Stop / Restart / Logs on the card. This saves the space the
   wide rows took.
+- **Every tab uses the full window width** (up to 2000 px) instead of a 1240 px column.
+- **The Images tab is removed.** A recipe's image is still pulled on a host at its first start; the
+  `/api/images` endpoints stay.
+- **Console is the first tab** and the page the app opens on. Keyboard shortcuts 1–9: Console (1),
+  Recipes (2), Usage (3).
 - **New dark theme:** graphite with a teal accent, replacing the warm dark palette. The light theme is
   unchanged.
 

@@ -37,15 +37,14 @@
         <button type="button" class="x sidebar-close" id="btn-nav-close" aria-label="Close menu">&times;</button>
       </div>
       <nav class="tabs" aria-label="Sections">
-        <button class="tab active" data-tab="recipes">Recipes</button>
-        <button class="tab" data-tab="console" title="Live speed, memory and the latest requests across all hosts">Console</button>
+        <button class="tab active" data-tab="console" title="Live speed, memory and the latest requests across all hosts">Console</button>
+        <button class="tab" data-tab="recipes">Recipes</button>
         <button class="tab" data-tab="usage" title="Who used the /v1 gateway, which models, how fast">Usage</button>
         <button class="tab" data-tab="live" title="Run prompts against a serving model and watch live token speed">Live</button>
         <button class="tab" data-tab="benchmarks" title="Save benchmark results and compare two recipe changes">Benchmarks</button>
         <button class="tab" data-tab="schedules">Schedules</button>
         <button class="tab" data-tab="activity">Activity</button>
         <button class="tab" data-tab="hosts">Hosts<span class="tab-count hidden" id="join-count" title="Machines asking to be added"></span></button>
-        <button class="tab" data-tab="images">Images</button>
         <button class="tab" data-tab="models" title="Whether each host has the model weights your recipes use">Weights</button>
         <button class="tab admin-only" data-tab="users" title="Who can log in, and as admin or member">Users</button>
       </nav>
@@ -59,13 +58,13 @@
     <div class="main-col">
       <header class="topbar">
         <button class="nav-toggle" id="btn-nav" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">☰</button>
-        <div class="section-title" id="section-title">Recipes</div>
+        <div class="section-title" id="section-title">Console</div>
         <span id="conn-state" class="conn-badge hidden" role="status">⚠ connection lost</span>
         <div class="hosts-strip" id="hosts-strip"></div>
       </header>
 
       <main>
-    <section id="tab-recipes" class="panel">
+    <section id="tab-recipes" class="panel hidden">
       <div id="host-strip" class="host-strip" aria-label="Host health"></div>
       <div class="dash-toolbar">
         <div class="dash-search">
@@ -125,7 +124,7 @@
       </div>
     </section>
 
-    <section id="tab-console" class="panel hidden" aria-label="Live console">
+    <section id="tab-console" class="panel" aria-label="Live console">
       <div id="console-root" class="cx"></div>
     </section>
 
@@ -339,27 +338,6 @@
       <div class="table-wrap"><table class="table">
         <thead id="ports-head"></thead>
         <tbody id="ports"></tbody>
-      </table></div>
-    </section>
-
-    <section id="tab-images" class="panel hidden">
-      <div class="panel-head">
-        <h2>Images</h2>
-        <button class="btn ghost" id="btn-refresh-images">Refresh</button>
-      </div>
-      <p class="hint">The Docker images your recipes use and whether each host has them. <b>⬆</b> marks a newer tag
-        of the same image that is already on that host – click it to switch that host's recipes to it (a running
-        model keeps the old image until you restart it). <span id="images-native"></span></p>
-      <div class="toolbar images-toolbar">
-        <input id="images-search" type="search" placeholder="Search image or recipe…">
-        <span class="chips images-hosts" id="images-host" role="group" aria-label="Host"></span>
-        <button type="button" class="chip" id="images-only-newer" aria-pressed="false">⬆ Newer available</button>
-        <button type="button" class="chip" id="images-only-missing" aria-pressed="false">✗ Missing on a host</button>
-        <span class="images-summary muted" id="images-summary"></span>
-      </div>
-      <div class="table-wrap"><table class="table images-matrix">
-        <thead id="images-head"></thead>
-        <tbody id="images"></tbody>
       </table></div>
     </section>
 

@@ -139,6 +139,4 @@
   .ux-stack { height: 180px; }
 }
 
-/* Console and Usage are charts and tables: let them use wide screens instead of the app's 1240 px column. */
-main:has(> #tab-console:not(.hidden)), main:has(> #tab-usage:not(.hidden)) { max-width: 2000px; }
 .cx-table .cx-model { max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -4,7 +4,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const state = { meta: null, recipes: [], schedules: [], hosts: [], weights: [], busy: new Map(), tab: "recipes", blur: true, schedPaused: false };
+const state = { meta: null, recipes: [], schedules: [], hosts: [], weights: [], busy: new Map(), tab: "console", blur: true, schedPaused: false };
 try { state.blur = localStorage.getItem("llm.blur") !== "0"; } catch { /* storage unavailable */ }
 const STATUS_LABEL = { ready: "Ready", loading: "Loading model", starting: "Starting", stopped: "Stopped", failed: "Failed", offline: "Host offline" };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -75,7 +75,7 @@ function fmtHub(d, opts) {
 /* ---------------- tabs ---------------- */
 
 const TAB_TITLES = { recipes: "Recipes", console: "Console", usage: "Usage", live: "Live", benchmarks: "Benchmarks", schedules: "Schedules", activity: "Activity",
-                     hosts: "Hosts", images: "Images", models: "Weights", users: "Users" };
+                     hosts: "Hosts", models: "Weights", users: "Users" };
 
 function setNav(open) {
   $("#sidebar").classList.toggle("open", open);
@@ -99,7 +99,6 @@ $$(".tab").forEach((btn) => btn.addEventListener("click", () => {
   if (state.tab === "schedules") loadSchedules();
   if (state.tab === "activity") loadEvents();
   if (state.tab === "hosts") renderHosts();
-  if (state.tab === "images") loadImages();
   if (state.tab === "models") loadWeights();
   if (state.tab === "users") loadUsers();
 }));
@@ -405,7 +404,6 @@ $("#btn-blur").addEventListener("click", () => {
   if (state.tab === "live") renderLiveModels();
   if (state.tab === "schedules") loadSchedules();
   if (state.tab === "activity") loadEvents();
-  if (state.tab === "images") renderImages();
   if (state.tab === "models") renderWeights();
   renderJoinRequests();
   renderJobs();

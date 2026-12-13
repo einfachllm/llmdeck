@@ -58,7 +58,6 @@ function jobItemState(j, i) {
 function afterJob(j) {
   loadRecipes();
   if (j.kind === "download" || j.kind === "copy") afterWeightsChange();
-  if (j.kind === "pull" && state.tab === "images") loadImages();
 }
 
 function showJob(job) {

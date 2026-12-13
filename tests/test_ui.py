@@ -315,7 +315,7 @@ def test_live_tab_contract(app_js):
     css = STYLE_CSS.read_text()
     assert ".live-card" in css and ".live-total-num" in css and "@media (max-width: 1000px)" in css
     # Keyboard shortcut list stays honest about the tab count (Live is now tab 2).
-    assert '"2": "live"' in app_js
+    assert '"4": "live"' in app_js
 
 
 @pytest.mark.skipif(not NODE, reason="node not installed")
