@@ -15,7 +15,7 @@ hub mode otherwise).
 | `DGXM_HOST` | `0.0.0.0` | Listen address of the dashboard / agent API. `tailscale` = only this machine's Tailscale IPv4 (resolved at startup; the manager refuses to start when Tailscale is not connected). |
 | `DGXM_PORT` | `8090` | Listen port. |
 | `DGXM_USER` | `admin` | HTTP Basic username for the dashboard. |
-| `DGXM_PASSWORD` | *(empty)* | Dashboard password, at least `12` characters (shorter values or `change-me` refuse to start). **Empty = no login**: the manager only answers to requests addressed by IP, `localhost` or a local/Tailscale name - never by an arbitrary Host header. Always set it when other machines can reach the port: the manager can start arbitrary containers. |
+| `DGXM_PASSWORD` | `admin` | Initial password of `DGXM_USER` (login `admin` / `admin`), at least `3` characters. It works for the first login, then the dashboard asks for your own. **Set but empty (`DGXM_PASSWORD=`) = no login**: the manager only answers to requests addressed by IP, `localhost` or a local/Tailscale name - never by an arbitrary Host header. Always set it when other machines can reach the port: the manager can start arbitrary containers. |
 | `DGXM_PUBLISH_IP` | *(empty = all interfaces)* | Address model ports are published on: `docker run -p <ip>:<port>:…` and what `{bind_host}` expands to in native / host-network commands. `tailscale` = this machine's Tailscale IPv4. |
 | `DGXM_HEALTH_HOST` | `DGXM_PUBLISH_IP`, else `127.0.0.1` | Host the manager probes model health endpoints on (the published port is appended). Set it when models are only reachable under a different address than the probe default. |
 

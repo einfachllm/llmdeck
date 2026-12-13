@@ -2,8 +2,8 @@
 
     python -m llmdeck.envfile <path>
 
-Replaces the example password `change-me` with a random one and puts a random agent token on the
-(commented) DGXM_AGENT_TOKEN line, so agent mode only needs uncommenting. Prints the password once.
+Puts a random agent token on the (commented) DGXM_AGENT_TOKEN line, so agent mode only needs uncommenting.
+The dashboard login stays the example's admin / admin, which the dashboard asks to change at the first login.
 """
 
 import re
@@ -12,21 +12,14 @@ import sys
 from pathlib import Path
 
 
-def fill(path: Path) -> str | None:
+def fill(path: Path) -> None:
     text = path.read_text()
-    password = None
-    if re.search(r"^DGXM_PASSWORD=change-me\s*$", text, re.M):
-        password = secrets.token_urlsafe(18)
-        text = re.sub(r"^DGXM_PASSWORD=change-me\s*$", f"DGXM_PASSWORD={password}", text, flags=re.M)
     text = re.sub(r"^(#\s*)?DGXM_AGENT_TOKEN=\s*$", lambda m: f"{m.group(1) or ''}DGXM_AGENT_TOKEN={secrets.token_hex(32)}",
                   text, flags=re.M)
     path.write_text(text)
     path.chmod(0o600)
-    return password
 
 
 if __name__ == "__main__":
-    pw = fill(Path(sys.argv[1]))
-    if pw:
-        print(f"Generated dashboard password (user admin): {pw}\n"
-              f"It is stored in {sys.argv[1]} - change it there if you like (at least 12 characters).")
+    fill(Path(sys.argv[1]))
+    print("Dashboard login: admin / admin - you choose your own password at the first login.")

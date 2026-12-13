@@ -42,9 +42,9 @@
         (for the first admin: the one in the <code>.env</code> file). Choose your own now; from then on only
         yours works.</p>
       <label id="change-current">Current password<input name="current_password" type="password" autocomplete="current-password"></label>
-      <label>New password<input name="new_password" type="password" autocomplete="new-password" minlength="12" required></label>
-      <label>Repeat new password<input name="repeat" type="password" autocomplete="new-password" minlength="12" required></label>
-      <p class="hint login-note">At least 12 characters, not containing your user name.</p>
+      <label>New password<input name="new_password" type="password" autocomplete="new-password" minlength="3" required></label>
+      <label>Repeat new password<input name="repeat" type="password" autocomplete="new-password" minlength="3" required></label>
+      <p class="hint login-note">At least 3 characters.</p>
       <div class="error" id="change-error" role="alert"></div>
       <button type="submit" class="btn primary">Save and continue</button>
       <button type="button" class="btn ghost" id="btn-change-logout">Log out</button>

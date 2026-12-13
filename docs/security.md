@@ -3,12 +3,13 @@
 ## Security
 
 Anyone who can log in to the dashboard, or who knows an agent's token, can run any container or command
-on those machines - effectively root. So: always set `DGXM_PASSWORD`, use a long random agent token, and
+on those machines - effectively root. So: choose a real password at the first login, use a long random agent token, and
 keep everything on a trusted network or VPN (or behind an HTTPS reverse proxy). Report vulnerabilities
 as described in [SECURITY.md](https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md).
 
-Built-in protections: the installers generate a random password; the hub refuses to start with a password
-under 12 characters or a well-known one (`change-me`, `admin`, …), an agent with a token under 32 characters;
+Built-in protections: the initial login `admin` / `admin` works once, then the dashboard asks for your own
+password (at least 3 characters; choose a real one when the port is reachable from other machines); an
+agent refuses to start with a token under 32 characters;
 after 10 wrong logins within 10 minutes an address is locked out for the rest of that window (logged);
 the database (it stores agent tokens) is readable by its owner only; requests that change
 something are only accepted from the dashboard itself (other websites cannot use your browser's saved
@@ -17,7 +18,7 @@ opened by IP address, `localhost` or a local/Tailscale name. Behind a reverse pr
 
 ## Users and roles
 
-Then open `http://<machine>:8090` and log in as `admin` with that password on the login page. That password
+Then open `http://<machine>:8090` and log in as `admin` / `admin` on the login page. That password
 works once: right after logging in you choose your own, and from then on only yours works (the database keeps
 just its hash, never the password). The same goes for passwords an admin sets for others. Add more people
 under **Users**: **admins** can do everything, **members** see everything and start, stop, restart and switch

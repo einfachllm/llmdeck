@@ -674,8 +674,8 @@
             <option value="admin">Admin: everything, including users</option>
           </select>
         </label>
-        <label class="span2"><span id="user-pw-label">Password</span><input name="password" type="password" autocomplete="new-password" minlength="12"></label>
-        <p class="hint span2" id="user-pw-hint">At least 12 characters. Setting a new password logs this user out everywhere.</p>
+        <label class="span2"><span id="user-pw-label">Password</span><input name="password" type="password" autocomplete="new-password" minlength="3"></label>
+        <p class="hint span2" id="user-pw-hint">At least 3 characters. Setting a new password logs this user out everywhere.</p>
       </div>
       <div class="error" id="user-error"></div>
       <div class="dialog-foot">
@@ -693,8 +693,8 @@
       <div class="form-grid">
         <p class="span2">Logged in as <b id="account-user"></b> <span class="role-badge" id="account-role"></span></p>
         <label class="span2">Current password<input name="current_password" type="password" autocomplete="current-password" required></label>
-        <label class="span2">New password<input name="new_password" type="password" autocomplete="new-password" minlength="12" required></label>
-        <label class="span2">Repeat new password<input name="repeat" type="password" autocomplete="new-password" minlength="12" required></label>
+        <label class="span2">New password<input name="new_password" type="password" autocomplete="new-password" minlength="3" required></label>
+        <label class="span2">Repeat new password<input name="repeat" type="password" autocomplete="new-password" minlength="3" required></label>
         <p class="hint span2">Changing the password logs you out on your other devices.</p>
       </div>
       <div class="error" id="account-error"></div>

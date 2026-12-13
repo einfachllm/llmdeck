@@ -56,7 +56,7 @@ if [ ! -f "$ENV_FILE" ]; then
   cp .env.example "$ENV_FILE"
   echo "Created ${ENV_FILE}"
 fi
-# Replaces the example password change-me with a random one (printed), fills an empty agent token, chmod 600.
+# Fills an empty agent token, chmod 600, and prints the initial login (admin / admin).
 .venv/bin/python -m llmdeck.envfile "$ENV_FILE"
 
 sudo tee /etc/systemd/system/llmdeck.service >/dev/null <<UNIT

@@ -50,7 +50,7 @@ This page sets up the manager on one machine and starts a first model. For more 
     cp .env.example .env
     ```
 
-    Set `DGXM_PASSWORD` in `.env` (at least 12 characters, e.g. from `openssl rand -base64 18`), then:
+    The initial login is `admin` / `admin` (`DGXM_PASSWORD` in `.env`). Then:
 
     ```bash
     docker compose up -d
@@ -65,11 +65,11 @@ service file needs it, and under sudo the service would run as root.
 
 ## 2. Log in
 
-Open `http://<machine>:8090` in a browser and log in as **admin** with the password from the installer
-(or the one you set in `.env`).
+Open `http://<machine>:8090` in a browser and log in as **admin** / **admin**. The dashboard then asks
+you to choose your own password (at least 3 characters). Choose a real one when other machines can reach
+the port: whoever logs in can start any container.
 
-To change the password, edit `DGXM_PASSWORD` in `.env` (at least 12 characters, no well-known passwords)
-and restart the service.
+Forgot it? Put a new `DGXM_PASSWORD` in `.env` and restart the service: it works for one login.
 
 ## 3. Start your first model
 

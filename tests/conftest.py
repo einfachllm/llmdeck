@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 os.environ.setdefault("DGXM_SEED", "0")
+os.environ.setdefault("DGXM_PASSWORD", "")  # tests start without users unless they set one
 
 from llmdeck import executor as executor_mod  # noqa: E402
 from llmdeck.db import Database  # noqa: E402

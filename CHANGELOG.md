@@ -23,6 +23,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `GET`/`PUT /api/usage/prices`.
 
 ### Changed
+- **Initial login is `admin` / `admin`** (the dashboard still asks for your own password at the first
+  login), and passwords only need **at least 3 characters**. The installers no longer generate a random
+  password; `DGXM_PASSWORD` defaults to `admin`, and `DGXM_PASSWORD=` (set but empty) still means no login.
 - **Recipes: no separate "Now serving" section.** Running models are cards in the model library, sorted
   first, with their endpoint, live speed and Stop / Restart / Logs on the card. This saves the space the
   wide rows took.

@@ -173,8 +173,8 @@ function openUser(user) {
   form.elements.role.value = user?.role ?? (state.users?.length ? "member" : "admin");
   form.elements.password.required = !user;
   $("#user-pw-label").textContent = user ? "New password (leave empty to keep)" : "Password";
-  $("#user-pw-hint").textContent = user ? "At least 12 characters. A new password logs this user out everywhere; they choose their own at the next login."
-                                        : "At least 12 characters. Give it to the user: it works for the first login only, then they choose their own.";
+  $("#user-pw-hint").textContent = user ? "At least 3 characters. A new password logs this user out everywhere; they choose their own at the next login."
+                                        : "At least 3 characters. Give it to the user: it works for the first login only, then they choose their own.";
   $("#btn-user-delete").classList.toggle("hidden", !user || user.username === state.me?.username);
   $("#dlg-user").showModal();
 }

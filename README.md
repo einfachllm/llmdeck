@@ -18,11 +18,11 @@ network, including your phone.
 ```bash
 git clone https://github.com/einfachllm/llmdeck.git
 cd llmdeck
-./install.sh            # macOS: ./install-macos.sh. Prints your first password.
+./install.sh            # macOS: ./install-macos.sh
 ```
 
-Open `http://<machine>:8090` and log in as `admin`. Prefer Docker? Run
-`cp .env.example .env`, set a password, then `docker compose up -d`.
+Open `http://<machine>:8090` and log in as `admin` / `admin`; you then choose your own password. Prefer
+Docker? Run `cp .env.example .env`, then `docker compose up -d`.
 → [Quick start guide](https://einfachllm.github.io/llmdeck/stable/quick-start/)
 
 ## Why you'll like it
@@ -110,7 +110,7 @@ keyboard shortcuts · installable on your phone's home screen · a JSON API for 
 
 Anyone who can log in or holds an agent token can run any container on your machines, so keep the
 manager on a trusted network. [Tailscale](https://einfachllm.github.io/llmdeck/stable/several-machines/)
-is the recommended setup. The installers generate strong passwords and tokens, weak ones are refused,
+is the recommended setup. The first login (`admin` / `admin`) asks for your own password, agent tokens are long and random,
 and logins are rate-limited. Details: [Security & users](https://einfachllm.github.io/llmdeck/stable/security/)
 and [SECURITY.md](SECURITY.md).
 

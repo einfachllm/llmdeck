@@ -148,7 +148,7 @@ def test_change_own_password_logs_out_other_sessions(app):
         new = "a-brand-new-password-42"
         assert a.put("/api/auth/password", json={"current_password": "wrong", "new_password": new}).status_code == 403
         assert a.put("/api/auth/password", json={"current_password": ADMIN_PW,
-                                                 "new_password": "short"}).status_code == 422
+                                                 "new_password": "ab"}).status_code == 422
         assert a.put("/api/auth/password", json={"current_password": ADMIN_PW, "new_password": new}).status_code == 204
         assert a.get("/api/recipes").status_code == 200  # this session stays
         assert b.get("/api/recipes").status_code == 401  # the other one is logged out
@@ -166,7 +166,7 @@ def test_last_admin_and_self_delete_are_refused(c):
     c.post("/api/users", json={"username": "bob", "password": MEMBER_PW, "role": "admin"}).json()
     assert c.post("/api/users", json={"username": "BOB", "password": MEMBER_PW}).status_code == 409  # case
     assert c.post("/api/users", json={"username": "x y", "password": MEMBER_PW}).status_code == 422
-    assert c.post("/api/users", json={"username": "eve", "password": "weak"}).status_code == 422
+    assert c.post("/api/users", json={"username": "eve", "password": "ab"}).status_code == 422
     assert c.put(f"/api/users/{me}", json={"role": "member"}).status_code == 200  # bob is an admin now
     assert c.get("/api/users").status_code == 403  # the role change applies at once
     c.post("/api/auth/logout")
@@ -320,5 +320,5 @@ def test_an_admin_reset_wins_over_a_password_change_in_flight(c, monkeypatch):
 def test_a_rejected_password_leaves_the_role_alone(c):
     login(c)
     uid = c.post("/api/users", json={"username": "alice", "password": MEMBER_PW}).json()["id"]
-    res = c.put(f"/api/users/{uid}", json={"role": "admin", "password": "weak"})
+    res = c.put(f"/api/users/{uid}", json={"role": "admin", "password": "ab"})
     assert res.status_code == 422 and c.app.state.db.get_user(uid)["role"] == "member"
