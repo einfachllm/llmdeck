@@ -24,6 +24,8 @@ from typing import Any, AsyncIterator, Callable, Optional
 import httpx
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
+from . import usage
+
 log = logging.getLogger(__name__)
 
 MAX_BODY_BYTES = 64 * 1024 * 1024  # images / long contexts travel as base64 inside the JSON
@@ -35,6 +37,8 @@ DROP_RESPONSE_HEADERS = {"content-length", "content-encoding", "transfer-encodin
 RESPONSE_ID_RE = re.compile(r'"id"\s*:\s*"(resp_[A-Za-z0-9_\-]+)"')
 RESPONSE_PATH_RE = re.compile(r"^responses/([^/]+)")
 NEVER_BUFFER = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+# Routing that took longer than this waited for a model to load (gateway autoload): the Usage tab says so.
+WAITED_LOAD_S = 2.0
 
 
 def error(status: int, message: str, kind: str = "invalid_request_error", headers: Optional[dict] = None,
@@ -264,10 +268,21 @@ class Gateway:
         base = self.endpoint_of(recipe, (host or {}).get("url") or "")
         return f"{base}/{path}" + (f"?{query}" if query else "")
 
+    def record(self, row: dict) -> None:
+        """One request for the Usage tab; a failing write never breaks the request itself."""
+        try:
+            self.db.add_gateway_request(row)
+        except Exception:
+            log.exception("could not record gateway usage")
+
     async def forward(self, recipe: dict, method: str, path: str, query: str, headers: dict, body: bytes,
                       model_rewrite: Optional[str] = None,
-                      multipart_span: Optional[tuple[int, int]] = None) -> Response:
-        """Send the request to the recipe's engine and stream its answer back."""
+                      multipart_span: Optional[tuple[int, int]] = None,
+                      track: Optional[dict] = None) -> Response:
+        """Send the request to the recipe's engine and stream its answer back.
+
+        `track` (client, model, endpoint, stream, waited_load, started) records the request for the Usage tab.
+        """
         if model_rewrite is not None and body:
             if multipart_span is not None:
                 start, end = multipart_span
@@ -281,7 +296,11 @@ class Gateway:
                     pass
         send = {k: v for k, v in headers.items() if k.lower() in FORWARD_HEADERS}
         rid = recipe["id"]
+        if track is not None:
+            track = {**track, "recipe_id": rid}
         if rid in self._evicting:
+            if track is not None:
+                self.record({**track, "status": 503})
             return error(503, f"'{recipe['name']}' is being stopped to switch models",
                          kind="server_error", headers={"Retry-After": "30"}, code="model_not_running")
         self._cancel_idle(rid)
@@ -294,12 +313,15 @@ class Gateway:
             out_headers = {k: v for k, v in upstream.headers.items() if k.lower() not in DROP_RESPONSE_HEADERS}
             # A new response id is looked for in the first bytes of the answer (JSON body or SSE `response.created`).
             pending_id = path.rstrip("/") == "responses" and method == "POST" and upstream.status_code < 300
+            meter = usage.Meter(track["started"]) if track is not None else None
 
             async def body_iter() -> AsyncIterator[bytes]:
                 nonlocal pending_id
                 peeked = b""
                 try:
                     async for chunk in upstream.aiter_bytes():
+                        if meter is not None:
+                            meter.feed(chunk)
                         if pending_id and len(peeked) < MAX_SSE_PEEK:
                             peeked += chunk
                             if m := RESPONSE_ID_RE.search(peeked.decode("utf-8", "ignore")):
@@ -309,6 +331,10 @@ class Gateway:
                 finally:  # also when the client disconnected: close the upstream so the engine stops generating
                     await upstream.aclose()
                     self._done(rid)
+                    if meter is not None:
+                        stats = meter.result(bool(track.get("stream")))
+                        self.record({**{k: v for k, v in track.items() if k != "started"}, **stats,
+                                     "status": upstream.status_code})
 
             if "text/event-stream" in upstream.headers.get("content-type", ""):
                 out_headers = {**NEVER_BUFFER, **out_headers}
@@ -316,6 +342,8 @@ class Gateway:
             # The engine's own content-type stays in the headers, so no media type is added here.
             return StreamingResponse(body_iter(), status_code=upstream.status_code, headers=out_headers)
         except httpx.HTTPError as e:
+            if track is not None:
+                self.record({**{k: v for k, v in track.items() if k != "started"}, "status": 502})
             return error(502, f"'{recipe['name']}' could not be reached: {e.__class__.__name__}",
                          kind="server_error", code="upstream_unreachable")
         finally:
@@ -335,6 +363,7 @@ class Gateway:
     async def handle(self, method: str, path: str, query: str, headers: dict, body: bytes) -> Response:
         """Route and forward any `/v1/<path>` request that is not `GET /v1/models`."""
         path = path.strip("/")
+        started = time.monotonic()
         data: Any = None
         if body:
             try:
@@ -362,13 +391,25 @@ class Gateway:
                 model = m2.group(1).decode("utf-8", "ignore").strip()
                 multipart_span = (m2.start(1), m2.end(1))
 
+        # Requests that make the model work are recorded for the Usage tab; reading a stored response is not.
+        track = None
+        if method == "POST":
+            track = {"client": usage.client_name(headers, data), "model": model, "endpoint": path.split("/")[0]
+                     if path.startswith("responses") else path, "stream": usage.wants_stream(data),
+                     "started": started}
         if recipe is None:
             recipe, problem = await self.route(model, previous)
             if problem:
+                if track is not None:
+                    self.record({**{k: v for k, v in track.items() if k != "started"},
+                                 "status": problem.status_code})
                 return problem
+        if track is not None:
+            track["waited_load"] = time.monotonic() - started > WAITED_LOAD_S
+            track["model"] = track["model"] or self.served_name(recipe) or recipe["name"]
         # The client may say the recipe's name while the engine only knows its served name.
         served = self.served_name(recipe)
         can_rewrite = isinstance(data, dict) or multipart_span is not None
         rewrite = served if (model and served and model != served and can_rewrite) else None
         return await self.forward(recipe, method, path, query, headers, body, model_rewrite=rewrite,
-                                  multipart_span=multipart_span)
+                                  multipart_span=multipart_span, track=track)

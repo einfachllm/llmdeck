@@ -32,6 +32,30 @@ the request to the engine too, so the engine stops generating.
 **Model names.** Send the name the engine serves (`--served-model-name`) or the recipe's name. If you
 send the recipe name, the hub rewrites it to the served name for the engine.
 
+## Usage and the Console
+
+The hub keeps one row per gateway request: when, which client and model, the status, the token counts
+the engine reports in its `usage` object, the time to the first byte of the answer and the total time.
+The prompt and the answer are never stored. Rows are deleted after `DGXM_RETENTION_DAYS` (90 by default).
+The **Usage** and **Console** tabs show them.
+
+**Name your app** with an `X-Client` header so it gets its own row in the Usage tab:
+
+```bash
+curl http://<hub>:8090/v1/chat/completions -H "X-Client: notes-app" \
+  -H "Content-Type: application/json" -d '{"model": "qwen3-8b", "messages": [{"role": "user", "content": "Hi"}]}'
+```
+
+Without it, the hub uses the `X-Title` header, then the request's `user` field, then the User-Agent's
+product name (for example `OpenAI` for the official SDKs).
+
+**Token counts in streams.** A stream carries a `usage` object only if the client asks for one with
+`"stream_options": {"include_usage": true}`. Without it, the hub counts the stream's content events
+(about one token each) and marks the numbers as estimated.
+
+**Cost estimate.** Admins can set prices in USD per million tokens (input, cached input, output) under
+**Usage → Prices** to see what the same traffic would cost on a paid API. Leave them at 0 to hide it.
+
 ## /v1/responses
 
 `previous_response_id`, `GET /v1/responses/{id}`, `DELETE /v1/responses/{id}` and cancelling need the

@@ -6,6 +6,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Console tab.** Live decode and prefill speed over all running models (with peaks and a 5-minute
+  chart), time to first token, KV-cache and prefix-cache use, a memory map per machine (one cell per GB,
+  each model in its colour, bright while it generates), the latest requests through `/v1`, and today's
+  totals.
+- **Usage tab.** Requests, generated tokens, time to first token (p50/p90), success rate and an
+  optional "same on a paid API" cost, compared with the previous period; tokens per hour/day stacked by
+  model; a weekday × hour heat map; a TTFT histogram; and a table per client (share of tokens, speed,
+  errors, main model). Ranges: 24 h, 7 days, 30 days. Admins set the prices (USD per 1M tokens).
+- **Gateway request log.** The `/v1` gateway now stores one row per request (client, model, status,
+  token counts from the engine's `usage`, time to first token, total time), never the prompt or the
+  answer. Rows follow `DGXM_RETENTION_DAYS`. The client is the `X-Client` or `X-Title` header, else the
+  request's `user` field, else the User-Agent. A stream without a usage report is counted as about one
+  token per event and marked as estimated. New endpoints: `GET /api/usage`, `GET /api/usage/live`,
+  `GET`/`PUT /api/usage/prices`.
+
+### Changed
+- **New dark theme:** graphite with a teal accent, replacing the warm dark palette. The light theme is
+  unchanged.
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

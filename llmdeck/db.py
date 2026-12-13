@@ -123,6 +123,27 @@ CREATE TABLE IF NOT EXISTS start_times (
     ts         TEXT NOT NULL
 );
 
+-- One row per request through the /v1 gateway (usage.py): who asked which model, how fast and how many
+-- tokens. Never the prompt or the answer. Pruned with the activity log (DGXM_RETENTION_DAYS).
+CREATE TABLE IF NOT EXISTS gateway_requests (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts             TEXT NOT NULL,
+    client         TEXT NOT NULL DEFAULT 'unknown',
+    model          TEXT NOT NULL DEFAULT '',
+    recipe_id      INTEGER,
+    endpoint       TEXT NOT NULL DEFAULT '',
+    status         INTEGER NOT NULL,
+    stream         INTEGER NOT NULL DEFAULT 0,
+    prompt_tokens  INTEGER,
+    output_tokens  INTEGER,
+    cached_tokens  INTEGER,
+    ttft_ms        INTEGER,
+    total_ms       INTEGER,
+    estimated      INTEGER NOT NULL DEFAULT 0,
+    waited_load    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS gateway_requests_ts ON gateway_requests(ts);
+
 -- Every state of a recipe's settings that changes how it runs (see Database.snapshot_recipe), so a change
 -- can be compared, rolled back and tied to the benchmarks measured with it.
 CREATE TABLE IF NOT EXISTS recipe_versions (
@@ -412,6 +433,7 @@ class Database:
         cutoff = (datetime.now().astimezone() - timedelta(days=self.retention_days)).isoformat(timespec="seconds")
         self._conn.execute("DELETE FROM events WHERE ts < ?", (cutoff,))
         self._conn.execute("DELETE FROM start_times WHERE ts < ?", (cutoff,))
+        self._conn.execute("DELETE FROM gateway_requests WHERE ts < ?", (cutoff,))
         self._conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now_iso(),))
 
     def _query(self, sql: str, params: tuple = ()) -> list[dict]:
@@ -659,6 +681,29 @@ class Database:
             "INSERT INTO start_times (recipe_id, seconds, source, ts) VALUES (?, ?, ?, ?)",
             (recipe_id, round(seconds, 1), source, now_iso()),
         )
+
+    # ---- gateway usage (usage.py) ------------------------------------------
+
+    GATEWAY_REQUEST_FIELDS = ("client", "model", "recipe_id", "endpoint", "status", "stream", "prompt_tokens",
+                              "output_tokens", "cached_tokens", "ttft_ms", "total_ms", "estimated", "waited_load")
+
+    def add_gateway_request(self, row: dict[str, Any], ts: Optional[str] = None) -> int:
+        fields = self.GATEWAY_REQUEST_FIELDS
+        values = [row.get(f) for f in fields]
+        for i, f in enumerate(fields):
+            if f in ("stream", "estimated", "waited_load"):
+                values[i] = int(bool(values[i]))
+        return self._execute(
+            f"INSERT INTO gateway_requests (ts, {', '.join(fields)}) VALUES (?{', ?' * len(fields)})",
+            (ts or now_iso(), *values))
+
+    def list_gateway_requests(self, since: str, until: Optional[str] = None) -> list[dict]:
+        if until:
+            return self._query("SELECT * FROM gateway_requests WHERE ts >= ? AND ts < ? ORDER BY ts", (since, until))
+        return self._query("SELECT * FROM gateway_requests WHERE ts >= ? ORDER BY ts", (since,))
+
+    def recent_gateway_requests(self, limit: int = 20) -> list[dict]:
+        return self._query("SELECT * FROM gateway_requests ORDER BY id DESC LIMIT ?", (limit,))
 
     def list_start_times(self, limit: int = 200) -> list[dict]:
         return self._query("SELECT recipe_id, seconds, source, ts FROM start_times ORDER BY id DESC LIMIT ?", (limit,))

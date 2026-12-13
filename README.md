@@ -43,6 +43,10 @@ Open `http://<machine>:8090` and log in as `admin`. Prefer Docker? Run
 - **🌐 One OpenAI-compatible `/v1` gateway.** Point any app at `http://<hub>:8090/v1` and pick models by
   name across all your machines — `chat/completions`, `responses`, `embeddings` and streaming included.
   Optionally auto-load models on demand and unload them after inactivity.
+- **📊 See who uses it and how fast.** The **Console** tab shows live decode and prefill speed, a memory
+  map of each machine and the latest requests through `/v1`. The **Usage** tab shows requests, tokens,
+  time to first token, busy hours and a per-app breakdown over 24 h, 7 or 30 days, plus what the same
+  traffic would cost on a paid API at prices you set. Apps name themselves with an `X-Client` header.
 - **⚡ Benchmark & compare in seconds.** Test up to 128 concurrent agents live (Chat or Responses API,
   multi-turn chaining, reasoning effort), save benchmark runs tied to **numbered recipe versions**, and
   compare changes side by side with diffs and one-click restore.

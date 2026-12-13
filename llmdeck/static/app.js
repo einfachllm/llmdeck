@@ -74,7 +74,7 @@ function fmtHub(d, opts) {
 
 /* ---------------- tabs ---------------- */
 
-const TAB_TITLES = { recipes: "Recipes", live: "Live", benchmarks: "Benchmarks", schedules: "Schedules", activity: "Activity",
+const TAB_TITLES = { recipes: "Recipes", console: "Console", usage: "Usage", live: "Live", benchmarks: "Benchmarks", schedules: "Schedules", activity: "Activity",
                      hosts: "Hosts", images: "Images", models: "Weights", users: "Users" };
 
 function setNav(open) {
@@ -93,6 +93,8 @@ $$(".tab").forEach((btn) => btn.addEventListener("click", () => {
   btn.scrollIntoView({ block: "nearest", inline: "nearest" });
   closeNav();
   if (state.tab === "live") { renderLiveModels(); renderLiveCards(); }
+  if (state.tab === "console") loadConsole();
+  if (state.tab === "usage") loadUsage();
   if (state.tab === "benchmarks") loadBenchmarks();
   if (state.tab === "schedules") loadSchedules();
   if (state.tab === "activity") loadEvents();
@@ -755,11 +757,13 @@ async function loadRecipes() {
     state.recipes = data;
     pollOk();
     recordMetrics(state.recipes);
+    recordConsole(state.recipes);
     if (watchStarts(state.recipes)) await loadStartTimes();  // a boot just finished
     renderRecipes();
     if (typeof renderBenchForm === "function") renderBenchForm();
     if (state.hosts.length) { renderHostsStrip(); renderHostStrip(); }  // health badges + VRAM segments follow the recipes
     if (state.tab === "hosts") { renderTopology(); renderPorts(); }
+    if (state.tab === "console") loadConsole();
   } catch (e) {
     if (seq !== recipesSeq) return;
     pollFailed();

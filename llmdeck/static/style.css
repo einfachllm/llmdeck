@@ -1,27 +1,30 @@
-/* "Studio Hardware Rack" palette: warm charcoal panels, signal orange for actions,
- * LED green strictly for live serving / healthy memory. Flat 1px hairlines, no shadows. */
+/* Dark: graphite panels with a teal accent for actions and live numbers; light: warm paper with brick red.
+ * Flat 1px hairlines, no shadows. Chart series use --s1..--s4 (fixed order: the colour follows the model). */
 :root {
-  --bg: #181715;
-  --panel: #1f1e1b;
-  --panel-2: #2e2c28;
-  --border: #33312c;
-  --border-strong: #706c64;
-  --topbar-bg: #121110;
-  --text: #f2f0ea;
-  --muted: #a8a49b;
-  --accent: #ff7a52;
-  --on-accent: #2d0c03;
+  --bg: #111316;
+  --panel: #181b1f;
+  --panel-2: #23282e;
+  --border: #2e343b;
+  --border-strong: #5d6670;
+  --topbar-bg: #0d0f12;
+  --text: #eceff3;
+  --muted: #98a1ab;
+  --accent: #3cc7b7;
+  --on-accent: #062a26;
+  --accent-text: #5fd4c4;
   --green: #4ade80;
   --yellow: #fbbf24;
   --red: #fca5a5;
-  --purple: #c9a7f5;
-  --badge-text: #ffdbd0;
-  --chip-on-text: #ffdbd0;
+  --purple: #b9aaf2;
+  --badge-text: #a7f0e6;
+  --chip-on-text: #a7f0e6;
   --note-text: #fef3c7;
-  --tip-bg: #121110;
+  --tip-bg: #0d0f12;
   --tl-lane: rgba(255,255,255,.03);
-  --agent: #5eead4;
-  --agent-bg: rgba(94,234,212,.08);
+  --agent: #b9aaf2;
+  --agent-bg: rgba(185,170,242,.08);
+  --s1: #2a9d90; --s2: #8a74e8; --s3: #b98e25; --s4: #d0688a; --s-other: #5d6670;
+  --mem-used: #4a525c; --heat-0: #1c2226; --heat-1: #17423d; --heat-2: #1f7268; --heat-3: #2a9d90; --heat-4: #8ee6da;
   --radius: 8px;
   color-scheme: dark;
 }
@@ -47,6 +50,9 @@
   --tl-lane: rgba(0,0,0,.04);
   --agent: #0f766e;
   --agent-bg: rgba(15,118,110,.08);
+  --accent-text: #c2411d;
+  --s1: #c2411d; --s2: #2f6fb3; --s3: #9a7a12; --s4: #7d50d6; --s-other: #a39e93;
+  --mem-used: #b5b0a5; --heat-0: #e4e0d6; --heat-1: #f3c9b5; --heat-2: #e38d68; --heat-3: #c9522a; --heat-4: #8f2d12;
   color-scheme: light;
 }
 * { box-sizing: border-box; }

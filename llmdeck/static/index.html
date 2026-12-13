@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'">
-  <meta name="theme-color" content="#181715">
+  <meta name="theme-color" content="#111316">
   <title>LLMDeck</title>
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23C2411D'/%3E%3Cg transform='translate(4 4)' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5.5 8 7.5h8l3-2V14a7 7 0 0 1-14 0z'/%3E%3Ccircle cx='9' cy='11.5' r='2.6'/%3E%3Ccircle cx='15' cy='11.5' r='2.6'/%3E%3Ccircle cx='9' cy='11.5' r='1' fill='%23fff'/%3E%3Ccircle cx='15' cy='11.5' r='1' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E">
@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/static/fonts.css">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/wizard.css">
+  <link rel="stylesheet" href="/static/console.css">
   <script src="/static/theme.js"></script>
 </head>
 <body>
@@ -37,6 +38,8 @@
       </div>
       <nav class="tabs" aria-label="Sections">
         <button class="tab active" data-tab="recipes">Recipes</button>
+        <button class="tab" data-tab="console" title="Live speed, memory and the latest requests across all hosts">Console</button>
+        <button class="tab" data-tab="usage" title="Who used the /v1 gateway, which models, how fast">Usage</button>
         <button class="tab" data-tab="live" title="Run prompts against a serving model and watch live token speed">Live</button>
         <button class="tab" data-tab="benchmarks" title="Save benchmark results and compare two recipe changes">Benchmarks</button>
         <button class="tab" data-tab="schedules">Schedules</button>
@@ -120,6 +123,35 @@
         <div id="recipes"></div>
         <div id="dash-activity" class="dash-activity"></div>
       </div>
+    </section>
+
+    <section id="tab-console" class="panel hidden" aria-label="Live console">
+      <div id="console-root" class="cx"></div>
+    </section>
+
+    <section id="tab-usage" class="panel hidden" aria-label="Gateway usage">
+      <div class="ux-head">
+        <div>
+          <h3 class="ux-title">Usage through the /v1 gateway</h3>
+          <p class="ux-sub">Who called which model, how fast it answered, and what it would have cost on a paid API.</p>
+        </div>
+        <div class="ux-tools">
+          <div class="seg" id="usage-range" role="group" aria-label="Time range">
+            <button type="button" data-range="24h">24 h</button>
+            <button type="button" data-range="7d">7 days</button>
+            <button type="button" data-range="30d">30 days</button>
+          </div>
+          <button type="button" class="btn ghost small admin-only" id="btn-usage-prices" aria-expanded="false" aria-controls="usage-prices">Prices</button>
+        </div>
+      </div>
+      <form id="usage-prices" class="ux-prices hidden">
+        <p class="ux-sub">API list prices in USD per million tokens, for the “same on a paid API” estimate. 0 = not set.</p>
+        <label>Input <input type="number" name="price_in" min="0" step="0.01"></label>
+        <label>Cached input <input type="number" name="price_cached" min="0" step="0.01"></label>
+        <label>Output <input type="number" name="price_out" min="0" step="0.01"></label>
+        <button class="btn primary small" type="submit">Save prices</button>
+      </form>
+      <div id="usage-root"></div>
     </section>
 
     <section id="tab-live" class="panel hidden" aria-label="Live prompt playground">
@@ -716,6 +748,7 @@
   <div id="toasts" aria-live="polite"></div>
   <script src="/static/app.js"></script>
   <script src="/static/live.js"></script>
+  <script src="/static/console.js"></script>
   <script src="/static/editor.js"></script>
   <script src="/static/weights.js"></script>
   <script src="/static/copies.js"></script>

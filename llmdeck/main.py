@@ -35,6 +35,7 @@ from .routes import hosts as host_routes
 from .routes import recipes as recipe_routes
 from .routes import schedules as schedule_routes
 from .routes import system as system_routes
+from .routes import usage as usage_routes
 from .routes import weights as weight_routes
 from .routes.deps import AppContext
 from .scheduler import Scheduler
@@ -399,7 +400,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     )
 
     for module in (auth_routes, system_routes, host_routes, weight_routes,
-                   recipe_routes, benchmark_routes, schedule_routes):
+                   recipe_routes, benchmark_routes, schedule_routes, usage_routes):
         module.register(app, ctx)
 
     # ---- UI ------------------------------------------------------------

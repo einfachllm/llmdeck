@@ -1,0 +1,140 @@
+/* Console and Usage tabs: one oversized live number, small monospace caps for labels, hairlines
+ * instead of boxes, plain tables underneath. Colours come from the theme tokens in style.css. */
+
+.cx-lbl { font: 500 11px/1.2 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.cx-sub { font-size: 12px; color: var(--muted); }
+.cx-unit { font: 500 14px "JetBrains Mono", ui-monospace, monospace; color: var(--muted); }
+.cx-big-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.cx-big { font: 600 clamp(56px, 6.2vw, 104px)/.92 "Space Grotesk", "Inter", sans-serif; letter-spacing: -.03em; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.cx-mid { font: 600 clamp(36px, 3.6vw, 56px)/1 "Space Grotesk", "Inter", sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cx-note { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+.cx-chart-empty { font-size: 13px; color: var(--muted); padding: 18px 0; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent-text); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.good { color: var(--green); }
+.warn { color: var(--yellow); }
+.bad { color: var(--red); }
+.muted { color: var(--muted); }
+
+.cx-hero, .cx-body {
+  display: grid; gap: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); overflow: hidden;
+}
+.cx-hero { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-bottom: 16px; }
+.cx-body { grid-template-columns: minmax(0, 2.2fr) minmax(240px, 1fr) minmax(240px, 1fr); }
+.cx-cellbox { padding: 22px 24px; display: flex; flex-direction: column; gap: 10px; min-width: 0; border-right: 1px solid var(--border); }
+.cx-cellbox:last-child { border-right: 0; }
+
+.cx-chart { width: 100%; height: 150px; margin-top: 6px; overflow: visible; }
+.cx-grid { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cx-axis { stroke: var(--border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cx-area { fill: var(--accent); fill-opacity: .14; }
+.cx-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cx-line.plain { stroke: var(--text); opacity: .75; }
+.cx-dot { fill: var(--accent-text); stroke: var(--panel); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.cx-tick { fill: var(--muted); font: 10px "JetBrains Mono", ui-monospace, monospace; }
+.cx-hit { fill: transparent; }
+.cx-hit:hover { fill: color-mix(in srgb, var(--text) 6%, transparent); }
+
+.cx-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.cx-tile { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--bg); }
+.cx-tile .cx-lbl { font-size: 10px; }
+.cx-tile-v { font: 600 22px/1.2 "Space Grotesk", "Inter", sans-serif; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.cx-tile-k { font-size: 11px; color: var(--muted); }
+
+.cx-map-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cx-hosts { align-self: flex-start; flex-wrap: wrap; }
+.cx-map { display: grid; grid-template-columns: repeat(auto-fill, 14px); gap: 4px; margin-top: 4px; }
+.cx-cell { width: 14px; height: 14px; border-radius: 3px; box-sizing: border-box; }
+.cx-cell.m { opacity: .72; }
+.cx-cell.m.hot { opacity: 1; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent) inset; animation: cx-glow 2.4s ease-in-out infinite; }
+.cx-cell.used { background: var(--mem-used); }
+.cx-cell.free { border: 1px solid var(--border-strong); opacity: .6; }
+@keyframes cx-glow { 50% { filter: brightness(1.25); } }
+@media (prefers-reduced-motion: reduce) { .cx-cell.m.hot { animation: none; } }
+.cx-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text); align-items: center; }
+.cx-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.cx-legend i.used { background: var(--mem-used); }
+.cx-legend i.free { border: 1px solid var(--border-strong); }
+.cx-legend i.bar-p { background: var(--s-other); }
+.cx-legend i.bar-o { background: var(--accent); }
+.cx-busy { font-style: normal; font-size: 11px; color: var(--accent-text); }
+
+.cx-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.cx-table th { font: 500 11px "JetBrains Mono", ui-monospace, monospace; color: var(--muted); text-align: left; padding: 8px; border-bottom: 1px solid var(--border-strong); white-space: nowrap; }
+.cx-table td, .cx-table tbody th { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; font-weight: 400; }
+.cx-table tbody tr:last-child td, .cx-table tbody tr:last-child th { border-bottom: 0; }
+.cx-table .num { text-align: right; white-space: nowrap; }
+.cx-table td:first-child { white-space: nowrap; }
+.cx-pill { font-size: 10px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border-strong); color: var(--muted); }
+
+.cx-bars { width: 100%; height: 190px; }
+.cx-bar-p { fill: var(--s-other); }
+.cx-bar-o { fill: var(--accent); }
+
+.cx-kv dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 12px 0 0; font-size: 13px; }
+.cx-kv dt { color: var(--muted); }
+.cx-kv dd { margin: 0; text-align: right; }
+
+/* ---- Usage ---- */
+.ux-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+.ux-title { font-size: 26px; letter-spacing: -.01em; }
+.ux-sub { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+.ux-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ux-prices { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; padding: 14px 16px; margin-bottom: 16px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.ux-prices .ux-sub { flex-basis: 100%; margin: 0; }
+.ux-prices label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.ux-prices input { width: 120px; }
+.ux-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.ux-kpi { border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--panel); padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.ux-kpi-v { font: 600 32px/1 "Space Grotesk", "Inter", sans-serif; font-variant-numeric: tabular-nums; }
+.ux-delta { font-size: 12px; }
+.ux-row { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+.ux-card { border: 1px solid var(--border) !important; border-radius: calc(var(--radius) + 4px); background: var(--panel); }
+.ux-grow { flex: 999 1 560px; }
+.ux-side { flex: 1 1 320px; }
+.ux-card-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.ux-big-line { font: 600 19px/1.3 "Space Grotesk", "Inter", sans-serif; margin-top: 4px; }
+.ux-stack { width: 100%; height: 260px; }
+.ux-layer { fill-opacity: .9; stroke: var(--panel); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ux-heat { display: grid; grid-template-columns: 34px repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; margin-top: 6px; }
+.ux-hday { font-size: 10px; color: var(--muted); }
+.ux-hcell { height: 16px; border-radius: 2px; }
+.ux-heat-axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); padding-left: 36px; }
+.ux-ramp { display: inline-flex; gap: 2px; margin: 0 6px; }
+.ux-ramp i { margin: 0 !important; }
+.ux-client { font-weight: 600; }
+.ux-client-sub { font-size: 11px; margin-top: 2px; }
+.ux-share { display: flex; align-items: center; gap: 8px; }
+.ux-share-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; min-width: 60px; }
+.ux-share-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.ux-hist { width: 100%; height: 160px; }
+.ux-hbar-in { fill: var(--accent); }
+.ux-hbar-out { fill: var(--s-other); }
+.ux-p90 { stroke: var(--text); stroke-dasharray: 3 3; opacity: .6; }
+.ux-facts { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; }
+.ux-facts dt { color: var(--muted); }
+.ux-facts dd { margin: 0; text-align: right; }
+
+@media (max-width: 1100px) {
+  .cx-body { grid-template-columns: 1fr 1fr; }
+  .cx-body .cx-wide { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--border); }
+}
+@media (max-width: 700px) {
+  .cx-hero .cx-cellbox, .cx-body .cx-cellbox { border-right: 0; border-bottom: 1px solid var(--border); }
+  .cx-body { grid-template-columns: 1fr; }
+  .cx-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+}
+
+/* Chart labels sit in HTML over the stretched SVGs, so they keep their shape at any width. */
+.cx-plot { position: relative; }
+.cx-tick-h { position: absolute; font: 10px "JetBrains Mono", ui-monospace, monospace; color: var(--muted); pointer-events: none; }
+.cx-xaxis { display: flex; justify-content: space-between; font: 10px "JetBrains Mono", ui-monospace, monospace; color: var(--muted); margin-top: 4px; }
+.cx-xaxis.abs { position: relative; height: 14px; }
+.cx-xaxis.abs span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.cx-xaxis.abs span:first-child { transform: none; }
+@media (max-width: 700px) {
+  .ux-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ux-kpi:last-child { grid-column: 1 / -1; }
+  .ux-kpi-v { font-size: 26px; }
+  .ux-stack { height: 180px; }
+}
