@@ -4,7 +4,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const state = { meta: null, recipes: [], schedules: [], hosts: [], weights: [], busy: new Map(), tab: "recipes", blur: true, schedPaused: false };
+const state = { meta: null, recipes: [], schedules: [], hosts: [], weights: [], busy: new Map(), tab: "console", blur: true, schedPaused: false };
 try { state.blur = localStorage.getItem("llm.blur") !== "0"; } catch { /* storage unavailable */ }
 const STATUS_LABEL = { ready: "Ready", loading: "Loading model", starting: "Starting", stopped: "Stopped", failed: "Failed", offline: "Host offline" };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -74,8 +74,8 @@ function fmtHub(d, opts) {
 
 /* ---------------- tabs ---------------- */
 
-const TAB_TITLES = { recipes: "Recipes", live: "Live", benchmarks: "Benchmarks", schedules: "Schedules", activity: "Activity",
-                     hosts: "Hosts", images: "Images", models: "Weights", users: "Users" };
+const TAB_TITLES = { recipes: "Recipes", console: "Console", usage: "Usage", live: "Live", benchmarks: "Benchmarks", schedules: "Schedules", activity: "Activity",
+                     hosts: "Hosts", models: "Weights", users: "Users" };
 
 function setNav(open) {
   $("#sidebar").classList.toggle("open", open);
@@ -93,11 +93,12 @@ $$(".tab").forEach((btn) => btn.addEventListener("click", () => {
   btn.scrollIntoView({ block: "nearest", inline: "nearest" });
   closeNav();
   if (state.tab === "live") { renderLiveModels(); renderLiveCards(); }
+  if (state.tab === "console") loadConsole();
+  if (state.tab === "usage") loadUsage();
   if (state.tab === "benchmarks") loadBenchmarks();
   if (state.tab === "schedules") loadSchedules();
   if (state.tab === "activity") loadEvents();
   if (state.tab === "hosts") renderHosts();
-  if (state.tab === "images") loadImages();
   if (state.tab === "models") loadWeights();
   if (state.tab === "users") loadUsers();
 }));
@@ -403,7 +404,6 @@ $("#btn-blur").addEventListener("click", () => {
   if (state.tab === "live") renderLiveModels();
   if (state.tab === "schedules") loadSchedules();
   if (state.tab === "activity") loadEvents();
-  if (state.tab === "images") renderImages();
   if (state.tab === "models") renderWeights();
   renderJoinRequests();
   renderJobs();
@@ -755,11 +755,13 @@ async function loadRecipes() {
     state.recipes = data;
     pollOk();
     recordMetrics(state.recipes);
+    recordConsole(state.recipes);
     if (watchStarts(state.recipes)) await loadStartTimes();  // a boot just finished
     renderRecipes();
     if (typeof renderBenchForm === "function") renderBenchForm();
     if (state.hosts.length) { renderHostsStrip(); renderHostStrip(); }  // health badges + VRAM segments follow the recipes
     if (state.tab === "hosts") { renderTopology(); renderPorts(); }
+    if (state.tab === "console") loadConsole();
   } catch (e) {
     if (seq !== recipesSeq) return;
     pollFailed();
@@ -814,7 +816,7 @@ function currentTips() {
   }
   if (models.some((r) => !needsWeights(r)) && !models.some((r) => RUNNING.includes(r.status))) {
     tips.push({ key: "start", icon: "▶",
-      text: "Nothing is serving yet. Press <b>▶ Start</b> on a model. Loading can take a few minutes; when it is ready it moves to <b>Now serving</b> with an address to copy." });
+      text: "Nothing is serving yet. Press <b>▶ Start</b> on a model. Loading can take a few minutes; when it is ready its card shows an address to copy." });
   }
   if (ready.length) {
     tips.push({ key: "endpoint", icon: "🔗",
@@ -846,7 +848,7 @@ function guideHtml() {
         <p>Under <b>Weights</b>, say where the downloaded model lives on each machine, then pick it in the recipe.</p>
         <button type="button" class="btn small" data-tip-tab="models">Open Weights</button></div></li>
       <li><span class="guide-n">3</span><div><b>Start it and copy the address</b>
-        <p>Press <b>▶ Start</b>. When the model is ready it appears under <b>Now serving</b> with an endpoint to copy.</p></div></li>
+        <p>Press <b>▶ Start</b>. When the model is ready, its card shows an endpoint to copy.</p></div></li>
     </ol>
     <p class="guide-foot">Have more than one machine? Add it under <b>Hosts</b>. Press <kbd>?</kbd> any time to see keyboard shortcuts.</p>
   </div>`;
@@ -1230,7 +1232,13 @@ function cardHtml(r) {
       + `</div>`;
   }
   const noWeights = !busy && !running && needsWeights(r);
+  const live = running && kindOf(r) === "model";
   const primary = busy ? `<button class="btn small" disabled>${esc(busyLabel)}</button>`
+    : live && !booting ? `<button class="btn small stop" data-act="stop">■ Stop</button>
+        <button class="btn small" data-act="restart" title="Restart">↺</button>
+        <button class="btn small ghost" data-act="logs" ${r.container ? "" : "disabled"}>Logs</button>`
+    : live ? `<button class="btn small stop" data-act="stop">■ Stop</button>
+        <button class="btn small ghost" data-act="logs" ${r.container ? "" : "disabled"}>Logs</button>`
     : running ? `<button class="btn small stop" data-act="stop">■ Stop</button>`
     : noWeights ? `<button class="btn small" data-act="edit" title="Choose which model files this recipe loads">⛁ Pick weights</button>`
     : fit?.primary === "switch" ? `<button class="btn small primary" data-act="switch" title="Stop all other models on this host, free its memory, then start this one">⇄ Switch to</button>`
@@ -1245,7 +1253,7 @@ function cardHtml(r) {
     ? `<span class="served-chip" title="Same served model on ${vars.length + 1} engines – open the card to switch between them">⇄ <b>${esc(served)}</b> · ${vars.length + 1} engines</span>`
     : served && served !== r.name ? `<span class="served-chip">serves <b>${esc(served)}</b></span>` : "";
   return `
-      <article class="card lib-card is-${r.status}" data-id="${r.id}" data-engine="${engineOf(r)}" data-color="${esc(r.color || "")}" tabindex="0" draggable="${view.sort === "manual"}">
+      <article class="card lib-card is-${r.status}${live ? " is-live" : ""}" data-id="${r.id}" data-engine="${engineOf(r)}" data-color="${esc(r.color || "")}" tabindex="0" draggable="${view.sort === "manual"}">
         <div class="card-head">
           <div class="card-title">${esc(recipeTitle(r))}</div>
           <div class="card-head-right">
@@ -1257,7 +1265,7 @@ function cardHtml(r) {
           ${multiHost() && !groupedByHost() ? `<span class="card-host" title="Runs on this host">⌂ ${esc(maskAddr(hostName(r.host_id)))}</span>` : ""}
           ${findingChips(r.findings)}</div>
         ${r.description ? `<div class="card-desc">${esc(r.description)}</div>` : `<div class="card-desc" title="${esc(modelShown(r).title)}">${esc(modelShown(r).label)}</div>`}
-        ${facts ? `<div class="card-facts">${facts}</div>` : ""}
+        ${live ? liveBlockHtml(r, busy, busyLabel) : facts ? `<div class="card-facts">${facts}</div>` : ""}
         ${bootLine || (fit?.text ? `<div class="fit-line ${fit.cls}"><span>${fit.primary === "switch" ? "⇄" : fit.cls === "ok" ? "✓" : "⚠"}</span><span>${esc(fit.text)}</span></div>` : "")}
         ${findingDetails(r.findings)}
         <div class="card-actions">${primary}<button class="btn small ghost" data-act="more" title="More actions" aria-label="More actions">⋯</button></div>
@@ -1268,47 +1276,17 @@ function cardHtml(r) {
       </article>`;
 }
 
-/* Running models get one wide row: endpoint to copy, live metrics, and the stop/restart controls.
- * Status becomes structure (a "Now serving" section), not just a border colour. */
-function servingCardHtml(r) {
-  const busy = state.busy.has(r.id);
-  const busyLabel = state.busy.get(r.id) ?? "Working…";
-  const booting = !busy && (r.status === "starting" || r.status === "loading");
-  const med = bootMedian(r);
+/* What a running model's card adds: status and uptime, the endpoint to copy, and its live numbers. */
+function liveBlockHtml(r, busy, busyLabel) {
   const url = endpointUrl(r);
-  const model = modelShown(r);
-  const served = servedName(r);
-  let boot = "";
-  if (booting) {
-    const elapsed = (Date.now() - (startWatch.get(r.id) ?? Date.now())) / 1000;
-    boot = `<div class="bootline"><span class="start-live mono" title="Time since the start was triggered">⏳ ${fmtDur(elapsed)}</span>`
-      + (med ? `<span class="start-hint mono">/ ~${fmtDur(med)}</span>`
-        + `<span class="bar eta-bar" title="Elapsed vs. typical startup time"><span class="${elapsed > med * 1.5 ? "bar-fill warn" : "bar-fill"}" style="width:${Math.min(100, Math.round(elapsed / med * 100))}%"></span></span>` : "")
-      + `</div>`;
-  }
-  const endpoint = `<div class="endpoint-box">${r.status === "ready"
-    ? `<a href="${esc(url)}/models" target="_blank" rel="noopener" title="Open the model list">${esc(maskEndpoint(url))}</a>`
-    : `<code>${esc(maskEndpoint(url))}</code>`}
-    <button class="copy-mini" data-act="copy" title="Copy the endpoint">copy</button></div>`;
-  const actions = busy ? `<button class="btn small" disabled>${esc(busyLabel)}</button>`
-    : booting ? `${boot}<button class="btn small ghost" data-act="logs" ${r.container ? "" : "disabled"}>Logs</button>`
-    : `<button class="btn small stop" data-act="stop">■ Stop</button>
-       <div class="row2"><button class="btn small" data-act="restart">↺ Restart</button><button class="btn small ghost" data-act="logs" ${r.container ? "" : "disabled"}>Logs</button></div>
-       <button class="btn small ghost" data-act="more">⋯ More</button>`;
-  return `
-      <article class="card serving-card is-${r.status}" data-id="${r.id}" data-engine="${engineOf(r)}" data-color="${esc(r.color || "")}" tabindex="0">
-        <div>
-          <div class="sv-title"><span class="card-title">${esc(recipeTitle(r))}</span>${engineBadge(r)}
-            <button class="btn small ghost pin${r.pinned ? " on" : ""}" data-act="pin" title="${r.pinned ? "Unpin" : "Pin to top"}">${r.pinned ? "★" : "☆"}</button></div>
-          <div class="sv-sub">${esc(model.label)}${served && served !== model.label ? ` · serves <code>${esc(served)}</code>` : ""}${multiHost() ? ` · ⌂ ${esc(maskAddr(hostName(r.host_id)))}` : ""}</div>
-          <div class="sv-status"><span class="pill ${busy ? "busy" : r.status}">${busy ? busyLabel : STATUS_LABEL[r.status] ?? r.status}</span>
-            ${findingChips(r.findings)}
-            ${r.status === "ready" && r.container?.status ? `<span>${esc(r.container.status)}</span>` : ""}</div>
-          ${endpoint}
-        </div>
-        <div class="sv-metrics">${metricsHtml(r) || `<div class="card-metrics idle mono">💤 waiting for metrics…</div>`}</div>
-        <div class="sv-actions">${actions}</div>
-      </article>`;
+  const ready = r.status === "ready";
+  return `<div class="live-row"><span class="pill ${busy ? "busy" : r.status}">${busy ? esc(busyLabel) : STATUS_LABEL[r.status] ?? r.status}</span>
+      ${ready && r.container?.status ? `<span class="live-up">${esc(r.container.status)}</span>` : ""}${findingChips(r.findings)}</div>
+    <div class="endpoint-box">${ready
+      ? `<a href="${esc(url)}/models" target="_blank" rel="noopener" title="Open the model list">${esc(maskEndpoint(url))}</a>`
+      : `<code>${esc(maskEndpoint(url))}</code>`}
+      <button class="copy-mini" data-act="copy" title="Copy the endpoint">copy</button></div>
+    ${ready ? metricsHtml(r) || `<div class="card-metrics idle mono">waiting for metrics…</div>` : ""}`;
 }
 
 // Agents (e.g. a Hermes gateway) serve no LLM API: a wide row with what matters for them - running or
@@ -1404,7 +1382,7 @@ function renderRecipes() {
   const pinnedSection = $("#pinned-list").closest(".pinned-section");
   if (pinnedSection) pinnedSection.classList.toggle("hidden", !pinned.length);
   $("#pinned-list").innerHTML = pinned.length
-    ? `<div class="grid">${pinned.map((r) => RUNNING.includes(r.status) && kindOf(r) === "model" ? servingCardHtml(r) : cardHtml(r)).join("")}</div>`
+    ? `<div class="grid">${pinned.map(cardHtml).join("")}</div>`
     : "";
   // List view: one dense, sortable table with bulk selection instead of cards.
   if (view.layout === "list") {
@@ -1413,21 +1391,21 @@ function renderRecipes() {
     if (drawerId != null) renderDrawer();
     return;
   }
-  // Now serving: running models as wide rows with the endpoint and live metrics up front.
-  const serving = rest.filter((r) => RUNNING.includes(r.status));
-  const stopped = rest.filter((r) => !RUNNING.includes(r.status));
-  servingSec.innerHTML = serving.length ? `
-    <div class="dash-sec-head"><h2>Now serving</h2><span class="cnt">${serving.length} running · copy an endpoint into any OpenAI-compatible app</span></div>
-    ${serving.map((r) => kindOf(r) === "agent" ? agentCardHtml(r) : servingCardHtml(r)).join("")}` : "";
+  // One library: running models first (unless sorted by hand), each card with its endpoint and controls.
+  servingSec.innerHTML = "";
+  const running = rest.filter((r) => RUNNING.includes(r.status));
+  const lib = view.sort === "manual" ? rest : [...running, ...rest.filter((r) => !RUNNING.includes(r.status))];
   let html = "";
   if (!view.kind && rest.length < 3 && !rest.some((r) => kindOf(r) === "agent")) {
     html += `<div class="agent-empty">🤖 No agents yet. To add one (e.g. a Hermes gateway), use “Add recipe” with
       <code>kind: agent</code> in a YAML recipe.</div>`;
   }
-  const libHead = stopped.length ? `<div class="dash-sec-head"><h2>Model library</h2><span class="cnt">${stopped.length} not running · ▶ Start loads one into memory</span>
+  const counts = [running.length ? `${running.length} running` : "",
+    lib.length - running.length ? `${lib.length - running.length} not running` : ""].filter(Boolean).join(" · ");
+  const libHead = lib.length ? `<div class="dash-sec-head"><h2>Model library</h2><span class="cnt">${counts}</span>
     <span class="hint">${view.sort === "manual" ? "drag cards to reorder" : "click a card for details · ⋯ for actions"}</span></div>` : "";
-  $("#recipes").innerHTML = html + (stopped.length
-    ? libHead + (view.group ? groupedHtml(stopped) : plainCardsHtml(stopped))
+  $("#recipes").innerHTML = html + (lib.length
+    ? libHead + (view.group ? groupedHtml(lib) : plainCardsHtml(lib))
     : (list.length ? "" : `<div class="empty">No recipe matches the current filter.</div>`));
   if (drawerId != null) renderDrawer();
 }

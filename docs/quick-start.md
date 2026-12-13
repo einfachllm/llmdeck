@@ -50,7 +50,7 @@ This page sets up the manager on one machine and starts a first model. For more 
     cp .env.example .env
     ```
 
-    Set `DGXM_PASSWORD` in `.env` (at least 12 characters, e.g. from `openssl rand -base64 18`), then:
+    The initial login is `admin` / `admin` (`DGXM_PASSWORD` in `.env`). Then:
 
     ```bash
     docker compose up -d
@@ -65,11 +65,11 @@ service file needs it, and under sudo the service would run as root.
 
 ## 2. Log in
 
-Open `http://<machine>:8090` in a browser and log in as **admin** with the password from the installer
-(or the one you set in `.env`).
+Open `http://<machine>:8090` in a browser and log in as **admin** / **admin**. The dashboard then asks
+you to choose your own password (at least 3 characters). Choose a real one when other machines can reach
+the port: whoever logs in can start any container.
 
-To change the password, edit `DGXM_PASSWORD` in `.env` (at least 12 characters, no well-known passwords)
-and restart the service.
+Forgot it? Put a new `DGXM_PASSWORD` in `.env` and restart the service: it works for one login.
 
 ## 3. Start your first model
 
@@ -93,15 +93,15 @@ and restart the service.
 
 3. **Import**, check the fields and the command preview, then **Save**.
 4. Click **Start** on the new card. The status goes from *starting* to *loading* to *ready*; the running
-   model moves into the dashboard's **Now serving** section with its endpoint and live speed, requests
-   and KV-cache use:
+   model moves to the front of the library, and its card shows its endpoint and live speed, requests and
+   KV-cache use:
 
-    ![Recipes dashboard: host memory, Now serving and the model library](screenshots/recipes-light.png)
+    ![Recipes dashboard: host memory and the model library](screenshots/recipes-light.png)
 
 A second model with the same settings: **⧉ Duplicate** in the card's **⋯** menu, then change the model. In
 the editor, **Recipe file…** exports a recipe as YAML.
 
-When the model is ready, its OpenAI-compatible API is at the endpoint shown in its **Now serving** row:
+When the model is ready, its OpenAI-compatible API is at the endpoint shown on its card:
 
 ```bash
 curl http://<machine>:<port>/v1/models

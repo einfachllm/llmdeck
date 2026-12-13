@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'">
-  <meta name="theme-color" content="#181715">
+  <meta name="theme-color" content="#111316">
   <title>Log in · LLMDeck</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23C2411D'/%3E%3Cg transform='translate(4 4)' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5.5 8 7.5h8l3-2V14a7 7 0 0 1-14 0z'/%3E%3Ccircle cx='9' cy='11.5' r='2.6'/%3E%3Ccircle cx='15' cy='11.5' r='2.6'/%3E%3Ccircle cx='9' cy='11.5' r='1' fill='%23fff'/%3E%3Ccircle cx='15' cy='11.5' r='1' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/fonts.css">
@@ -42,9 +42,9 @@
         (for the first admin: the one in the <code>.env</code> file). Choose your own now; from then on only
         yours works.</p>
       <label id="change-current">Current password<input name="current_password" type="password" autocomplete="current-password"></label>
-      <label>New password<input name="new_password" type="password" autocomplete="new-password" minlength="12" required></label>
-      <label>Repeat new password<input name="repeat" type="password" autocomplete="new-password" minlength="12" required></label>
-      <p class="hint login-note">At least 12 characters, not containing your user name.</p>
+      <label>New password<input name="new_password" type="password" autocomplete="new-password" minlength="3" required></label>
+      <label>Repeat new password<input name="repeat" type="password" autocomplete="new-password" minlength="3" required></label>
+      <p class="hint login-note">At least 3 characters.</p>
       <div class="error" id="change-error" role="alert"></div>
       <button type="submit" class="btn primary">Save and continue</button>
       <button type="button" class="btn ghost" id="btn-change-logout">Log out</button>

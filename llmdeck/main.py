@@ -35,6 +35,7 @@ from .routes import hosts as host_routes
 from .routes import recipes as recipe_routes
 from .routes import schedules as schedule_routes
 from .routes import system as system_routes
+from .routes import usage as usage_routes
 from .routes import weights as weight_routes
 from .routes.deps import AppContext
 from .scheduler import Scheduler
@@ -155,25 +156,18 @@ def secured(response: Response) -> Response:
     return response
 
 
-MIN_PASSWORD_LENGTH = 12
+MIN_PASSWORD_LENGTH = 3
 MIN_AGENT_TOKEN_LENGTH = 32
-COMMON_PASSWORDS = {"change-me", "changeme", "password", "passwort", "admin", "administrator", "letmein",
-                    "qwerty", "secret", "123456", "12345678", "123456789", "1234567890", "dgxspark", "nvidia"}
 # Brute-force protection: after this many wrong logins from one address within the window, it gets 429.
 LOGIN_MAX_FAILURES = 10
 LOGIN_WINDOW_SECONDS = 600
 
 
 def password_problem(password: str, user: str = "") -> Optional[str]:
-    """Why a dashboard password is too weak, or None if it is acceptable."""
-    if password.lower() in COMMON_PASSWORDS:
-        return "is a well-known example/default password"
-    if user and len(user) >= 3 and user.lower() in password.lower():
-        return "contains the user name"
+    """Why a dashboard password is not accepted, or None. Only a minimum length: the initial admin/admin
+    works for the first login, then everyone chooses their own."""
     if len(password) < MIN_PASSWORD_LENGTH:
         return f"is shorter than {MIN_PASSWORD_LENGTH} characters"
-    if len(set(password)) < 4:
-        return "uses fewer than 4 different characters"
     return None
 
 
@@ -399,7 +393,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     )
 
     for module in (auth_routes, system_routes, host_routes, weight_routes,
-                   recipe_routes, benchmark_routes, schedule_routes):
+                   recipe_routes, benchmark_routes, schedule_routes, usage_routes):
         module.register(app, ctx)
 
     # ---- UI ------------------------------------------------------------
@@ -445,8 +439,7 @@ def run() -> None:
         uvicorn.run(create_agent_app(), host=config.HOST, port=config.PORT, log_level="info")
         return
     if config.AUTH_PASSWORD and (problem := password_problem(config.AUTH_PASSWORD, config.AUTH_USER)):
-        config_error(f"DGXM_PASSWORD {problem}. Set a stronger one (at least {MIN_PASSWORD_LENGTH} characters, "
-                     "e.g. from: openssl rand -base64 18) in .env, then restart the service")
+        config_error(f"DGXM_PASSWORD {problem}. Set one with at least {MIN_PASSWORD_LENGTH} characters in .env, then restart the service")
     uvicorn.run(create_app(), host=config.HOST, port=config.PORT, log_level="info")
 
 

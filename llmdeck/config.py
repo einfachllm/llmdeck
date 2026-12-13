@@ -27,7 +27,7 @@ AGENT_NAME = os.environ.get("DGXM_AGENT_NAME", "").strip()
 # Optional HTTP Basic auth. Strongly recommended when the port is reachable from the network,
 # since this service can run arbitrary docker containers.
 AUTH_USER = os.environ.get("DGXM_USER", "admin")
-AUTH_PASSWORD = os.environ.get("DGXM_PASSWORD", "")
+AUTH_PASSWORD = os.environ.get("DGXM_PASSWORD", "admin")  # initial login admin / admin, changed at first login
 
 # Gateway (/v1/...): an API key OpenAI-style clients can send as `Authorization: Bearer <key>` instead of a
 # dashboard login (at least 16 characters; empty = off). It only opens /v1/..., never the dashboard.

@@ -143,9 +143,9 @@ The Recipes tab is a dashboard built around the machine's state:
 
 - **Host strip** on top: one card per machine with a memory bar (one coloured segment per running model,
   plus GB free), GPU load and temperatures, what runs there, and the next scheduled run.
-- **Now serving:** the running models as wide rows with the endpoint (one click to copy), live tokens/s,
-  requests and KV-cache use, and Stop / Restart / Logs.
-- **Model library:** the stopped recipes as compact cards. Each shows the estimated VRAM footprint, the
+- **Model library:** every recipe as a compact card, running ones first. A running model's card shows
+  the endpoint (one click to copy), live tokens/s, requests and KV-cache use, and Stop / Restart / Logs.
+  A stopped one's card shows the estimated VRAM footprint, the
   typical boot time (median of recent starts) and a fit line: *fits now* with the free memory, or what a
   **⇄ Switch to** would stop and free. One primary button per card (Start or Switch to); everything else
   lives behind **⋯** (Logs, Edit, Duplicate, Copy to hosts, Pin, Delete).

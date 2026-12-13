@@ -11,18 +11,18 @@ that Linux box under the desk. Save each working setup once as a **recipe** for 
 MLX or any other engine. Then start, stop or **switch** models with one click, from any browser on your
 network, including your phone.
 
-![Recipes dashboard: host memory, Now serving and the model library](docs/screenshots/recipes-light.png)
+![Recipes dashboard: host memory and the model library](docs/screenshots/recipes-light.png)
 
 ## Try it in 30 seconds
 
 ```bash
 git clone https://github.com/einfachllm/llmdeck.git
 cd llmdeck
-./install.sh            # macOS: ./install-macos.sh. Prints your first password.
+./install.sh            # macOS: ./install-macos.sh
 ```
 
-Open `http://<machine>:8090` and log in as `admin`. Prefer Docker? Run
-`cp .env.example .env`, set a password, then `docker compose up -d`.
+Open `http://<machine>:8090` and log in as `admin` / `admin`; you then choose your own password. Prefer
+Docker? Run `cp .env.example .env`, then `docker compose up -d`.
 → [Quick start guide](https://einfachllm.github.io/llmdeck/stable/quick-start/)
 
 ## Why you'll like it
@@ -43,6 +43,10 @@ Open `http://<machine>:8090` and log in as `admin`. Prefer Docker? Run
 - **🌐 One OpenAI-compatible `/v1` gateway.** Point any app at `http://<hub>:8090/v1` and pick models by
   name across all your machines — `chat/completions`, `responses`, `embeddings` and streaming included.
   Optionally auto-load models on demand and unload them after inactivity.
+- **📊 See who uses it and how fast.** The **Console** tab shows live decode and prefill speed, a memory
+  map of each machine and the latest requests through `/v1`. The **Usage** tab shows requests, tokens,
+  time to first token, busy hours and a per-app breakdown over 24 h, 7 or 30 days, plus what the same
+  traffic would cost on a paid API at prices you set. Apps name themselves with an `X-Client` header.
 - **⚡ Benchmark & compare in seconds.** Test up to 128 concurrent agents live (Chat or Responses API,
   multi-turn chaining, reasoning effort), save benchmark runs tied to **numbered recipe versions**, and
   compare changes side by side with diffs and one-click restore.
@@ -106,7 +110,7 @@ keyboard shortcuts · installable on your phone's home screen · a JSON API for 
 
 Anyone who can log in or holds an agent token can run any container on your machines, so keep the
 manager on a trusted network. [Tailscale](https://einfachllm.github.io/llmdeck/stable/several-machines/)
-is the recommended setup. The installers generate strong passwords and tokens, weak ones are refused,
+is the recommended setup. The first login (`admin` / `admin`) asks for your own password, agent tokens are long and random,
 and logins are rate-limited. Details: [Security & users](https://einfachllm.github.io/llmdeck/stable/security/)
 and [SECURITY.md](SECURITY.md).
 

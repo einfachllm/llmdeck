@@ -55,7 +55,7 @@ if [ ! -f .env ]; then
   cp .env.example .env
   echo "Created ${APP_DIR}/.env"
 fi
-# Replaces the example password change-me with a random one (printed), fills an empty agent token, chmod 600.
+# Fills an empty agent token, chmod 600, and prints the initial login (admin / admin).
 .venv/bin/python -m llmdeck.envfile .env
 
 # launchd runs this wrapper instead of run.sh directly: on a configuration error (exit 78, e.g. a

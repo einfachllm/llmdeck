@@ -73,8 +73,7 @@ def test_basic_auth_with_password(password, fake_docker, tmp_path):
 
 
 @pytest.mark.parametrize("pw,ok", [
-    ("change-me", False), ("Password", False), ("admin", False), ("short-pw", False), ("aaaaaaaaaaaaaa", False),
-    ("correct-horse-battery", True), ("Xk3_9vQ-2mPz", True), ("my-admin-pass-2026", False),
+    ("", False), ("ab", False), ("abc", True), ("admin", True), ("change-me", True), ("x" * 500, True),
 ])
 def test_password_policy(pw, ok):
     from llmdeck.main import password_problem
@@ -82,7 +81,7 @@ def test_password_policy(pw, ok):
 
 
 @pytest.mark.parametrize("mode,setting,value", [
-    ("hub", "AUTH_PASSWORD", "change-me"), ("hub", "AUTH_PASSWORD", "too-short"),
+    ("hub", "AUTH_PASSWORD", "ab"),
     ("agent", "AGENT_TOKEN", "abc123"),
 ])
 def test_weak_secrets_refuse_to_start(monkeypatch, capsys, mode, setting, value):
@@ -141,20 +140,19 @@ def test_health_mute_survives_restart(tmp_path, fake_docker, monkeypatch):
         assert "mem_low:1" not in c2.app.state.health.mutes()
 
 
-def test_installer_env_gets_random_secrets(tmp_path):
+def test_installer_env_keeps_admin_login_and_gets_agent_token(tmp_path):
     import shutil
     from pathlib import Path
     from llmdeck import envfile
     env = tmp_path / ".env"
     shutil.copy(Path(__file__).parent.parent / ".env.example", env)
-    pw = envfile.fill(env)
+    envfile.fill(env)
     text = env.read_text()
-    assert pw and len(pw) >= 20 and f"DGXM_PASSWORD={pw}" in text and "change-me" not in text.split("DGXM_PASSWORD=")[1].split("\n")[0]
+    assert "\nDGXM_USER=admin\n" in text and "\nDGXM_PASSWORD=admin\n" in text  # initial login admin / admin
     token = text.split("DGXM_AGENT_TOKEN=")[1].split("\n")[0]
     assert len(token) == 64 and oct(env.stat().st_mode & 0o777) == "0o600"
-    from llmdeck.main import password_problem
-    assert password_problem(pw) is None
-    assert envfile.fill(env) is None  # running again keeps the password
+    envfile.fill(env)
+    assert env.read_text() == text  # running again changes nothing
 
 
 def test_database_file_is_private(tmp_path):
