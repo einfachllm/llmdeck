@@ -51,8 +51,9 @@ There is no form to fill in. Click **＋ Add recipe** (shortcut `i`) and paste o
       python3 -m sglang.launch_server --model-path RecursiveSI/flint --port 30000
     ```
 
-    The script is checked for risky lines first, then run with bash in a restricted mode in which only a
-    fake `docker` (that records the command) and read-only text tools really run. Nothing is started.
+    A single command like this one is read as it is. A longer script runs with bash in a restricted mode
+    in which only a fake `docker` (that records the command) and read-only text tools really run; nothing
+    checks it first, so paste only scripts you trust. Nothing is started.
 
 ![Add a recipe: paste YAML or a shell script](screenshots/add-recipe-light.png)
 
