@@ -408,6 +408,7 @@ async def _run_one(client: httpx.AsyncClient, endpoint: str, model: str, prompt:
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": max_tokens,
             "stream": True,
+            "stream_options": {"include_usage": True},
             "temperature": 0,
         }
         if reasoning_effort:
@@ -438,6 +439,9 @@ def _summary(rows: list[dict], started: float, states: Optional[list[RunState]] 
     ttfts = [r["ttft"] for r in rows if r.get("ttft") is not None]
     total_tokens = sum(r["tokens"] for r in rows)
     total_tps = round(sum(r["tps"] or 0 for r in rows), 1)
+    prompt_tokens = sum(r["prompt_tokens"] or 0 for r in rows)
+    prefill_tps = (round(sum((r["prompt_tokens"] or 0) / r["ttft"] for r in rows if r.get("ttft")), 1)
+                   if ttfts else None)
     if states is not None:
         firsts = [s.first_token_at for s in states if s.first_token_at is not None and not s.error]
         lasts = [s._last_token_at for s in states if s._last_token_at is not None and not s.error]
@@ -446,14 +450,23 @@ def _summary(rows: list[dict], started: float, states: Optional[list[RunState]] 
             total_tps = round(total_tokens / span, 1)
         elif not firsts:
             total_tps = 0.0
+        # Aggregate prefill throughput across concurrent agents: sum(prompt_tokens) / wall prefill span,
+        # matching how total_tps measures aggregate decode throughput.
+        prefill_pairs = [(r, s) for r, s in zip(rows, states)
+                         if s.first_token_at is not None and s.started is not None and not s.error]
+        if prefill_pairs:
+            pf_tokens = sum(r["prompt_tokens"] or 0 for r, _ in prefill_pairs)
+            pf_span = max(max(s.first_token_at for _, s in prefill_pairs)
+                          - min(s.started for _, s in prefill_pairs), 0.05)
+            prefill_tps = round(pf_tokens / pf_span, 1)
+        else:
+            prefill_tps = None
     return {
         "tokens": total_tokens,
         "total_tps": total_tps,
-        "prompt_tokens": sum(r["prompt_tokens"] or 0 for r in rows),
+        "prompt_tokens": prompt_tokens,
         "prompt_estimated": any(r.get("prompt_estimated") for r in rows),
-        # Prefill tok/s = prompt tokens fed in before the first output, per agent; averaged.
-        "prefill_tps": round(sum((r["prompt_tokens"] or 0) / r["ttft"] for r in rows
-                                 if r.get("ttft")) / len(ttfts), 1) if ttfts else None,
+        "prefill_tps": prefill_tps,
         "ttft": round(sum(ttfts) / len(ttfts), 3) if ttfts else None,
         "elapsed": round(time.monotonic() - started, 1),
     }

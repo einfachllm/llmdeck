@@ -604,3 +604,58 @@ def test_final_tps_uses_usage_tokens_and_wall_clock_total():
     summary = playground._summary(rows, 100.0, [s1, s2])
     assert summary["tokens"] == 80
     assert summary["total_tps"] == 20.0  # 80 tokens / 4.0s, NOT 20 + 20 = 40.0!
+
+
+def test_chat_payload_requests_stream_usage(model_server):
+    """Streaming /chat/completions must send stream_options.include_usage so servers return real counts."""
+    _, port = model_server
+    seen = []
+
+    class CaptureHandler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            seen.append(json.loads(self.rfile.read(n)))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            self.wfile.write(b'data: {"choices":[{"delta":{"content":"hi"}}]}\n\n')
+            self.wfile.write(b'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":1}}\n\n')
+            self.wfile.write(b"data: [DONE]\n\n")
+
+        def log_message(self, *args):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), CaptureHandler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    async def collect(body):
+        return "".join([e async for e in playground.run(body)])
+
+    try:
+        raw = asyncio.run(collect({
+            "endpoint": f"http://127.0.0.1:{srv.server_address[1]}/v1",
+            "model": "test-model", "prompts": ["hi"], "max_tokens": 16,
+        }))
+        done = [p for e, p in sse_events(raw) if e == "done"][0]
+        assert seen and seen[0].get("stream_options") == {"include_usage": True}
+        assert done["prompt_tokens"] == 12 and done["prompt_estimated"] is False
+    finally:
+        srv.shutdown()
+
+
+def test_summary_prefill_tps_is_aggregate_across_concurrent_agents():
+    """8 parallel agents prefilling 100 prompt tokens each in 0.5s wall time = 1600 tok/s aggregate."""
+    states = []
+    for i in range(8):
+        s = playground.RunState(i, f"p{i}")
+        s.started = 100.0
+        s.prompt_tokens = 100
+        s.prompt_tokens_estimated = False
+        s.add("ok", 100.5)
+        s.usage_tokens = 1
+        s.finish(100.6)
+        states.append(s)
+    rows = [s.snapshot() for s in states]
+    summary = playground._summary(rows, 100.0, states)
+    assert summary["prompt_tokens"] == 800
+    assert summary["prefill_tps"] == 1600.0  # 800 / 0.5s aggregate, not 200.0 per-agent average
