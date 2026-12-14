@@ -16,8 +16,11 @@ command: qwen4-engine --model-dir {model} --host {bind_host} --port {port}
 args: |-
   --draft-dir {weights:Qwen4-35B-A3B-Dflash2}
   --draft-k 3
-  --max-context 262144
-  --max-slots 4
+  --dense-dtype fp8
+  --lm-head-dtype q2bf16
+  --hc-dtype fp8
+  --max-context 270336
+  --max-slots 8
 host_port: 8089
 health_path: /health
 est_memory_gb: 42
