@@ -6,6 +6,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Gateway: a model no longer stays "busy" for good after a client disconnects mid-answer.** If closing
+  the engine connection failed, the request was never counted as finished: the model was never
+  idle-unloaded, every autoload switch on its machine was refused with `model_busy`, and the request was
+  missing from the Usage tab.
+- **Gateway: overlapping autoload switches on one machine.** The first switch to finish no longer lifts
+  the protection of models the other switch is still stopping (requests could reach a model mid-stop).
+
 ## [0.9.0] - 2026-12-14
 
 ### Added
