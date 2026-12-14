@@ -7,8 +7,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Documentation
-- README: a **Run with Docker** section (Compose, NVIDIA/Tailscale overlays, image tags, upgrading,
-  plain `docker run`) and a **Releases** section (where to get them and how maintainers cut one).
+- README: Docker and release sections.
 
 ## [0.9.1] - 2026-12-14
 

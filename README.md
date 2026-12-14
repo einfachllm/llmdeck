@@ -27,56 +27,16 @@ Docker? See [Run with Docker](#run-with-docker).
 
 ## Run with Docker
 
-Linux only, and only for Docker recipes (on a Mac, use `./install-macos.sh` with the native MLX or
-llama.cpp presets: Docker on macOS cannot use the GPU). The prebuilt image
-`ghcr.io/einfachllm/llmdeck` is published for **amd64 and arm64** (e.g. DGX Spark).
+Linux, Docker recipes only. Image: `ghcr.io/einfachllm/llmdeck` (amd64 + arm64).
 
 ```bash
-git clone https://github.com/einfachllm/llmdeck.git
-cd llmdeck
-cp .env.example .env      # edit: port, HF_TOKEN, agent mode, Tailscale, …
+cp .env.example .env
 docker compose up -d
 ```
 
-Then open `http://<machine>:8090` and log in as `admin` / `admin`. The container uses host networking,
-talks to the host's Docker daemon through `/var/run/docker.sock`, and keeps its database in `./data`.
-
-| What you want | Command |
-| --- | --- |
-| GPU load and temperatures on NVIDIA hosts | `docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d` |
-| Tailscale mode (`DGXM_HOST=tailscale`) | `docker compose -f docker-compose.yml -f docker-compose.tailscale.yml up -d` |
-| Build the image yourself instead of pulling | `docker compose up -d --build` |
-| Upgrade to the newest release | `docker compose pull && docker compose up -d --remove-orphans` |
-| Logs | `docker compose logs -f llmdeck` |
-| Stop | `docker compose down` |
-
-The overlay files can be combined (`-f docker-compose.yml -f docker-compose.nvidia.yml -f
-docker-compose.tailscale.yml`).
-
-**Image tags:** `:latest` is the newest stable release, `:X.Y.Z` a fixed release (e.g. `:0.9.1`) and
-`:X.Y` the newest patch of that minor version. To pin one, change `image:` in `docker-compose.yml`, for
-example `image: ghcr.io/einfachllm/llmdeck:0.9`.
-
-<details>
-<summary>Without Compose: plain <code>docker run</code></summary>
-
-```bash
-docker run -d --name llmdeck --restart unless-stopped \
-  --network host \
-  --env-file .env \
-  -e HOME="$HOME" \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -v "$PWD/data:/data" \
-  -v /etc/localtime:/etc/localtime:ro \
-  -v "$HOME:$HOME:ro" \
-  ghcr.io/einfachllm/llmdeck:latest
-```
-
-`HOME` and the read-only home mount matter: recipe volume paths such as `~/.cache/huggingface` are
-resolved by the host's Docker daemon, so `~` must point to your home on the host.
-</details>
-
-All settings: [Configuration](https://einfachllm.github.io/llmdeck/stable/configuration/).
+- NVIDIA GPU readings: add `-f docker-compose.nvidia.yml`; Tailscale mode: `-f docker-compose.tailscale.yml`
+- Upgrade: `docker compose pull && docker compose up -d`
+- Pin a version: `image: ghcr.io/einfachllm/llmdeck:0.9.1` in `docker-compose.yml`
 
 ## Why you'll like it
 
@@ -209,23 +169,9 @@ itself. Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Releases
 
-Every release is on the [Releases page](https://github.com/einfachllm/llmdeck/releases) with its
-changelog, a Python wheel and sdist, and Docker images `ghcr.io/einfachllm/llmdeck:X.Y.Z` / `:X.Y`.
-
-**Making a release (maintainers):**
-
-1. Move the `## [Unreleased]` entries in [CHANGELOG.md](CHANGELOG.md) to a new
-   `## [X.Y.Z] - YYYY-MM-DD` section and set `__version__ = "X.Y.Z"` in `llmdeck/__init__.py`.
-   Merge this into `main`.
-2. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. The
-   [release workflow](.github/workflows/release.yml) checks that the tag matches `__version__`, runs lint
-   and tests, publishes the `:X.Y.Z` and `:X.Y` images (amd64 + arm64) and creates the GitHub Release.
-   Tags like `vX.Y.Z-rc.1` become pre-releases and do not move `:X.Y`.
-3. Move `:latest`: *Actions → Docker latest → Run workflow* on `main`
-   ([docker.yml](.github/workflows/docker.yml)). Until then, `docker compose pull` still gets the
-   previous release.
-
-Details (screenshots, pre-releases): [CONTRIBUTING.md](CONTRIBUTING.md#releases-maintainers).
+Download from [Releases](https://github.com/einfachllm/llmdeck/releases). To publish one: set
+`__version__`, then `git tag vX.Y.Z && git push origin vX.Y.Z`, then run *Actions → Docker latest*. See
+[CONTRIBUTING.md](CONTRIBUTING.md#releases-maintainers).
 
 ## Contributing
 
