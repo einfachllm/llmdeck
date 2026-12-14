@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-14
+
 ### Added
 - **Recipes page as a magazine.** A cover with the running model (or the one to start with), a list of
   sections, then the library sorted into them: the same model on several engines side by side, the big
@@ -762,7 +764,8 @@ First public release.
 - The database (it stores agent tokens) is readable by its owner only.
 - See [SECURITY.md](https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md) for the threat model and how to report vulnerabilities.
 
-[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/einfachllm/llmdeck/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/einfachllm/llmdeck/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/einfachllm/llmdeck/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/einfachllm/llmdeck/compare/v0.6.0...v0.6.1

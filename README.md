@@ -129,15 +129,17 @@ and [SECURITY.md](SECURITY.md).
 [Health findings](https://einfachllm.github.io/llmdeck/stable/health/) ·
 [Configuration](https://einfachllm.github.io/llmdeck/stable/configuration/)
 
-## What's new in 0.8.0
+## What's new in 0.9.0
 
-**OpenAI-compatible `/v1` gateway** with optional Bearer API key, on-demand model switching
-(`DGXM_GATEWAY_AUTOLOAD=1`), and idle auto-unload (`DGXM_GATEWAY_IDLE_TIMEOUT`); **recipe version
-history** with diffs and restore; a **Benchmarks** tab to save and compare runs side by side;
-**Live playground `/v1/responses` support** with stateful multi-turn chaining (`previous_response_id`),
-a **Reasoning** effort selector (`off`/`low`/`medium`/`high`), accurate `usage`-based tok/s, and a
-4-column card grid; plus the **Tortoise** (`qwen4-engine`) example recipe. Full history:
-[CHANGELOG.md](CHANGELOG.md).
+A **Console** tab (the new start page) with live decode/prefill speed, time to first token, a memory
+map per machine and the latest `/v1` requests; a **Usage** tab with requests, tokens, speed and an
+optional "same on a paid API" cost per model and client; a **magazine-style Recipes page** with every
+example in the library and **Start** that fetches missing weights; and a new dark theme.
+
+**Upgrade notes:** the initial login is now `admin` / `admin` (you set your own password at the first
+login), the Images tab and the import's script check (`POST /api/recipes/import/check`) are gone, and
+after updating do one hard reload (Ctrl+Shift+R) - from now on the browser picks up new app files by
+itself. Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 
