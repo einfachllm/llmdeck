@@ -69,6 +69,8 @@ Wants=network-online.target docker.service
 User=${USER}
 WorkingDirectory=${APP_DIR}
 Environment=HOME=${HOME}
+# systemd's default PATH omits ~/.local/bin and ~/.cargo/bin, where native engines (qwen4-engine, hf, ...) live.
+Environment=PATH=${HOME}/.local/bin:${HOME}/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=DGXM_DB=${APP_DIR}/data/manager.db
 EnvironmentFile=-${ENV_FILE}
 ExecStart=${APP_DIR}/.venv/bin/python -m llmdeck.main
