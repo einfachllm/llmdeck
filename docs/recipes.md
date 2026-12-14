@@ -86,9 +86,12 @@ The Recipes page reads like a magazine. At the top is a cover: the model that is
 address, live tok/s and Stop / Restart / Logs, or, when nothing runs, the smallest model that fits now
 ("Start here"). Beside it a short list of sections jumps down the page:
 
-- **Same model, several engines**: recipes that serve the same model on one machine, side by side, each
-  with a memory bar and one word on its state (**Ready**, **⬇ Needs weights**, **Too big**, **Running**).
-- **More models**, **The big ones** (sorted by memory), **Examples** you have not added yet, and **Agents**.
+- **One section per model**: every recipe that loads the same weights, whatever the engine or drafter,
+  side by side and smallest first, each with a memory bar and one word on its state (**Ready**,
+  **⬇ Needs weights**, **Too big**, **Running**). Sections are ordered by their smallest setup.
+- **Other models** (one recipe each) and **Examples** you have not added yet.
+
+Agents are not on this page: choose **Agents** above the list to see them as cards.
 
 Searching, filtering or grouping switches to the plain card grid; **View options** also has the card
 and list layouts.

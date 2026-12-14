@@ -1410,7 +1410,7 @@ td.num { text-align: right; }
 .mg-num { grid-row: span 2; font-family: var(--serif); font-size: 40px; font-weight: 700; line-height: .9; color: var(--accent); }
 .mg-sec > h2 { margin: 0 0 16px; font-family: var(--serif); font-size: clamp(24px, 2.6vw, 34px); line-height: 1.05; letter-spacing: -.02em;
   text-transform: none; color: var(--text); font-weight: 700; }
-.mg-sec > h2.small { font-size: 22px; }
+.mg-sub { display: block; margin-top: 4px; font-family: "Inter", sans-serif; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 
 .mg-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
 .mg-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px 16px 14px !important; background: var(--panel);
@@ -1437,14 +1437,6 @@ td.num { text-align: right; }
 .mg-example { cursor: default; border-style: dashed; background: transparent; }
 .mg-example .mg-bar { opacity: .5; }
 
-.mg-bigs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.mg-bigone { display: flex; flex-direction: column; gap: 8px; padding: 16px !important; cursor: pointer; background: var(--panel); border: 1px solid var(--border); }
-.mg-gb { font-family: var(--serif); font-size: 64px; font-weight: 700; line-height: .9; letter-spacing: -.05em; }
-.mg-gb small { font-size: 18px; letter-spacing: 0; color: var(--muted); margin-left: 4px; }
-.mg-bigmeta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-
-.mg-agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.mg-agent { display: flex; flex-direction: column; gap: 8px; padding: 16px !important; border: 1px dashed var(--border-strong); border-radius: var(--radius); background: transparent; cursor: pointer; }
 
 @media (max-width: 860px) {
   .mg-coverrow { grid-template-columns: 1fr; }

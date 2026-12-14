@@ -1389,7 +1389,7 @@ function renderRecipes() {
     : "";
   // Magazine: the default page. Any search, filter or grouping shows the plain card grid instead.
   const magFilters = view.search || view.status || view.host || view.engine || view.tags.length || view.group;
-  if (view.layout === "magazine" && typeof magazineHtml === "function" && !magFilters) {
+  if (view.layout === "magazine" && typeof magazineHtml === "function" && !magFilters && view.kind !== "agent") {
     servingSec.innerHTML = "";
     if (pinnedSection) pinnedSection.classList.add("hidden");
     $("#recipes").innerHTML = magazineHtml(list);

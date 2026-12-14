@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **Recipes magazine: one section per model.** Recipes that load the same weights share a section, smallest
+  setup first, and sections are ordered by their smallest setup. "The big ones" and the agents section are gone;
+  agents show under the Agents switch.
+
 ### Fixed
 - **Recipes: an old saved filter no longer hides the magazine page.** Filters saved by older versions are cleared once, and while a filter is on the page says so, with a button that clears it.
 - **Gateway: a model no longer stays "busy" for good after a client disconnects mid-answer.** If closing

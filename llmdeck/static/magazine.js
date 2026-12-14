@@ -117,67 +117,71 @@ function magExampleCard(e) {
     </article>`;
 }
 
-function magAgent(r) {
-  const running = RUNNING.includes(r.status);
-  const busy = state.busy.has(r.id);
-  return `<div class="mg-agent card" data-id="${r.id}" tabindex="0">
-      <span class="mg-tag ${running ? "run" : "dim"}">${running ? "● Running" : "Agent"}</span>
-      <h4 class="mg-name">${esc(recipeTitle(r))}</h4>
-      <div class="mg-actions">${busy ? `<button class="btn small" disabled>${esc(state.busy.get(r.id))}</button>`
-        : running ? `<button class="btn small stop" data-act="stop">■ Stop</button>` : `<button class="btn small go" data-act="start">▶ Start</button>`}
-        <button class="btn small ghost" data-act="logs" ${r.container ? "" : "disabled"}>Logs</button><button class="btn small ghost" data-act="edit">Edit</button></div>
-    </div>`;
+// A model family's name from its weights: "Qwen3.8-27B-NVFP4" -> "Qwen3.8 27B".
+const QUANT_WORDS = /^(nvfp4|fp4|fp8|int4|int8|bf16|fp16|awq|gptq|gguf|mlx|local|q\d.*)$/i;
+function familyName(ids, fallback) {
+  const w = ids.map((id) => state.weights.find((x) => x.id === id)).find(Boolean);
+  if (!w) return fallback;
+  const parts = w.name.split(/[-_ ]+/);
+  while (parts.length > 1 && QUANT_WORDS.test(parts[parts.length - 1])) parts.pop();
+  return parts.join(" ");
+}
+
+// Recipes that load the same weights are one model, whatever engine or drafter they use.
+function modelFamilies(models) {
+  const parent = new Map(models.map((r) => [r.id, r.id]));
+  const find = (x) => (parent.get(x) === x ? x : find(parent.get(x)));
+  const byWeight = new Map();
+  for (const r of models) {
+    for (const w of magWeightIds(r)) {
+      if (byWeight.has(w)) parent.set(find(r.id), find(byWeight.get(w)));
+      else byWeight.set(w, r.id);
+    }
+  }
+  const groups = new Map();
+  for (const r of models) {
+    const k = find(r.id);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  const size = (r) => estFootprint(r) ?? 1e9;
+  return [...groups.values()].map((g) => g.sort((a, b) => size(a) - size(b)));
 }
 
 function magazineHtml(list) {
   const models = list.filter((r) => kindOf(r) === "model");
-  const agents = list.filter((r) => kindOf(r) === "agent");
   const have = new Set(state.recipes.map((r) => r.name.toLowerCase()));
-  const examples = (typeof catalogEntries !== "undefined" ? catalogEntries : []).filter((e) => !have.has(e.name.toLowerCase()));
-  const examplesModels = examples.filter((e) => e.kind === "model");
-  const exampleAgents = examples.filter((e) => e.kind !== "model");
+  const examples = (typeof catalogEntries !== "undefined" ? catalogEntries : [])
+    .filter((e) => e.kind === "model" && !have.has(e.name.toLowerCase()));
 
   // Cover: what runs, else the smallest model that fits now, else the smallest one.
   const bySize = [...models].sort((a, b) => (estFootprint(a) ?? 1e9) - (estFootprint(b) ?? 1e9));
   const cover = models.find((r) => r.status === "ready") || models.find((r) => RUNNING.includes(r.status))
     || bySize.find((r) => fitInfo(r).cls === "ok" && !needsWeights(r)) || bySize[0];
 
-  // One served model on several engines (same host): a section each.
-  const used = new Set();
-  const families = [];
-  for (const r of models) {
-    if (used.has(r.id)) continue;
-    const vars = variantsOf(r).filter((v) => models.includes(v));
-    if (!vars.length) continue;
-    const fam = [r, ...vars];
-    fam.forEach((x) => used.add(x.id));
-    families.push(fam);
-  }
-  const rest = models.filter((r) => !used.has(r.id));
-  const isBig = (r) => { const est = estFootprint(r); const total = hostById(r.host_id)?.system?.memory?.total_gb; return est != null && (fitInfo(r).cls === "warn" || (total && est > total * 0.6)); };
-  const big = rest.filter((r) => isBig(r) && !RUNNING.includes(r.status)).sort((a, b) => estFootprint(b) - estFootprint(a));
-  const others = rest.filter((r) => !big.includes(r));
+  // One section per model (smallest setup first); models with a single recipe share "Other models".
+  const fams = modelFamilies(models);
+  const smallest = (g) => estFootprint(g[0]) ?? 1e9;
+  const multi = fams.filter((g) => g.length > 1).sort((a, b) => smallest(a) - smallest(b));
+  const singles = fams.filter((g) => g.length === 1).map((g) => g[0])
+    .sort((a, b) => (estFootprint(a) ?? 1e9) - (estFootprint(b) ?? 1e9));
 
   const sections = [];
-  for (const fam of families) {
-    const ports = new Set(fam.map((r) => r.host_port));
-    const engines = new Set(fam.map(engineOf)).size;
-    sections.push({ title: `${servedName(fam[0])} on ${fam.length} ${engines === fam.length ? "engines" : "setups"}`,
-      head: `Same model.<br>${fam.length} ${engines === fam.length ? "engines" : "setups"}.${ports.size === 1 ? "<br>One port." : ""}`,
-      count: fam.length, body: `<div class="mg-row">${fam.map(magCard).join("")}</div>` });
+  for (const fam of multi) {
+    // Name it after the weights most of its recipes load (the model, not a drafter only some use).
+    const uses = new Map();
+    fam.flatMap(magWeightIds).forEach((w) => uses.set(w, (uses.get(w) || 0) + 1));
+    const main = [...uses].sort((a, b) => b[1] - a[1]).map(([w]) => w);
+    const name = familyName(main, servedName(fam[0]));
+    const ports = new Set(fam.map((r) => `${r.host_id}:${r.host_port}`));
+    sections.push({ title: esc(name), count: fam.length,
+      head: `${esc(name)}<span class="mg-sub">${fam.length} setups${ports.size === 1 ? " · one port" : ""}</span>`,
+      body: `<div class="mg-row">${fam.map(magCard).join("")}</div>` });
   }
-  if (others.length) sections.push({ title: families.length ? "More models" : "Your models", head: families.length ? "More models" : "Your models", count: others.length, small: true,
-    body: `<div class="mg-row">${others.map(magCard).join("")}</div>` });
-  if (big.length) sections.push({ title: "The big ones", head: "The big ones", count: big.length, small: true,
-    body: `<div class="mg-bigs">${big.map((r) => { const s = magStatus(r); return `<article class="card mg-bigone" data-id="${r.id}" tabindex="0">
-        <div class="mg-gb">${estFootprint(r)}<small>GB</small></div><h4 class="mg-name">${esc(recipeTitle(r))}</h4>
-        <div class="mg-bigmeta">${engineBadge(r)}${s.tag}</div>
-        <div class="mg-actions">${s.primary}<button class="btn small ghost" data-act="more" aria-label="More actions">⋯</button></div></article>`; }).join("")}</div>` });
-  if (examplesModels.length) sections.push({ title: "Examples", head: "Examples", count: examplesModels.length, small: true,
-    body: `<div class="mg-row">${examplesModels.map(magExampleCard).join("")}</div>` });
-  if (agents.length || exampleAgents.length) sections.push({ title: "Agents", head: "Agents", count: agents.length + exampleAgents.length, small: true,
-    body: `<div class="mg-agents">${agents.map(magAgent).join("")}${exampleAgents.map((e) => `<div class="mg-agent mg-example"><span class="mg-tag dim">Example · agent</span>
-      <h4 class="mg-name">${esc(e.name)}</h4><div class="mg-actions admin-only"><button class="btn small go" data-cat="${esc(e.file)}">＋ Add</button></div></div>`).join("")}</div>` });
+  if (singles.length) sections.push({ title: multi.length ? "Other models" : "Your models", head: multi.length ? "Other models" : "Your models",
+    count: singles.length, body: `<div class="mg-row">${singles.map(magCard).join("")}</div>` });
+  if (examples.length) sections.push({ title: "Examples", head: "Examples", count: examples.length,
+    body: `<div class="mg-row">${examples.map(magExampleCard).join("")}</div>` });
 
   const engines = new Set(models.map(engineOf)).size;
   const fitsNow = models.filter((r) => !RUNNING.includes(r.status) && fitInfo(r).cls === "ok").length;
@@ -185,7 +189,7 @@ function magazineHtml(list) {
   const num = (i) => String(i + 2).padStart(2, "0");
   return `<div class="mag">
     <header class="mg-mast"><h1>The <em>Recipes</em></h1>
-      <div class="mg-issue">${list.length} recipe${list.length === 1 ? "" : "s"} · ${engines} engine${engines === 1 ? "" : "s"}</div></header>
+      <div class="mg-issue">${models.length} model${models.length === 1 ? "" : "s"} · ${engines} engine${engines === 1 ? "" : "s"}</div></header>
     <div class="mg-strip"><span>Fits now: <b>${fitsNow}</b></span><span>Running: <b>${runningNames.length ? esc(runningNames.join(", ")) : "nothing"}</b></span>
       <span class="mg-hint">Missing weights? <b>Start</b> fetches them.</span></div>
     ${cover ? `<section class="mg-coverrow">${magCover(cover)}
@@ -194,7 +198,7 @@ function magazineHtml(list) {
         ${sections.map((s, i) => `<li data-mg-go="${i}"><span class="n">${num(i)}</span><b>${s.title}</b><span class="pg">${s.count} recipe${s.count === 1 ? "" : "s"}</span></li>`).join("")}
       </ol></nav></section>` : ""}
     ${sections.map((s, i) => `<section class="mg-sec" id="mg-sec-${i}"><div class="mg-num">${num(i)}</div>
-      <h2 class="${s.small ? "small" : ""}">${s.head}</h2>${s.body}</section>`).join("")}
+      <h2>${s.head}</h2>${s.body}</section>`).join("")}
   </div>`;
 }
 
