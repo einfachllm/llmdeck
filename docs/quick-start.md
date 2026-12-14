@@ -85,8 +85,8 @@ Forgot it? Put a new `DGXM_PASSWORD` in `.env` and restart the service: it works
     port: 8101
     ```
 
-    Scripts are checked for risky calls first - the check itself executes nothing. The import then runs
-    the script with bash in a restricted mode that only records the `docker run` / server command;
+    A single command (a `docker run …` or a server started by its path) is read as it is. A longer
+    script runs with bash in a restricted mode that only records the `docker run` / server command;
     nothing is started. This is not a sandbox - see
     [SECURITY.md](https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md).
     ![Add a recipe dialog](screenshots/add-recipe-light.png)

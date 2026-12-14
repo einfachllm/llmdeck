@@ -28,8 +28,7 @@ RECORD_LIMIT = 4 * 1024 * 1024
 # The only external programs the script may really run during import: read-only text tools that
 # starter scripts use to compute values. Anything else found by PATH lookup is recorded and skipped
 # by bash's command_not_found_handle (it returns 0, so `set -e` scripts keep going). `docker` is a
-# fake that records `docker run`. Programs called by absolute path bypass this, which is why the
-# static check (script_check.py) flags them before import.
+# fake that records `docker run`. Programs called by absolute path bypass this and really run.
 ALLOWED_TOOLS = (
     "awk", "gawk", "mawk", "sed", "grep", "egrep", "fgrep", "cut", "tr", "head", "tail", "wc",
     "sort", "uniq", "basename", "dirname", "realpath", "readlink", "date", "printf", "echo",
@@ -126,7 +125,7 @@ VALUE_OPTS = {
 # Options the manager controls itself.
 DROPPED_FLAGS = {"-d", "--detach", "--rm", "-i", "-t", "-it", "-ti", "--interactive", "--tty"}
 
-MODEL_FLAGS = ("--model", "--model-path")
+MODEL_FLAGS = ("--model", "--model-path", "--model-dir")
 
 
 class ScriptImportError(Exception):
@@ -561,6 +560,133 @@ def description_from_script(script: str) -> str:
         elif s:
             break
     return ""
+
+
+def _strip_comment(line: str) -> str:
+    """Drop a trailing # comment that is outside quotes (good enough for typical scripts)."""
+    quote = None
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "#" and (i == 0 or line[i - 1] in " \t;"):
+            return line[:i]
+    return line
+
+
+def _code_only(line: str) -> str:
+    """Blank out quoted text, keeping $(...) command substitutions inside double quotes."""
+    out, quote, depth = [], None, 0
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if quote == "'":
+            out.append("'" if ch == "'" else " ")
+            if ch == "'":
+                quote = None
+        elif quote == '"':
+            if line.startswith("$(", i):
+                depth += 1
+                out.append("$(")
+                i += 2
+                continue
+            if depth:
+                depth -= ch == ")"
+                out.append(ch)
+            elif ch == "\\" and i + 1 < len(line):
+                out.append("  ")
+                i += 2
+                continue
+            else:
+                out.append('"' if ch == '"' else " ")
+                if ch == '"':
+                    quote = None
+        else:
+            if ch in "'\"":
+                quote = ch
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _logical_lines(text: str) -> list[tuple[int, str]]:
+    """(first line number, line text) with backslash continuations joined, so a command split over
+    several lines (`curl ... \\` + `| sh`) is checked as one. bash removes the backslash and newline
+    outright, so the pieces are concatenated without adding a space. The number points at the first
+    physical line of the command."""
+    out: list[tuple[int, str]] = []
+    buf: list[str] = []
+    start = 1
+    for n, raw in enumerate(text.splitlines(), start=1):
+        if not buf:
+            start = n
+        stripped = raw.rstrip()
+        if stripped.endswith("\\"):
+            buf.append(stripped[:-1])
+            continue
+        buf.append(raw)
+        out.append((start, "".join(buf)))
+        buf = []
+    if buf:
+        out.append((start, "".join(buf)))
+    return out
+
+
+# Characters that make a line more than one plain command (outside quotes), or that need the shell to
+# work out a value ($VAR, `cmd`, globs). Such text goes through the restricted script run instead.
+_SHELL_SYNTAX = re.compile(r"[;&|<>(){}*?\[\]!]")
+
+
+def plain_command_argv(text: str) -> Optional[list[str]]:
+    """argv of a text that is one plain command (backslash continuations and # comments allowed),
+    e.g. `/opt/bin/server --model ~/m --port 8000` or `docker run ... image args`, else None.
+
+    Such a command is read as it is: nothing is run, so a program given by absolute path is not
+    started on the dashboard's machine just to import it."""
+    commands = []
+    for n, raw in _logical_lines(text):
+        if n == 1 and raw.startswith("#!"):
+            continue
+        line = _strip_comment(raw).strip()
+        if line:
+            commands.append(line)
+    if len(commands) != 1:
+        return None
+    line = commands[0]
+    if "$" in line or "`" in line or _SHELL_SYNTAX.search(_code_only(line)):
+        return None
+    try:
+        argv = shlex.split(line)
+    except ValueError:
+        return None
+    # `VAR=value cmd` sets an environment variable: leave that to the script run.
+    if not argv or re.match(r"[A-Za-z_][A-Za-z0-9_]*=", argv[0]):
+        return None
+    # `sudo docker run ...`, `docker compose up`, ...: leave those to the script run too.
+    prog = os.path.basename(argv[0])
+    if prog in ("docker", "podman"):
+        return argv if argv[1:2] == ["run"] else None
+    # A server: a known one, or a program given by its path (`/opt/x/server`, `./server`, `~/bin/server`).
+    # A bare word like `echo hello` is not a recipe; the script run reports what it did.
+    return argv if _native_server(argv) or "/" in argv[0] else None
+
+
+def import_command(text: str) -> Optional[dict[str, Any]]:
+    """Import a plain command without running it; None if the text is not one (see plain_command_argv)."""
+    argv = plain_command_argv(text)
+    if argv is None:
+        return None
+    description = description_from_script(text)
+    if os.path.basename(argv[0]) in ("docker", "podman"):
+        docker_argv = argv[2:]
+        recipe, warnings = recipe_from_argv(docker_argv, description)
+        return {"recipe": recipe, "warnings": warnings, "docker_argv": docker_argv, "process_argv": None,
+                "skipped_calls": []}
+    recipe, warnings = recipe_from_process_argv(argv, description)
+    return {"recipe": recipe, "warnings": warnings, "docker_argv": None, "process_argv": argv,
+            "skipped_calls": []}
 
 
 async def import_script(script: str) -> dict[str, Any]:

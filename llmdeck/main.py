@@ -69,6 +69,17 @@ from .selfmetrics import Sink
 from .shares import add_share_routes
 
 STATIC_DIR = Path(__file__).parent / "static"
+# The UI's files are loaded by fixed names (/static/app.js, ...). Without this header a browser may keep an
+# old script after an update and run it against the new index.html: the page then stops at start-up and
+# shows empty tabs. "no-cache" still lets it keep the file, but it asks first (a cheap 304 when unchanged).
+NO_CACHE = {"Cache-Control": "no-cache"}
+
+
+class UIStaticFiles(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers.update(NO_CACHE)
+        return response
 
 SEED_EXAMPLE = Path(__file__).resolve().parent.parent / "examples/recipes/qwen38-mtp.yaml"
 # A pip install ships no examples/ folder: the same file travels inside the package (package-data in
@@ -398,18 +409,18 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
 
     # ---- UI ------------------------------------------------------------
 
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount("/static", UIStaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/", include_in_schema=False)
     async def index():
-        return FileResponse(STATIC_DIR / "index.html")
+        return FileResponse(STATIC_DIR / "index.html", headers=NO_CACHE)
 
     @app.get("/login", include_in_schema=False)
     async def login_page(request: Request):
         user = request.state.user
         if (user and not user["must_change_password"]) or not db.has_users():
             return RedirectResponse("/", status_code=303)
-        return FileResponse(STATIC_DIR / "login.html")
+        return FileResponse(STATIC_DIR / "login.html", headers=NO_CACHE)
 
     return app
 

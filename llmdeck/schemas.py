@@ -129,8 +129,6 @@ class RecipeIn(BaseModel):
 
 class ImportIn(BaseModel):
     text: str = Field(min_length=1, max_length=200_000)
-    # Required when the static check finds risky calls.
-    trust: bool = False
 
 
 class HealthMuteIn(BaseModel):

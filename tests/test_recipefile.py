@@ -154,7 +154,6 @@ def test_import_and_export_endpoints(client):
     assert res.status_code == 200
     draft = res.json()["recipe"]
     assert draft["name"] == "yaml-recipe" and draft["host_port"] == 8123
-    assert client.post("/api/recipes/import/check", json={"text": text}).json()["count"] == 0
 
     saved = client.post("/api/recipes", json=draft)
     assert saved.status_code == 201

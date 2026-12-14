@@ -38,7 +38,7 @@ DGXM_DB=/tmp/dev.db python -m llmdeck.main   # run locally on http://localhost:8
 | `manager.py` | Lifecycle rules: start/stop/switch, port and memory checks |
 | `executor.py` | Where things run: this machine or a remote agent (`agent.py` is the agent API) |
 | `docker.py`, `processes.py` | Docker CLI wrapper, native processes |
-| `importer.py`, `script_check.py` | Script import and its static safety check |
+| `importer.py` | Script, command and recipe-file import |
 | `scheduler.py`, `timeline.py` | Schedules and the planned-runs timeline |
 | `servermetrics.py`, `logstats.py` | Live stats from `/metrics` or the vLLM log line |
 | `db.py` | SQLite storage |
