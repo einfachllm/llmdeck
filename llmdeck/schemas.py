@@ -1,7 +1,7 @@
 """Pydantic request schemas for the LLMDeck REST API."""
 
 import re
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -294,6 +294,8 @@ class BenchmarkIn(BaseModel):
     max_tokens: int = Field(default=256, ge=1, le=32768)
     warmup: bool = True
     note: str = Field(default="", max_length=300)
+    api: Literal["auto", "chat", "responses"] = "auto"
+    reasoning_effort: Optional[Literal["", "off", "low", "medium", "high"]] = None
 
 
 class NoteIn(BaseModel):

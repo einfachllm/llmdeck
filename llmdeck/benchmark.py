@@ -98,16 +98,20 @@ def summarize(done: dict) -> tuple[dict, list[dict]]:
 
 
 async def run_benchmark(endpoint: str, model: str, prompt: str, agents: int, max_tokens: int,
-                        warmup: bool = True) -> tuple[dict, list[dict]]:
+                        warmup: bool = True, api: str = "auto",
+                        reasoning_effort: Optional[str] = None) -> tuple[dict, list[dict]]:
     """Measure a running model. The warm-up is one short request that is thrown away: the first request
     after a start often pays for CUDA graphs / caches and would make a fresh start look slower."""
     if not 1 <= agents <= MAX_AGENTS:
         raise BenchmarkError(f"agents must be between 1 and {MAX_AGENTS}")
+    extra: dict = {"api": api or "auto"}
+    if reasoning_effort:
+        extra["reasoning_effort"] = reasoning_effort
     if warmup:
-        await _final({"endpoint": endpoint, "model": model, "prompts": [prompt], "max_tokens": WARMUP_TOKENS})
+        await _final({"endpoint": endpoint, "model": model, "prompts": [prompt], "max_tokens": WARMUP_TOKENS, **extra})
     began = time.monotonic()
     done = await _final({"endpoint": endpoint, "model": model, "prompts": [prompt] * agents,
-                         "max_tokens": max_tokens})
+                         "max_tokens": max_tokens, **extra})
     done["elapsed"] = round(time.monotonic() - began, 3)  # the playground rounds to 0.1 s: too coarse for short runs
     summary, rows = summarize(done)
     if summary["errors"] == summary["agents"]:
@@ -139,6 +143,10 @@ def compare(a: dict, b: dict) -> dict:
     warnings = [f"{key.replace('_', ' ')} differs ({a['params'].get(key)!r} vs {b['params'].get(key)!r})"
                 if key != "prompt" else "the prompts differ"
                 for key in COMPARABLE_PARAMS if a["params"].get(key) != b["params"].get(key)]
+    for key, default in (("api", "auto"), ("reasoning_effort", "")):
+        va, vb = (a["params"].get(key) or default), (b["params"].get(key) or default)
+        if va != vb:
+            warnings.append(f"{key.replace('_', ' ')} differs ({va!r} vs {vb!r})")
     if a.get("host_name") != b.get("host_name"):
         warnings.append(f"the hosts differ ({a.get('host_name')} vs {b.get('host_name')})")
     return {"metrics": metrics, "warnings": warnings}
