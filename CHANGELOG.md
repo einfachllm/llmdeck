@@ -6,13 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-14
+
 ### Changed
-- **Recipes magazine: one section per model.** Recipes that serve the same weights share a section (a shared drafter does not count), smallest
-  setup first, and sections are ordered by their smallest setup. "The big ones" and the agents section are gone;
-  agents, and agent examples not added yet, show under the Agents switch.
+- **Recipes magazine: one section per model.** Recipes that serve the same weights share a section (a
+  shared drafter does not count), smallest setup first, and sections are ordered by their smallest setup.
+  "The big ones" and the agents section are gone; agents, and agent examples not added yet, show under
+  the Agents switch.
 
 ### Fixed
-- **Recipes: an old saved filter no longer hides the magazine page.** Filters saved by older versions are cleared once, and while a filter is on the page says so, with a button that clears it.
+- **Recipes: an old saved filter no longer hides the magazine page.** Filters saved by older versions are
+  cleared once, and while a filter is on the page says so, with a button that clears it.
 - **Gateway: a model no longer stays "busy" for good after a client disconnects mid-answer.** If closing
   the engine connection failed, the request was never counted as finished: the model was never
   idle-unloaded, every autoload switch on its machine was refused with `model_busy`, and the request was
@@ -778,7 +782,8 @@ First public release.
 - The database (it stores agent tokens) is readable by its owner only.
 - See [SECURITY.md](https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md) for the threat model and how to report vulnerabilities.
 
-[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/einfachllm/llmdeck/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/einfachllm/llmdeck/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/einfachllm/llmdeck/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/einfachllm/llmdeck/compare/v0.6.1...v0.7.0

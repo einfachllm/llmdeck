@@ -1,3 +1,3 @@
 """LLMDeck - manage model recipes (vLLM, SGLang, ...) running in Docker."""
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"

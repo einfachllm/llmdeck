@@ -133,6 +133,13 @@ and [SECURITY.md](SECURITY.md).
 [Health findings](https://einfachllm.github.io/llmdeck/stable/health/) ·
 [Configuration](https://einfachllm.github.io/llmdeck/stable/configuration/)
 
+## What's new in 0.9.1
+
+The Recipes page has **one section per model**: every setup that serves the same weights side by side,
+smallest first. An old saved filter no longer hides the page, and two gateway fixes: a client that
+disconnects mid-answer no longer leaves its model "busy" for good, and overlapping autoload switches on
+one machine no longer expose a model that is still stopping.
+
 ## What's new in 0.9.0
 
 A **Console** tab (the new start page) with live decode/prefill speed, time to first token, a memory
