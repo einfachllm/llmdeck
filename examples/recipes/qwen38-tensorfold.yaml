@@ -49,6 +49,7 @@ tags:
 - gb10
 color: pink
 est_memory_gb: 67.0
+local_image: true
 requires:
   - Build Docker image locally first (tensorfold:1.2.10-cuda)
   - NVIDIA DGX Spark (GB10, ~67 GB)

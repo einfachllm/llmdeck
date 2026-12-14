@@ -90,7 +90,8 @@ async def _probe_served_name(endpoint: str) -> str:
         async with httpx.AsyncClient(timeout=2.0) as client:
             r = await client.get(f"{endpoint.rstrip('/')}/models")
             if r.status_code == 200:
-                data = r.json().get("data")
+                body = r.json()
+                data = body.get("data") if isinstance(body, dict) else None
                 if isinstance(data, list) and data and isinstance(data[0], dict) and data[0].get("id"):
                     return str(data[0]["id"]).strip()
     except (httpx.HTTPError, ValueError):

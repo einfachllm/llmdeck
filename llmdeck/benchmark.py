@@ -91,6 +91,8 @@ def summarize(done: dict) -> tuple[dict, list[dict]]:
         "prefill_tps": done.get("prefill_tps"),
         "prompt_tokens": done.get("prompt_tokens"),
         "prompt_estimated": bool(done.get("prompt_estimated")),
+        # v2: decode-window throughput_tps + aggregate prefill_tps (v1 used E2E throughput & per-agent prefill).
+        "metric_version": 2,
     }
     agents = [{k: r.get(k) for k in ("index", "tokens", "tps", "ttft", "prompt_tokens", "elapsed", "error")}
               for r in rows]
@@ -126,11 +128,16 @@ def compare(a: dict, b: dict) -> dict:
     `better` is "a", "b" or "same" (within SAME_BELOW_PERCENT), or None when a value is missing.
     `warnings` names what differs between the runs besides the model, which would make the numbers unfair.
     """
+    ver_a, ver_b = a["summary"].get("metric_version") or 1, b["summary"].get("metric_version") or 1
+    mixed_metrics = ver_a != ver_b
     metrics = []
     for key, label, unit, direction in METRICS:
         va, vb = a["summary"].get(key), b["summary"].get(key)
         row = {"key": key, "label": label, "unit": unit, "direction": direction, "a": va, "b": vb,
                "delta": None, "percent": None, "better": None}
+        if mixed_metrics and key in ("throughput_tps", "prefill_tps"):
+            metrics.append(row)
+            continue
         if va is not None and vb is not None:
             row["delta"] = round(vb - va, 3)
             if va:
@@ -147,6 +154,8 @@ def compare(a: dict, b: dict) -> dict:
         va, vb = (a["params"].get(key) or default), (b["params"].get(key) or default)
         if va != vb:
             warnings.append(f"{key.replace('_', ' ')} differs ({va!r} vs {vb!r})")
+    if mixed_metrics:
+        warnings.append(f"throughput and prefill metric definitions differ (v{ver_a} vs v{ver_b})")
     if a.get("host_name") != b.get("host_name"):
         warnings.append(f"the hosts differ ({a.get('host_name')} vs {b.get('host_name')})")
     return {"metrics": metrics, "warnings": warnings}

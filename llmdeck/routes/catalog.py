@@ -8,7 +8,6 @@ from fastapi import FastAPI, HTTPException, Request
 
 from .. import catalog
 from ..db import weights_ids_of
-from ..docker import split_image
 from ..recipes import secret_names
 from .deps import AppContext
 
@@ -84,15 +83,13 @@ def register(app: FastAPI, ctx: AppContext) -> None:
                     else:
                         missing_env.append(key)
 
+        cat_entry = catalog.entry_for_name(recipe.get("name") or "")
         local_image_only = False
         image = (recipe.get("image") or "").strip()
-        if recipe.get("runtime", "docker") == "docker" and image:
-            repo, _ = split_image(image)
-            if "/" not in repo:
-                img = await manager.image_status(image, recipe["host_id"])
-                local_image_only = img.get("state") == "missing"
+        if recipe.get("runtime", "docker") == "docker" and image and cat_entry and cat_entry.get("local_image"):
+            img = await manager.image_status(image, recipe["host_id"])
+            local_image_only = img.get("state") == "missing"
 
-        cat_entry = catalog.entry_for_name(recipe.get("name") or "")
         return {
             "weights": weights,
             "missing_env": missing_env,

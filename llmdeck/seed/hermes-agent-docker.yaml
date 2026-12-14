@@ -23,4 +23,4 @@ health_path: ''
 kind: agent
 requires:
   - Set TELEGRAM_BOT_TOKEN, TELEGRAM_ALLOWED_USERS, EINFACHLLM_API_KEY in .env
-  - Host data directory: ~/.hermes
+  - "Host data directory: ~/.hermes"

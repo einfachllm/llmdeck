@@ -83,6 +83,7 @@ def entries(db: Optional[Database] = None) -> list[dict[str, Any]]:
             "weights": _weight_names(data),
             "weights_sources": _weight_sources(data),
             "requires": _requires(data),
+            "local_image": bool(data.get("local_image")),
             "est_memory_gb": data.get("est_memory_gb"),
             "host_port": data.get("host_port") or data.get("port"),
             "added": str(data["name"]).lower() in have,

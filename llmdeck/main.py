@@ -88,7 +88,10 @@ def seed_examples(db: Database) -> None:
 
 def _served_name(recipe: dict) -> str:
     """The name clients send as "model" (vLLM/SGLang --served-model-name, llama.cpp --alias, TensorFold --name)."""
-    text = f"{recipe.get('command') or ''} {recipe.get('args') or ''}"
+    from .recipes import substitute
+    cmd = substitute(recipe.get("command") or "", recipe)
+    args = substitute(recipe.get("args") or "", recipe)
+    text = f"{cmd} {args}"
     m = re.search(r"(?:^|\s)(?:--served-model-name|--alias)(?:=|\s+)(\S+)", text)
     if not m and "tensorfold" in (recipe.get("framework") or ""):
         m = re.search(r"(?:^|\s)--name(?:=|\s+)(\S+)", text)

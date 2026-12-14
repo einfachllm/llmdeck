@@ -383,7 +383,7 @@ async def _run_responses(client: httpx.AsyncClient, endpoint: str, model: str, p
     if previous_response_id:
         payload["previous_response_id"] = previous_response_id
     if reasoning_effort:
-        payload["reasoning"] = {"effort": reasoning_effort}
+        payload["reasoning"] = {"effort": "none" if reasoning_effort == "off" else reasoning_effort}
     async with client.stream("POST", f"{endpoint}/responses", json=payload,
                              timeout=httpx.Timeout(30.0, read=60.0)) as response:
         if response.status_code >= 400:
@@ -443,11 +443,12 @@ def _summary(rows: list[dict], started: float, states: Optional[list[RunState]] 
     prefill_tps = (round(sum((r["prompt_tokens"] or 0) / r["ttft"] for r in rows if r.get("ttft")), 1)
                    if ttfts else None)
     if states is not None:
+        ok_tokens = sum(r["tokens"] for r, s in zip(rows, states) if not s.error)
         firsts = [s.first_token_at for s in states if s.first_token_at is not None and not s.error]
         lasts = [s._last_token_at for s in states if s._last_token_at is not None and not s.error]
-        if firsts and lasts and total_tokens > 0:
+        if firsts and lasts and ok_tokens > 0:
             span = max(max(lasts) - min(firsts), 0.05)
-            total_tps = round(total_tokens / span, 1)
+            total_tps = round(ok_tokens / span, 1)
         elif not firsts:
             total_tps = 0.0
         # Aggregate prefill throughput across concurrent agents: sum(prompt_tokens) / wall prefill span,
