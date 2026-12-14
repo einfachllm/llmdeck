@@ -6,6 +6,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Documentation
+- README: Docker and release sections.
+
 ## [0.9.1] - 2026-12-14
 
 ### Changed

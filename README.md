@@ -22,8 +22,21 @@ cd llmdeck
 ```
 
 Open `http://<machine>:8090` and log in as `admin` / `admin`; you then choose your own password. Prefer
-Docker? Run `cp .env.example .env`, then `docker compose up -d`.
+Docker? See [Run with Docker](#run-with-docker).
 → [Quick start guide](https://einfachllm.github.io/llmdeck/stable/quick-start/)
+
+## Run with Docker
+
+Linux, Docker recipes only. Image: `ghcr.io/einfachllm/llmdeck` (amd64 + arm64).
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+- NVIDIA GPU readings: add `-f docker-compose.nvidia.yml`; Tailscale mode: `-f docker-compose.tailscale.yml`
+- Upgrade: `docker compose pull && docker compose up -d`
+- Pin a version: `image: ghcr.io/einfachllm/llmdeck:0.9.1` in `docker-compose.yml`
 
 ## Why you'll like it
 
@@ -153,6 +166,12 @@ theme.
 login), the Images tab and the import's script check (`POST /api/recipes/import/check`) are gone, and
 after updating do one hard reload (Ctrl+Shift+R) - from now on the browser picks up new app files by
 itself. Full history: [CHANGELOG.md](CHANGELOG.md).
+
+## Releases
+
+Download from [Releases](https://github.com/einfachllm/llmdeck/releases). To publish one: set
+`__version__`, then `git tag vX.Y.Z && git push origin vX.Y.Z`, then run *Actions → Docker latest*. See
+[CONTRIBUTING.md](CONTRIBUTING.md#releases-maintainers).
 
 ## Contributing
 
