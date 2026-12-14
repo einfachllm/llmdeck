@@ -467,40 +467,7 @@ function showRecipeNote(lines) {
 }
 
 function resetImportReport() {
-  $("#import-report").classList.add("hidden");
-  $("#import-trust-row").classList.add("hidden");
-  $("#import-trust").checked = false;
   $("#import-error").textContent = "";
-}
-
-function importBlockingRisks(check) {
-  return (check.findings || []).filter((f) => !f.skipped);
-}
-
-function renderImportReport(check) {
-  const box = $("#import-report");
-  const blocking = importBlockingRisks(check);
-  const skipped = (check.findings || []).length - blocking.length;
-  const head = blocking.length
-    ? `${blocking.length} risk${blocking.length === 1 ? "" : "s"} found`
-    : skipped
-      ? `${skipped} call${skipped === 1 ? "" : "s"} will be skipped during import`
-      : "No risky calls found.";
-  box.classList.remove("hidden");
-  box.innerHTML = `<div class="report-head ${blocking.length ? "bad" : "ok"}">${head}</div>` +
-    check.findings.map((f) => `<div class="finding">
-        <span class="ln">line ${f.line}</span>
-        <span class="msg">${esc(f.message)}</span>
-        <code>${esc(f.code)}</code>
-      </div>`).join("");
-  // Calls the restricted import merely records and skips need no confirmation.
-  $("#import-trust-row").classList.toggle("hidden", !blocking.length);
-}
-
-async function runImportCheck() {
-  const check = await api("/api/recipes/import/check", { method: "POST", body: { text: $("#import-text").value } });
-  renderImportReport(check);
-  return check;
 }
 
 function openImport() {
@@ -554,24 +521,13 @@ $("#import-examples").addEventListener("click", (ev) => {
 
 $("#import-text").addEventListener("input", resetImportReport);
 
-$("#btn-import-check").addEventListener("click", async () => {
-  try { await runImportCheck(); } catch (e) { $("#import-error").textContent = e.message; }
-});
-
 $("#form-import").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const btn = $("#btn-import-go");
   btn.disabled = true;
-  btn.textContent = "Checking…";
+  btn.textContent = "Importing…";
   try {
-    const check = await runImportCheck();
-    const trust = $("#import-trust").checked;
-    if (importBlockingRisks(check).length && !trust) {
-      $("#import-error").textContent = "Review the risks above and tick the box to import anyway.";
-      return;
-    }
-    btn.textContent = "Importing…";
-    const res = await api("/api/recipes/import", { method: "POST", body: { text: $("#import-text").value, trust } });
+    const res = await api("/api/recipes/import", { method: "POST", body: { text: $("#import-text").value } });
     const r = res.recipe;
     if (editingRecipe) {
       // Re-importing into an existing recipe keeps its identity.
@@ -594,12 +550,10 @@ $("#form-import").addEventListener("submit", async (ev) => {
     updateWeightsStatus();
     scheduleImageStatus();
     const skipped = res.skipped_calls || [];
-    const blockingRisks = importBlockingRisks(res.check || {});
     showRecipeNote([
       "Imported – review the fields and the command preview, then save.",
       ...(adopted ? [`• The model folder is the registered weights “${adopted}”: the volume now uses {weights}.`] : []),
       ...res.warnings.map((w) => `• ${w}`),
-      ...(blockingRisks.length ? [`• Script check: ${blockingRisks.length} risk${blockingRisks.length === 1 ? "" : "s"} (confirmed)`] : []),
       ...(skipped.length ? [`• Not executed during import (${skipped.length}):`,
         ...skipped.slice(0, 12).map((s) => `    ${s}`), ...(skipped.length > 12 ? [`    … ${skipped.length - 12} more`] : [])] : []),
     ]);

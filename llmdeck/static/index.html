@@ -566,13 +566,10 @@
       <div class="dialog-head"><h3 id="import-title">Add a recipe</h3><button type="button" class="x" data-close>&times;</button></div>
       <div class="import-body">
         <p class="hint">Paste a <b>YAML recipe</b> or a <b>shell script</b> (<code>docker run …</code> works too).
-          Scripts are checked first, then run in a restricted bash: only read-only text tools run, a fake
-          <code>docker</code> records the final command, and everything else is skipped. Recipe files are read
-          directly.</p>
+          A single command is read as it is. Longer scripts run in a restricted bash: only read-only text tools
+          run, a fake <code>docker</code> records the final command, and everything else is skipped. Recipe files
+          are read directly.</p>
         <textarea id="import-text" rows="16" class="mono" placeholder="#!/usr/bin/env bash&#10;...&#10;docker run --gpus all ... vllm/vllm-openai ... --model org/name&#10;&#10;# or a recipe file:&#10;name: qwen3.8&#10;framework: vllm&#10;weights: Qwen3.8-27B&#10;port: 8101"></textarea>
-        <div id="import-report" class="report hidden"></div>
-        <label class="check hidden" id="import-trust-row"><input type="checkbox" id="import-trust">
-          I have reviewed the risks and trust this script</label>
         <p class="hint import-alternatives" id="import-examples">
           Nothing to paste? Start from an example:
           <button type="button" class="link" data-example="yaml">YAML recipe</button>
@@ -582,7 +579,6 @@
       <div class="error" id="import-error"></div>
       <div class="dialog-foot">
         <button type="button" class="btn ghost" id="btn-import-cancel" data-close>Cancel</button>
-        <button type="button" class="btn" id="btn-import-check">Check</button>
         <button type="submit" class="btn primary" id="btn-import-go">Import</button>
       </div>
     </form>

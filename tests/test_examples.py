@@ -11,7 +11,6 @@ import re
 import pytest
 
 from llmdeck.recipefile import parse_recipe_file, recipe_from_file
-from llmdeck.script_check import check_script
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples" / "recipes"
@@ -197,16 +196,6 @@ def test_a_model_named_by_named_weights_is_mounted_from_it():
                    if line.startswith("{weights:") and ":/" in line]
         assert any(model == t.rstrip("/") or model.startswith(t.rstrip("/") + "/") for t in targets), \
             f"{name}: model {model!r} is not inside a {{weights:Name}} mount ({targets})"
-
-
-def test_starter_scripts_in_the_folder_keep_every_important_line():
-    """`check_script` reports lines the restricted sandbox would skip - a dropped `docker run` means an
-    empty recipe. An absolute path used as the model argument is only informational (`skipped` false)."""
-    for f in files():
-        if f.suffix != ".sh":
-            continue
-        dropped = [x for x in check_script(f.read_text())["findings"] if x["skipped"]]
-        assert dropped == [], f"{f.name} has lines the import would skip: {dropped}"
 
 
 def test_yaml_examples_are_saveable_through_the_api():

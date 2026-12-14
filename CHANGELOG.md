@@ -37,7 +37,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **New dark theme:** graphite with a teal accent, replacing the warm dark palette. The light theme is
   unchanged.
 
+### Removed
+- **The import's script check.** No more risk list, **Check** button or "I trust this script" box when
+  adding a recipe from a script; `POST /api/recipes/import/check` is gone and `trust` is no longer sent.
+  Scripts still run in the restricted bash (see SECURITY.md).
+- **The `ux-redesign/` folder** (prototype and notes of the earlier redesign).
+
 ### Fixed
+- **Importing one plain command no longer runs it.** A single command such as
+  `/home/me/.local/bin/server --model-dir ~/models/X --draft-k 3` (or one `docker run ...`) is now split
+  as it is: the program is not started on the dashboard's machine just to read it. Before, a program
+  given by absolute path really ran during the import, and the import then failed anyway. Scripts with
+  variables, several commands or redirects still go through the restricted run. `--model-dir` is now
+  recognised as the model argument.
 - **Empty Console (and other tabs) after an update.** The browser could keep old scripts from before the
   update and run them against the new page, which stopped the app at start-up. The UI's files are now
   sent with `Cache-Control: no-cache`, so the browser checks for a newer copy on every load.

@@ -10,14 +10,13 @@ from pydantic import ValidationError
 
 from ..db import canon_weight_path, weights_ids_of
 from ..executor import transport_of
-from ..importer import ScriptImportError, import_script
+from ..importer import ScriptImportError, import_command, import_script
 from ..manager import ActionError
 from ..recipefile import RecipeFileError, compact_recipe, dump_recipe_file, parse_recipe_file, recipe_from_file
 from ..recipes import (FRAMEWORKS, GgufChoiceError, UnknownPlaceholderError, annotate_copies, build_run_argv,
                        check_placeholders, fill_weights, format_command, format_process_command, quick_recipe,
                        resolve_gguf, slug, synced_copy)
 from ..schemas import CopyIn, CopyJobIn, DownloadJobIn, ImportIn, PullJobIn, QuickIn, RecipeIn, RestartJobIn
-from ..script_check import check_script
 from ..transfers import check_image, check_name, check_repo
 from .deps import AppContext, hub_url
 
@@ -351,13 +350,6 @@ def register(app: FastAPI, ctx: AppContext) -> None:
             return {"command": format_process_command(recipe)}
         return {"command": format_command(build_run_argv(recipe))}
 
-    @app.post("/api/recipes/import/check")
-    async def check_import(body: ImportIn):
-        """Static review of a script before importing it. Nothing is executed."""
-        if parse_recipe_file(body.text) is not None:
-            return {"count": 0, "findings": []}
-        return check_script(body.text)
-
     @app.post("/api/recipes/import")
     async def import_recipe(body: ImportIn):
         """Parse a starter script, `docker run` command or compact JSON/YAML recipe into a draft."""
@@ -368,20 +360,14 @@ def register(app: FastAPI, ctx: AppContext) -> None:
             except RecipeFileError as e:
                 raise HTTPException(422, str(e))
             result = {"recipe": recipe, "warnings": warnings, "docker_argv": None, "process_argv": None,
-                      "skipped_calls": [], "check": {"count": 0, "findings": []}}
+                      "skipped_calls": []}
+        elif (plain := import_command(body.text)) is not None:
+            result = plain  # one plain command: read as it is, never run
         else:
-            check = check_script(body.text)
-            blocking = [f for f in check["findings"] if not f["skipped"]]
-            if blocking and not body.trust:
-                raise HTTPException(422, "The script contains risky calls. Review them and confirm that you trust the script.")
             try:
                 result = await import_script(body.text)
             except ScriptImportError as e:
                 raise HTTPException(422, str(e))
-            result["check"] = check
-            if blocking:
-                db.add_event("user", "import", True, "Imported a script with risky calls after confirmation:\n"
-                             + "\n".join(f"line {f['line']}: {f['message']}" for f in blocking))
         recipe = result["recipe"]
         existing = db.list_recipes()
         names = {r["name"] for r in existing}
