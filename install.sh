@@ -83,6 +83,11 @@ KillMode=process
 WantedBy=multi-user.target
 UNIT
 
+# If Docker ran here previously, ./data (and manager.db) may be owned by root: hand it back to this user.
+if [ -d "${APP_DIR}/data" ]; then
+  sudo chown -R "${USER}:$(id -gn)" "${APP_DIR}/data"
+fi
+
 sudo systemctl daemon-reload
 sudo systemctl enable llmdeck
 # restart, not start: rerunning the script after `git pull` must load the new code.
