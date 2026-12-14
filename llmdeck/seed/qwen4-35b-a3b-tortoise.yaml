@@ -4,11 +4,18 @@
 # `qwen4-engine` below with the full path to target/release/qwen4-engine.
 # Register Qwen4-35B-A3B-NVFP4 in the Weights tab (or "Search hosts" after downloading into ~/models).
 name: qwen4-35b-a3b-tortoise
-description: Qwen4-35B-A3B-NVFP4 via native Tortoise (qwen4-engine) Responses API
+description: Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter via native Tortoise (qwen4-engine)
 framework: process-custom
-weights: Qwen4-35B-A3B-NVFP4
+weights:
+  - Qwen4-35B-A3B-NVFP4
+  - Qwen4-35B-A3B-Dflash2
+weights_sources:
+  Qwen4-35B-A3B-Dflash2: RadixArk/Qwen4-35B-A3B-Dflash2
+model: "{weights:Qwen4-35B-A3B-NVFP4}"
 command: qwen4-engine --model-dir {model} --host {bind_host} --port {port}
 args: |-
+  --draft-dir {weights:Qwen4-35B-A3B-Dflash2}
+  --draft-k 3
   --max-context 262144
   --max-slots 4
 host_port: 8089
