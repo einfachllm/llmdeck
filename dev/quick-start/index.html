@@ -883,8 +883,8 @@ the port: whoever logs in can start any container.</p>
 <span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Qwen/Qwen3-8B</span><span class="w">     </span><span class="c1"># a Hugging Face id, or  weights: &lt;name in the Weights tab&gt;</span>
 <span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8101</span>
 </code></pre></div>
-<p>Scripts are checked for risky calls first - the check itself executes nothing. The import then runs
-the script with bash in a restricted mode that only records the <code>docker run</code> / server command;
+<p>A single command (a <code>docker run …</code> or a server started by its path) is read as it is. A longer
+script runs with bash in a restricted mode that only records the <code>docker run</code> / server command;
 nothing is started. This is not a sandbox - see
 <a href="https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md">SECURITY.md</a>.
 <img alt="Add a recipe dialog" src="../screenshots/add-recipe-light.png" /></p>
