@@ -29,4 +29,9 @@ volumes: |-
   {weights:NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4}:/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4:ro
   {weights:NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr}:/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr:ro
   ~/.cache/huggingface:/root/.cache/huggingface
+weights_sources:
+  NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4: nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
+  NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr: nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr
+requires:
+  - Needs both main model and LiLiCorr drafter weights
 color: blue

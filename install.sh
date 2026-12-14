@@ -69,6 +69,8 @@ Wants=network-online.target docker.service
 User=${USER}
 WorkingDirectory=${APP_DIR}
 Environment=HOME=${HOME}
+# systemd's default PATH omits ~/.local/bin and ~/.cargo/bin, where native engines (qwen4-engine, hf, ...) live.
+Environment=PATH=${HOME}/.local/bin:${HOME}/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=DGXM_DB=${APP_DIR}/data/manager.db
 EnvironmentFile=-${ENV_FILE}
 ExecStart=${APP_DIR}/.venv/bin/python -m llmdeck.main
@@ -82,6 +84,11 @@ KillMode=process
 [Install]
 WantedBy=multi-user.target
 UNIT
+
+# If Docker ran here previously, ./data (and manager.db) may be owned by root: hand it back to this user.
+if [ -d "${APP_DIR}/data" ]; then
+  sudo chown -R "${USER}:$(id -gn)" "${APP_DIR}/data"
+fi
 
 sudo systemctl daemon-reload
 sudo systemctl enable llmdeck

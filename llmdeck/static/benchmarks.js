@@ -19,7 +19,9 @@ function renderBenchForm() {
     : `<option value="">No running model — start one on the Recipes tab</option>`;
   if (cur && models.some((r) => String(r.id) === cur)) sel.value = cur;
   const ok = models.length > 0 && !bench.running;
-  for (const id of ["bench-prompt", "bench-agents", "bench-maxtokens", "bench-note"]) $(`#${id}`).disabled = !models.length;
+  for (const id of ["bench-prompt", "bench-agents", "bench-maxtokens", "bench-api", "bench-reasoning", "bench-note"]) {
+    if ($(`#${id}`)) $(`#${id}`).disabled = !models.length;
+  }
   $("#btn-bench-run").disabled = !ok;
 }
 
@@ -88,9 +90,16 @@ async function runBenchmark() {
   renderBenchForm();
   $("#bench-status").textContent = "Measuring… a short warm-up request, then all agents at once. This can take a minute.";
   try {
-    const saved = await api(`/api/recipes/${recipeId}/benchmarks`, { method: "POST", body: {
-      prompt, agents: Number($("#bench-agents").value) || 8, max_tokens: Number($("#bench-maxtokens").value) || 256,
-      note: $("#bench-note").value.trim() } });
+    const body = {
+      prompt,
+      agents: Number($("#bench-agents").value) || 8,
+      max_tokens: Number($("#bench-maxtokens").value) || 256,
+      api: $("#bench-api")?.value || "auto",
+      note: $("#bench-note").value.trim(),
+    };
+    const reasoning = ($("#bench-reasoning")?.value || "").trim();
+    if (reasoning) body.reasoning_effort = reasoning;
+    const saved = await api(`/api/recipes/${recipeId}/benchmarks`, { method: "POST", body });
     toast(`Saved: ${benchNum(saved.summary.throughput_tps)} tok/s for ${saved.recipe_name} v${saved.version}`);
     $("#bench-note").value = "";
     await loadBenchmarks();
@@ -165,6 +174,8 @@ $("#bench-rows").addEventListener("click", async (ev) => {
       $("#bench-prompt").value = run.params.prompt || "";
       if (run.params.agents) $("#bench-agents").value = run.params.agents;
       if (run.params.max_tokens) $("#bench-maxtokens").value = run.params.max_tokens;
+      if ($("#bench-api")) $("#bench-api").value = run.params.api || "auto";
+      if ($("#bench-reasoning")) $("#bench-reasoning").value = run.params.reasoning_effort || "";
       $("#bench-prompt").focus();
       toast(`Loaded prompt from run #${run.id}`);
     }

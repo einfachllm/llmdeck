@@ -18,7 +18,7 @@ from llmdeck.db import Database
 ROOT = Path(__file__).resolve().parent.parent
 PUBLISHED = ROOT / "examples" / "recipes"
 PACKAGED = ROOT / "llmdeck" / "seed"
-EXAMPLE_MODELS = 10  # the example .yaml files that are models (the agent stays in the catalog)
+EXAMPLE_MODELS = 11  # the example .yaml files that are models (the agent stays in the catalog)
 
 
 def test_the_packaged_catalog_is_the_published_examples():
@@ -37,6 +37,7 @@ def test_the_wheel_configuration_ships_the_seed():
 def test_seed_falls_back_to_the_packaged_copy(tmp_path, monkeypatch):
     """No examples/ folder (pip install): the packaged copies seed every example model and its weights."""
     monkeypatch.setattr(catalog, "EXAMPLES_DIR", tmp_path / "no-such-folder")
+    monkeypatch.setattr(catalog, "in_docker", lambda: False)
     db = Database(tmp_path / "m.db")
     main.seed_examples(db)
     recipes = {r["name"]: r for r in db.list_recipes()}

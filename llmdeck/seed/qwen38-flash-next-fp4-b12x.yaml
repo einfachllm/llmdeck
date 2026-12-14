@@ -72,5 +72,9 @@ volumes: |-
 host_port: 8081
 container_port: 8081
 weights: Qwen3.8-Flash-Next-FP4-Local
+weights_sources:
+  Qwen3.8-Flash-Next-FP4-Local: nvidia/Qwen3.8-Flash-Next-FP4-Local
+requires:
+  - NVIDIA DGX Spark (GB10, SM121)
 container_name: qwen-flash-next
 color: blue

@@ -113,6 +113,7 @@ function magExampleCard(e) {
       <div class="mg-kick" style="color:var(--eng-${engineOf(e)})">Example · ${esc(ENGINE_LABEL[engineOf(e)] ?? e.framework)}</div>
       <h4 class="mg-name">${esc(e.name)}</h4>
       <div class="mg-facts mono"><span>${e.weights.length ? esc(e.weights[0]) : ""}</span><span>${e.host_port ? `:${esc(String(e.host_port))}` : ""}</span></div>
+      ${e.requires?.length ? `<ul class="catalog-req">${e.requires.map((req) => `<li>${esc(req)}</li>`).join("")}</ul>` : ""}
       <div class="mg-actions admin-only"><button class="btn small go" data-cat="${esc(e.file)}" data-cat-start="1">▶ Start</button><button class="btn small ghost" data-cat="${esc(e.file)}">＋ Add</button></div>
     </article>`;
 }

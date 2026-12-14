@@ -6,8 +6,49 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-14
+
+### Added
+- **Pre-start checklist (`GET /api/recipes/{id}/preflight`) and catalog prerequisites.** Catalog and
+  magazine example cards show each recipe's setup requirements (`requires:`), and clicking **Start**
+  checks missing weights, unset `.env` secrets, local-only Docker images, and native-process recipes
+  inside Docker in one dialog (with a **Search hosts for weights…** shortcut).
+- **Pre-filled Hugging Face repos for catalog weights.** Catalog recipes can declare `weights_sources:`
+  so adding a recipe fills each weight's Hugging Face ID for one-click downloads.
+- **Benchmarks: API endpoint and Reasoning selectors.** Choose `Auto`, `Responses (/v1/responses)`, or
+  `Chat (/v1/chat/completions)` and reasoning effort (`Default`, `Off`, `Low`, `Medium`, `High`) right in
+  the Benchmarks tab; both are saved with each run, restored by **Use**, and flagged in **Compare** when
+  two runs differ.
+- **Example recipe `qwen38-flash-next-tortoise.yaml`.** Native Tortoise recipe for
+  `Qwen3.8-Flash-Next-NVFP4` (MTP-3 + suffix drafting, `fp8` dense/lm-head, 64k context, 4 slots).
+
+### Changed
+- **Docker Compose & image.** `~/models` is now mounted read-write on top of `${HOME}:${HOME}:ro`,
+  `huggingface_hub` (`hf`) is installed in the Docker image so in-app downloads work in Docker, and fresh
+  Docker installs skip seeding native-only (`runtime: process`) recipes.
+- **Accurate Live Playground & Benchmark metrics.** Streaming `/chat/completions` now requests
+  `stream_options: {"include_usage": true}` for authoritative token counts, `prefill_tps` reports
+  aggregate throughput across concurrent agents (consistent with `total_tps`), and Benchmarks'
+  `throughput_tps` uses the same decode-window `total_tps` as Live Playground.
+- **Example recipe `qwen4-35b-a3b-tortoise.yaml`.** Uses named `{weights:Name}` placeholders for both
+  `Qwen4-35B-A3B-NVFP4` and `Qwen4-35B-A3B-Dflash2`, with `--dense-dtype fp8`, `--lm-head-dtype q2bf16`,
+  `--hc-dtype fp8`, 270k context, and 8 slots.
+
+### Fixed
+- **Benchmarks & Playground: probe `/v1/models` when `--served-model-name` is absent.** Engines like
+  Tortoise (`qwen4-engine` / `tortoise`) and MLX now benchmark without needing a `--served-model-name`
+  flag; `_served_name()` also checks `command` for TensorFold's `--name`.
+- **Installer (`install.sh`).** Include `~/.local/bin` and `~/.cargo/bin` in the systemd unit `PATH` so
+  native engines like `tortoise` / `qwen4-engine` and `hf` are found, and fix `./data` ownership if
+  Docker ran there previously.
+- **Catalog recipe `qwen38-flash-next-tensorfold.yaml`.** Matched `container_port` (`8081`) to
+  `host_port` (`8081`) so `--network host` no longer serves on `8888` while health checks probe `8081`.
+- **Preflight dialog visibility.** Ensured `[hidden]` overrides `.transfer-once` / `.btn` display rules.
+
 ### Documentation
 - README: Docker and release sections.
+- Updated `examples/recipes/README.md`, `docs/recipes.md`, and `docs/quick-start.md` for Docker mounts,
+  two-weight recipes, and the new Tortoise Flash-Next recipe.
 
 ## [0.9.1] - 2026-12-14
 
@@ -785,7 +826,8 @@ First public release.
 - The database (it stores agent tokens) is readable by its owner only.
 - See [SECURITY.md](https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md) for the threat model and how to report vulnerabilities.
 
-[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/einfachllm/llmdeck/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/einfachllm/llmdeck/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/einfachllm/llmdeck/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/einfachllm/llmdeck/compare/v0.7.0...v0.8.0

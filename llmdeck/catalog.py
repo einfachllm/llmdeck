@@ -11,9 +11,15 @@ from typing import Any, Optional
 
 from .db import Database
 from .recipefile import RecipeFileError, parse_recipe_file, recipe_from_file
+from .recipes import FRAMEWORKS
 
 EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples" / "recipes"
 PACKAGED_DIR = Path(__file__).resolve().parent / "seed"
+
+
+def in_docker() -> bool:
+    """True when LLMDeck itself runs inside a Docker container (native host binaries are unavailable)."""
+    return Path("/.dockerenv").exists()
 
 
 def catalog_dir() -> Optional[Path]:
@@ -26,6 +32,26 @@ def catalog_dir() -> Optional[Path]:
 def _weight_names(data: dict[str, Any]) -> list[str]:
     raw = data.get("weights")
     return [str(n).strip() for n in (raw if isinstance(raw, (list, tuple)) else [raw]) if str(n or "").strip()]
+
+
+def _weight_sources(data: dict[str, Any]) -> dict[str, str]:
+    raw = data.get("weights_sources")
+    if not isinstance(raw, dict):
+        return {}
+    return {str(k).strip(): str(v).strip() for k, v in raw.items() if str(k or "").strip() and str(v or "").strip()}
+
+
+def _requires(data: dict[str, Any]) -> list[str]:
+    raw = data.get("requires")
+    if not raw:
+        return []
+    items = raw if isinstance(raw, (list, tuple)) else [raw]
+    return [str(x).strip() for x in items if str(x or "").strip()]
+
+
+def _runtime_of(data: dict[str, Any]) -> str:
+    fw = str(data.get("framework") or "custom").strip().lower()
+    return str(data.get("runtime") or FRAMEWORKS.get(fw, {}).get("runtime") or "docker").strip().lower()
 
 
 def _load(path: Path) -> Optional[dict[str, Any]]:
@@ -52,12 +78,25 @@ def entries(db: Optional[Database] = None) -> list[dict[str, Any]]:
             "name": str(data["name"]),
             "description": str(data.get("description") or ""),
             "framework": str(data.get("framework") or "custom"),
+            "runtime": _runtime_of(data),
             "kind": str(data.get("kind") or "model"),
             "weights": _weight_names(data),
+            "weights_sources": _weight_sources(data),
+            "requires": _requires(data),
+            "local_image": bool(data.get("local_image")),
+            "est_memory_gb": data.get("est_memory_gb"),
             "host_port": data.get("host_port") or data.get("port"),
             "added": str(data["name"]).lower() in have,
         })
     return out
+
+
+def entry_for_name(name: str) -> Optional[dict[str, Any]]:
+    """Return the catalog entry matching a recipe name (case-insensitive), or None."""
+    target = (name or "").strip().lower()
+    if not target:
+        return None
+    return next((e for e in entries() if e["name"].lower() == target), None)
 
 
 def add(db: Database, file: str, host_id: Optional[int] = None) -> int:
@@ -71,9 +110,10 @@ def add(db: Database, file: str, host_id: Optional[int] = None) -> int:
     if any(str(r["name"]).lower() == str(data["name"]).lower() for r in db.list_recipes()):
         raise ValueError(f"A recipe named “{data['name']}” is already in your library")
     existing = {str(w["name"]).lower() for w in db.list_weights()}
+    sources = {k.lower(): v for k, v in _weight_sources(data).items()}
     for name in _weight_names(data):
         if name.lower() not in existing:
-            db.create_weight(name, "", {})
+            db.create_weight(name, sources.get(name.lower(), ""), {})
             existing.add(name.lower())
     recipe, _ = recipe_from_file(data, db.list_weights())
     recipe["host_id"] = host_id or db.local_host_id()
@@ -86,11 +126,15 @@ def add(db: Database, file: str, host_id: Optional[int] = None) -> int:
 
 
 def seed(db: Database) -> None:
-    """On a fresh database, add every example model (agents stay in the catalog: they need secrets)."""
+    """On a fresh database, add every example model (agents stay in the catalog: they need secrets,
+    and native-process recipes stay in the catalog when LLMDeck itself runs inside Docker)."""
     if db.list_recipes():
         return
+    dockerized = in_docker()
     for entry in entries():
         if entry["kind"] != "model":
+            continue
+        if dockerized and entry["runtime"] == "process":
             continue
         try:
             add(db, entry["file"])

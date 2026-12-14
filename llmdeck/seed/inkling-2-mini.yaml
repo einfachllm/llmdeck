@@ -40,5 +40,10 @@ env: |-
   TOKENIZERS_PARALLELISM=false
 container_name: inkling-2-mini
 est_memory_gb: 72
+weights_sources:
+  Inkling-2-Mini: thinkingmachines/Inkling-2-Mini
+requires:
+  - NVIDIA DGX Spark / H100 (~72 GB)
+  - Uses vllm/vllm-openai:nightly
 tags: thinkingmachines,inkling,dspark,multimodal,reasoning,dgx-spark
 color: orange

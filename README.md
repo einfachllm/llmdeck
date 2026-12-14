@@ -146,6 +146,18 @@ and [SECURITY.md](SECURITY.md).
 [Health findings](https://einfachllm.github.io/llmdeck/stable/health/) ·
 [Configuration](https://einfachllm.github.io/llmdeck/stable/configuration/)
 
+## What's new in 0.9.2
+
+Better **Docker & catalog onboarding**, **accurate Benchmarks & Live metrics**, and **Tortoise recipes**:
+catalog cards list hardware, image and `.env` prerequisites; **Start** shows a **Before you start**
+checklist (with pre-filled Hugging Face repo IDs and a **Search hosts** shortcut); the Docker image ships
+`hf` (`huggingface_hub`) with `~/models` mounted read-write; and `install.sh` adds `~/.local/bin` to
+systemd `PATH` and fixes `./data` ownership after Docker runs. Benchmarks now let you pick the **API**
+(`Auto` / `Responses` / `Chat`) and **Reasoning** effort, auto-detect served model names via `/v1/models`,
+and match Live Playground's decode-window throughput (with `stream_options.include_usage` and aggregate
+`prefill_tps`). Includes a new native `qwen38-flash-next-tortoise.yaml` recipe and updated
+`qwen4-35b-a3b-tortoise.yaml` with DFlash2.
+
 ## What's new in 0.9.1
 
 The Recipes page has **one section per model**: every setup that serves the same weights side by side,

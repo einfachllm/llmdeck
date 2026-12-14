@@ -252,3 +252,18 @@ def test_a_drafter_travels_with_its_model_instead_of_a_machines_home(name):
         assert "{weights}" in str(recipe.get("args")), f"{name}: the drafter is not under {{weights}}"
     assert [l for l in lines_of(recipe, "args") if "~" in l] == [], \
         f"{name} relies on ~ inside args, which the process runtime does not expand"
+
+
+def test_host_network_examples_use_matching_host_and_container_port():
+    """With --network host, Docker ignores -p host:container; if {port} (= container_port) differs from
+    host_port, the server listens on container_port while health checks probe host_port forever."""
+    from llmdeck.recipes import split_args, uses_host_network
+
+    for name, recipe in recipes().items():
+        if recipe.get("runtime") != "docker":
+            continue
+        if uses_host_network(split_args(recipe.get("docker_args") or "")):
+            assert recipe["host_port"] == recipe["container_port"], (
+                f"{name}: --network host ignores -p, so host_port ({recipe['host_port']}) "
+                f"must equal container_port ({recipe['container_port']})"
+            )

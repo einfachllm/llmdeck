@@ -75,12 +75,14 @@ def summarize(done: dict) -> tuple[dict, list[dict]]:
     tps = [r["tps"] for r in ok if r.get("tps") is not None]
     tokens = sum(r.get("tokens") or 0 for r in ok)
     elapsed = done.get("elapsed") or 0
+    total_tps = done.get("total_tps")
     summary = {
         "agents": len(rows),
         "errors": len(rows) - len(ok),
         "tokens": tokens,
         "elapsed": elapsed,
-        "throughput_tps": round(tokens / elapsed, 1) if elapsed else None,
+        # Use Playground's decode-window total_tps so Live and Benchmarks report the exact same throughput.
+        "throughput_tps": total_tps if total_tps is not None else (round(tokens / elapsed, 1) if elapsed else None),
         "avg_tps": round(statistics.fmean(tps), 1) if tps else None,
         "min_tps": round(min(tps), 1) if tps else None,
         "ttft_avg": round(statistics.fmean(ttfts), 3) if ttfts else None,
@@ -89,6 +91,8 @@ def summarize(done: dict) -> tuple[dict, list[dict]]:
         "prefill_tps": done.get("prefill_tps"),
         "prompt_tokens": done.get("prompt_tokens"),
         "prompt_estimated": bool(done.get("prompt_estimated")),
+        # v2: decode-window throughput_tps + aggregate prefill_tps (v1 used E2E throughput & per-agent prefill).
+        "metric_version": 2,
     }
     agents = [{k: r.get(k) for k in ("index", "tokens", "tps", "ttft", "prompt_tokens", "elapsed", "error")}
               for r in rows]
@@ -96,16 +100,20 @@ def summarize(done: dict) -> tuple[dict, list[dict]]:
 
 
 async def run_benchmark(endpoint: str, model: str, prompt: str, agents: int, max_tokens: int,
-                        warmup: bool = True) -> tuple[dict, list[dict]]:
+                        warmup: bool = True, api: str = "auto",
+                        reasoning_effort: Optional[str] = None) -> tuple[dict, list[dict]]:
     """Measure a running model. The warm-up is one short request that is thrown away: the first request
     after a start often pays for CUDA graphs / caches and would make a fresh start look slower."""
     if not 1 <= agents <= MAX_AGENTS:
         raise BenchmarkError(f"agents must be between 1 and {MAX_AGENTS}")
+    extra: dict = {"api": api or "auto"}
+    if reasoning_effort:
+        extra["reasoning_effort"] = reasoning_effort
     if warmup:
-        await _final({"endpoint": endpoint, "model": model, "prompts": [prompt], "max_tokens": WARMUP_TOKENS})
+        await _final({"endpoint": endpoint, "model": model, "prompts": [prompt], "max_tokens": WARMUP_TOKENS, **extra})
     began = time.monotonic()
     done = await _final({"endpoint": endpoint, "model": model, "prompts": [prompt] * agents,
-                         "max_tokens": max_tokens})
+                         "max_tokens": max_tokens, **extra})
     done["elapsed"] = round(time.monotonic() - began, 3)  # the playground rounds to 0.1 s: too coarse for short runs
     summary, rows = summarize(done)
     if summary["errors"] == summary["agents"]:
@@ -120,11 +128,16 @@ def compare(a: dict, b: dict) -> dict:
     `better` is "a", "b" or "same" (within SAME_BELOW_PERCENT), or None when a value is missing.
     `warnings` names what differs between the runs besides the model, which would make the numbers unfair.
     """
+    ver_a, ver_b = a["summary"].get("metric_version") or 1, b["summary"].get("metric_version") or 1
+    mixed_metrics = ver_a != ver_b
     metrics = []
     for key, label, unit, direction in METRICS:
         va, vb = a["summary"].get(key), b["summary"].get(key)
         row = {"key": key, "label": label, "unit": unit, "direction": direction, "a": va, "b": vb,
                "delta": None, "percent": None, "better": None}
+        if mixed_metrics and key in ("throughput_tps", "prefill_tps"):
+            metrics.append(row)
+            continue
         if va is not None and vb is not None:
             row["delta"] = round(vb - va, 3)
             if va:
@@ -137,6 +150,12 @@ def compare(a: dict, b: dict) -> dict:
     warnings = [f"{key.replace('_', ' ')} differs ({a['params'].get(key)!r} vs {b['params'].get(key)!r})"
                 if key != "prompt" else "the prompts differ"
                 for key in COMPARABLE_PARAMS if a["params"].get(key) != b["params"].get(key)]
+    for key, default in (("api", "auto"), ("reasoning_effort", "")):
+        va, vb = (a["params"].get(key) or default), (b["params"].get(key) or default)
+        if va != vb:
+            warnings.append(f"{key.replace('_', ' ')} differs ({va!r} vs {vb!r})")
+    if mixed_metrics:
+        warnings.append(f"throughput and prefill metric definitions differ (v{ver_a} vs v{ver_b})")
     if a.get("host_name") != b.get("host_name"):
         warnings.append(f"the hosts differ ({a.get('host_name')} vs {b.get('host_name')})")
     return {"metrics": metrics, "warnings": warnings}

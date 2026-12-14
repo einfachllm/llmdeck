@@ -92,16 +92,20 @@ def register(app: FastAPI, ctx: AppContext) -> None:
         try:
             # Record the version the engine is actually running (survives syncing a running copy).
             version = db.get_running_version(recipe_id) or db.latest_version(recipe_id)
+            reasoning = (body.reasoning_effort or "").strip() or None
             try:
                 summary, agents = await bench.run_benchmark(endpoint, served, body.prompt.strip(), body.agents,
-                                                            body.max_tokens, body.warmup)
+                                                            body.max_tokens, body.warmup,
+                                                            api=body.api, reasoning_effort=reasoning)
             except (bench.BenchmarkError, ValueError) as e:
                 raise HTTPException(502, str(e))
         finally:
             bench_hosts.discard(host_id)
         host = db.get_host(host_id)
         params = {"prompt": body.prompt.strip(), "agents": body.agents, "max_tokens": body.max_tokens,
-                  "warmup": body.warmup, "model": served}
+                  "warmup": body.warmup, "model": served, "api": body.api}
+        if reasoning:
+            params["reasoning_effort"] = reasoning
         bid = db.add_benchmark(recipe, version, (host or {}).get("name", ""), params, summary, agents,
                                body.note.strip(), ctx.actor(request))
         return db.get_benchmark(bid)

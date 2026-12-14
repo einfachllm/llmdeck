@@ -267,6 +267,22 @@
           <label class="live-field">Running model<select id="bench-model"></select></label>
           <label class="live-field">Agents<input id="bench-agents" type="number" min="1" max="128" value="8"></label>
           <label class="live-field">Max tokens<input id="bench-maxtokens" type="number" min="1" max="32768" value="256"></label>
+          <label class="live-field">API
+            <select id="bench-api" title="Endpoint to benchmark">
+              <option value="auto" selected>Auto (chat → responses)</option>
+              <option value="responses">Responses (/v1/responses)</option>
+              <option value="chat">Chat (/v1/chat/completions)</option>
+            </select>
+          </label>
+          <label class="live-field">Reasoning
+            <select id="bench-reasoning" title="Reasoning / thinking effort sent to the model">
+              <option value="" selected>Default</option>
+              <option value="off">Off (no thinking)</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </label>
         </div>
         <label class="live-field">Prompt (every agent runs this one prompt)
           <textarea id="bench-prompt" class="live-prompts mono" rows="3" maxlength="8000" spellcheck="false" placeholder="Explain quantum computing and Bitcoin in simple terms."></textarea></label>
@@ -524,14 +540,20 @@
     </form>
   </dialog>
 
-  <!-- Start found the weights missing: get them, then start -->
+  <!-- Start found missing weights or setup prerequisites: show checklist before starting -->
   <dialog id="dlg-getweights" class="dialog" aria-labelledby="getw-title">
     <form method="dialog">
-      <div class="dialog-head"><h3 id="getw-title">Get the weights</h3><button type="button" class="x" data-close>&times;</button></div>
+      <div class="dialog-head"><h3 id="getw-title">Before you start</h3><button type="button" class="x" data-close>&times;</button></div>
       <p class="hint" id="getw-hint"></p>
+      <div id="getw-checks" class="getw-checks"></div>
       <div id="getw-list" class="getw-list"></div>
-      <label class="transfer-once"><input type="checkbox" id="getw-autostart" checked> Start the model when the weights are there</label>
-      <div class="dialog-foot"><span class="actions-gap"></span><button type="button" class="btn ghost" data-close>Cancel</button></div>
+      <label class="transfer-once" id="getw-autostart-wrap"><input type="checkbox" id="getw-autostart" checked> Start the model when the weights are there</label>
+      <div class="dialog-foot">
+        <button type="button" class="btn ghost" id="btn-getw-scan" hidden>Search hosts for weights…</button>
+        <span class="actions-gap"></span>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="button" class="btn primary" id="btn-getw-anyway" hidden>Start anyway</button>
+      </div>
     </form>
   </dialog>
 

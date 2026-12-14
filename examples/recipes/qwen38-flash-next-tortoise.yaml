@@ -1,0 +1,30 @@
+# Compact recipe file (LLMDeck): paste into + Add recipe.
+# Qwen3.8-Flash-Next-NVFP4 served natively by Tortoise (`tortoise` / `qwen4-engine`) on NVIDIA DGX Spark (GB10, sm_121).
+# Install the binary into PATH (e.g. ~/.local/bin/tortoise via Tortoise's install.sh) or replace `tortoise`
+# below with the full path to target/release/tortoise.
+# Download the weights with: hf download nvidia/Qwen3.8-Flash-Next-NVFP4 --local-dir ~/models/Qwen3.8-Flash-Next-NVFP4
+# For machines with less RAM, add `--expert-cache-gb <GiB>` to stream cold MoE experts from NVMe SSD.
+name: qwen38-flash-next-tortoise
+description: Qwen3.8-Flash-Next-NVFP4 via native Tortoise (MTP-3 + suffix drafting, fp8 dense/lm-head)
+framework: process-custom
+weights: Qwen3.8-Flash-Next-NVFP4
+weights_sources:
+  Qwen3.8-Flash-Next-NVFP4: nvidia/Qwen3.8-Flash-Next-NVFP4
+command: tortoise --model-dir {model} --host {bind_host} --port {port}
+args: |-
+  --mtp 3
+  --suffix
+  --dense-dtype fp8
+  --lm-head-dtype fp8
+  --hc-dtype fp8
+  --max-context 65536
+  --max-slots 4
+host_port: 8081
+health_path: /health
+est_memory_gb: 112
+requires:
+  - Native Linux install only (cannot run inside Docker)
+  - Install tortoise binary in PATH
+  - NVIDIA DGX Spark (GB10, ~112 GB resident; or add --expert-cache-gb)
+tags: qwen3.8,flash-next,tortoise,nvfp4,native
+color: teal

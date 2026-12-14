@@ -4,15 +4,29 @@
 # `qwen4-engine` below with the full path to target/release/qwen4-engine.
 # Register Qwen4-35B-A3B-NVFP4 in the Weights tab (or "Search hosts" after downloading into ~/models).
 name: qwen4-35b-a3b-tortoise
-description: Qwen4-35B-A3B-NVFP4 via native Tortoise (qwen4-engine) Responses API
+description: Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter via native Tortoise (qwen4-engine)
 framework: process-custom
-weights: Qwen4-35B-A3B-NVFP4
+weights:
+  - Qwen4-35B-A3B-NVFP4
+  - Qwen4-35B-A3B-Dflash2
+weights_sources:
+  Qwen4-35B-A3B-NVFP4: RadixArk/Qwen4-35B-A3B-NVFP4
+  Qwen4-35B-A3B-Dflash2: RadixArk/Qwen4-35B-A3B-Dflash2
+model: "{weights:Qwen4-35B-A3B-NVFP4}"
 command: qwen4-engine --model-dir {model} --host {bind_host} --port {port}
 args: |-
-  --max-context 262144
-  --max-slots 4
+  --draft-dir {weights:Qwen4-35B-A3B-Dflash2}
+  --draft-k 3
+  --dense-dtype fp8
+  --lm-head-dtype q2bf16
+  --hc-dtype fp8
+  --max-context 270336
+  --max-slots 8
 host_port: 8089
 health_path: /health
 est_memory_gb: 42
+requires:
+  - Native Linux install only (cannot run inside Docker)
+  - Install qwen4-engine binary in PATH
 tags: qwen4,tortoise,nvfp4,native
 color: teal

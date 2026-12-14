@@ -202,6 +202,9 @@ def test_percentile_and_summary():
     s, rows = bench.summarize(done)
     assert (s["agents"], s["errors"], s["tokens"], s["throughput_tps"]) == (3, 1, 200, 100.0)
     assert s["avg_tps"] == 45.0 and s["ttft_avg"] == 0.3 and len(rows) == 3
+    # When Playground supplies decode-window total_tps, Benchmarks reports the exact same figure.
+    s2, _ = bench.summarize({**done, "total_tps": 115.4})
+    assert s2["throughput_tps"] == 115.4
 
 
 def test_members_may_benchmark_but_not_restore(client):
@@ -235,7 +238,7 @@ def test_benchmark_records_running_version_after_sync(client, fake_docker, monke
     async def healthy(self, c, recipe):
         return True
 
-    async def fake_run(endpoint, model, prompt, agents, max_tokens, warmup=True):
+    async def fake_run(endpoint, model, prompt, agents, max_tokens, warmup=True, **_):
         return {"agents": agents, "errors": 0, "throughput_tps": 100.0, "avg_tps": 50.0, "ttft_p95": 0.2}, []
 
     monkeypatch.setattr(executor_mod.LocalExecutor, "_healthy", healthy)
@@ -255,3 +258,42 @@ def test_benchmark_records_running_version_after_sync(client, fake_docker, monke
     assert len(client.get(f"/api/recipes/{copy['id']}/versions").json()) == 2
     saved = client.post(f"/api/recipes/{copy['id']}/benchmarks", json={"prompt": "hi", "agents": 2}).json()
     assert saved["version"] == 1
+
+
+def test_benchmark_probes_served_name_from_v1_models(client, fake_docker, monkeypatch):
+    from llmdeck.routes import deps as deps_mod
+
+    async def healthy(self, c, recipe):
+        return True
+
+    async def fake_probe(endpoint):
+        return "qwen4-35b-a3b-nvfp4"
+
+    seen = {}
+
+    async def fake_run(endpoint, model, prompt, agents, max_tokens, warmup=True, **kw):
+        seen["model"] = model
+        seen["api"] = kw.get("api")
+        seen["reasoning_effort"] = kw.get("reasoning_effort")
+        return {"agents": agents, "errors": 0, "throughput_tps": 80.0, "avg_tps": 80.0, "ttft_p95": 0.1}, []
+
+    monkeypatch.setattr(executor_mod.LocalExecutor, "_healthy", healthy)
+    monkeypatch.setattr(deps_mod, "_probe_served_name", fake_probe)
+    monkeypatch.setattr(bench, "run_benchmark", fake_run)
+    r = client.post("/api/recipes", json=recipe_body(name="tortoise", args="--max-context 262144")).json()
+    fake_docker.containers[r["container_name"]] = {
+        "id": "t1", "state": "running", "status": "Up 1 second", "image": "custom"}
+    res = client.post(f"/api/recipes/{r['id']}/benchmarks", json={
+        "prompt": "hi", "agents": 1, "api": "responses", "reasoning_effort": "off",
+    })
+    assert res.status_code == 201
+    assert seen == {"model": "qwen4-35b-a3b-nvfp4", "api": "responses", "reasoning_effort": "off"}
+    assert res.json()["params"]["model"] == "qwen4-35b-a3b-nvfp4"
+    assert res.json()["params"]["api"] == "responses"
+    assert res.json()["params"]["reasoning_effort"] == "off"
+    cmp = bench.compare(
+        {"summary": {"throughput_tps": 80.0}, "params": {"prompt": "hi", "agents": 1, "max_tokens": 256, "api": "chat"}},
+        {"summary": {"throughput_tps": 90.0}, "params": {"prompt": "hi", "agents": 1, "max_tokens": 256, "api": "responses", "reasoning_effort": "off"}},
+    )
+    assert any("api differs" in w for w in cmp["warnings"])
+    assert any("reasoning effort differs" in w for w in cmp["warnings"])
