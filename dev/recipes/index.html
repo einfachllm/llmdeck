@@ -411,6 +411,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-recipes-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Recipes page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#importable-example-recipes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -820,6 +831,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-recipes-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Recipes page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#importable-example-recipes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1052,8 +1074,26 @@ card's <strong>⋯</strong> menu (or in the detail drawer).</p>
 names, volumes and extra Docker flags - but <strong>no secret values</strong>: a bare <code>HF_TOKEN</code> line is filled from
 the <code>.env</code> of the machine that runs it. Use <code>weights:</code> instead of fixed paths, and the same file works on
 every machine that has the model.</p>
+<h2 id="the-recipes-page">The Recipes page<a class="headerlink" href="#the-recipes-page" title="Permanent link">&para;</a></h2>
+<p>The Recipes page reads like a magazine. At the top is a cover: the model that is running, with its
+address, live tok/s and Stop / Restart / Logs, or, when nothing runs, the smallest model that fits now
+("Start here"). Beside it a short list of sections jumps down the page:</p>
+<ul>
+<li><strong>Same model, several engines</strong>: recipes that serve the same model on one machine, side by side, each
+  with a memory bar and one word on its state (<strong>Ready</strong>, <strong>⬇ Needs weights</strong>, <strong>Too big</strong>, <strong>Running</strong>).</li>
+<li><strong>More models</strong>, <strong>The big ones</strong> (sorted by memory), <strong>Examples</strong> you have not added yet, and <strong>Agents</strong>.</li>
+</ul>
+<p>Searching, filtering or grouping switches to the plain card grid; <strong>View options</strong> also has the card
+and list layouts.</p>
 <h2 id="importable-example-recipes">Importable example recipes<a class="headerlink" href="#importable-example-recipes" title="Permanent link">&para;</a></h2>
-<p>Ready-made recipes you paste into the manager instead of typing fields: click <strong>＋ Add recipe</strong>, paste a whole file from <a href="https://github.com/einfachllm/llmdeck/tree/main/examples/recipes"><code>examples/recipes</code></a>, review the draft (name, port, paths) and create.</p>
+<p><strong>They are already in the app.</strong> A fresh install starts with every example model in its library. The ones
+you don't have (yet) appear on the Recipes page as dashed <strong>Example</strong> cards, with <strong>▶ Start</strong> (adds the
+recipe and starts it) and <strong>＋ Add</strong>. Press
+<strong>Start</strong> on a model whose weights are not on that machine yet and LLMDeck offers to get them: download
+from Hugging Face (you enter the model id once; it is remembered), copy from another machine that has them,
+or point to the folder. With <em>Start the model when the weights are there</em> ticked, it starts by itself once
+the files have arrived.</p>
+<p>You can also paste them into the manager instead of typing fields: click <strong>＋ Add recipe</strong>, paste a whole file from <a href="https://github.com/einfachllm/llmdeck/tree/main/examples/recipes"><code>examples/recipes</code></a>, review the draft (name, port, paths) and create.</p>
 <p>Two formats are accepted:</p>
 <ul>
 <li><strong><code>.yaml</code> / <code>.json</code> - compact recipe files.</strong> The manager's own fields: image, model, ports, <code>args</code>, <code>env</code>, <code>volumes</code>, <code>docker_args</code>, command, health path, tags. Missing settings come from the framework preset, so only what differs is written down. <code>weights:</code> names a registered Weights-tab entry (its per-host path fills <code>{weights}</code>), or a list of entries for a model and its drafter (the first fills <code>{weights}</code>, the rest <code>{weights:Name}</code>); omit <code>model:</code> for the usual <code>/model</code> mount, or set it to another path. <code>host_port:</code> is the port on the host (<code>port:</code> is shorthand for it). <code>args</code>, <code>env</code>, <code>volumes</code> and <code>docker_args</code> can be multi-line strings or lists.</li>
@@ -1072,7 +1112,7 @@ every machine that has the model.</p>
 <tr>
 <td><a href="https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-mtp.yaml"><code>qwen38-mtp.yaml</code></a></td>
 <td>vLLM</td>
-<td>Qwen3.8-27B-NVFP4 with the model's own MTP drafts - the small compact recipe, and the one a fresh install starts with.</td>
+<td>Qwen3.8-27B-NVFP4 with the model's own MTP drafts - the small compact recipe.</td>
 </tr>
 <tr>
 <td><a href="https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-dflash.yaml"><code>qwen38-dflash.yaml</code></a></td>
