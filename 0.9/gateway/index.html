@@ -872,6 +872,8 @@ send the recipe name, the hub rewrites it to the served name for the engine.</p>
 the engine reports in its <code>usage</code> object, the time to the first byte of the answer and the total time.
 The prompt and the answer are never stored. Rows are deleted after <code>DGXM_RETENTION_DAYS</code> (90 by default).
 The <strong>Usage</strong> and <strong>Console</strong> tabs show them.</p>
+<p><img alt="Console: live decode and prefill speed, memory per machine and the latest /v1 requests" src="../screenshots/console-light.png" /></p>
+<p><img alt="Usage: requests, tokens and time to first token by model and client" src="../screenshots/usage-light.png" /></p>
 <p><strong>Name your app</strong> with an <code>X-Client</code> header so it gets its own row in the Usage tab:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>http://&lt;hub&gt;:8090/v1/chat/completions<span class="w"> </span>-H<span class="w"> </span><span class="s2">"X-Client: notes-app"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span>-d<span class="w"> </span><span class="s1">'{"model": "qwen3-8b", "messages": [{"role": "user", "content": "Hi"}]}'</span>
