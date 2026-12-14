@@ -255,3 +255,30 @@ def test_benchmark_records_running_version_after_sync(client, fake_docker, monke
     assert len(client.get(f"/api/recipes/{copy['id']}/versions").json()) == 2
     saved = client.post(f"/api/recipes/{copy['id']}/benchmarks", json={"prompt": "hi", "agents": 2}).json()
     assert saved["version"] == 1
+
+
+def test_benchmark_probes_served_name_from_v1_models(client, fake_docker, monkeypatch):
+    from llmdeck.routes import deps as deps_mod
+
+    async def healthy(self, c, recipe):
+        return True
+
+    async def fake_probe(endpoint):
+        return "qwen4-35b-a3b-nvfp4"
+
+    seen = {}
+
+    async def fake_run(endpoint, model, prompt, agents, max_tokens, warmup=True):
+        seen["model"] = model
+        return {"agents": agents, "errors": 0, "throughput_tps": 80.0, "avg_tps": 80.0, "ttft_p95": 0.1}, []
+
+    monkeypatch.setattr(executor_mod.LocalExecutor, "_healthy", healthy)
+    monkeypatch.setattr(deps_mod, "_probe_served_name", fake_probe)
+    monkeypatch.setattr(bench, "run_benchmark", fake_run)
+    r = client.post("/api/recipes", json=recipe_body(name="tortoise", args="--max-context 262144")).json()
+    fake_docker.containers[r["container_name"]] = {
+        "id": "t1", "state": "running", "status": "Up 1 second", "image": "custom"}
+    res = client.post(f"/api/recipes/{r['id']}/benchmarks", json={"prompt": "hi", "agents": 1})
+    assert res.status_code == 201
+    assert seen["model"] == "qwen4-35b-a3b-nvfp4"
+    assert res.json()["params"]["model"] == "qwen4-35b-a3b-nvfp4"

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Optional
 from urllib.parse import urlsplit
 
+import httpx
 from fastapi import HTTPException, Request
 from fastapi.responses import Response
 
@@ -77,7 +78,24 @@ class AppContext:
         if statuses.get(recipe["id"], {}).get("status") != "ready":
             raise HTTPException(409, "The model must be ready before running prompts")
         host = self.db.get_host(recipe.get("host_id") or self.db.local_host_id())
-        return recipe, self.model_endpoint(recipe, (host or {}).get("url") or ""), self.served_name(recipe)
+        endpoint = self.model_endpoint(recipe, (host or {}).get("url") or "")
+        served = self.served_name(recipe) or await _probe_served_name(endpoint)
+        return recipe, endpoint, served
+
+
+async def _probe_served_name(endpoint: str) -> str:
+    """Ask a running OpenAI-compatible server for its model id via GET /v1/models (for engines like
+    Tortoise / qwen4-engine or MLX that don't take a --served-model-name CLI flag)."""
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            r = await client.get(f"{endpoint.rstrip('/')}/models")
+            if r.status_code == 200:
+                data = r.json().get("data")
+                if isinstance(data, list) and data and isinstance(data[0], dict) and data[0].get("id"):
+                    return str(data[0]["id"]).strip()
+    except (httpx.HTTPError, ValueError):
+        pass
+    return ""
 
 
 def is_local_endpoint(endpoint: str) -> bool:
