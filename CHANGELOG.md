@@ -6,8 +6,28 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-14
+
+### Added
+- **Pre-start checklist (`GET /api/recipes/{id}/preflight`) and catalog prerequisites.** Catalog and
+  magazine example cards show each recipe's setup requirements (`requires:`), and clicking **Start**
+  checks missing weights, unset `.env` secrets, local-only Docker images, and native-process recipes
+  inside Docker in one dialog (with a **Search hosts for weights…** shortcut).
+- **Pre-filled Hugging Face repos for catalog weights.** Catalog recipes can declare `weights_sources:`
+  so adding a recipe fills each weight's Hugging Face ID for one-click downloads.
+
+### Changed
+- **Docker Compose & image.** `~/models` is now mounted read-write on top of `${HOME}:${HOME}:ro`,
+  `huggingface_hub` (`hf`) is installed in the Docker image so in-app downloads work in Docker, and fresh
+  Docker installs skip seeding native-only (`runtime: process`) recipes.
+
+### Fixed
+- **Catalog recipe `qwen38-flash-next-tensorfold.yaml`.** Matched `container_port` (`8081`) to
+  `host_port` (`8081`) so `--network host` no longer serves on `8888` while health checks probe `8081`.
+
 ### Documentation
 - README: Docker and release sections.
+- Updated `examples/recipes/README.md` and `docs/quick-start.md` for Docker mounts and two-weight recipes.
 
 ## [0.9.1] - 2026-12-14
 
@@ -785,7 +805,8 @@ First public release.
 - The database (it stores agent tokens) is readable by its owner only.
 - See [SECURITY.md](https://github.com/einfachllm/llmdeck/blob/main/SECURITY.md) for the threat model and how to report vulnerabilities.
 
-[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/einfachllm/llmdeck/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/einfachllm/llmdeck/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/einfachllm/llmdeck/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/einfachllm/llmdeck/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/einfachllm/llmdeck/compare/v0.7.0...v0.8.0

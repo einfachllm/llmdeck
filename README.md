@@ -146,6 +146,15 @@ and [SECURITY.md](SECURITY.md).
 [Health findings](https://einfachllm.github.io/llmdeck/stable/health/) ·
 [Configuration](https://einfachllm.github.io/llmdeck/stable/configuration/)
 
+## What's new in 0.9.2
+
+Better **Docker & catalog onboarding**: catalog cards now list hardware, image and `.env` prerequisites,
+and **Start** shows a **Before you start** checklist for missing weights (with pre-filled Hugging Face
+repo IDs and a shortcut to **Search hosts**), missing `.env` secrets, local-only images, and native-only
+recipes inside Docker. The Docker image now ships `hf` (`huggingface_hub`) with `~/models` mounted
+read-write, fresh Docker installs skip native-only recipes, and the `--network host` port mismatch in
+`qwen38-flash-next-tensorfold.yaml` is fixed.
+
 ## What's new in 0.9.1
 
 The Recipes page has **one section per model**: every setup that serves the same weights side by side,
