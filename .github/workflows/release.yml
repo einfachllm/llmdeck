@@ -73,7 +73,7 @@ jobs:
       - name: Smoke test the image
         run: |
           docker buildx build --load -t llmdeck-smoke .
-          docker run -d --name llmdeck-smoke -p 18090:8090 -e DGXM_SEED=0 llmdeck-smoke
+          docker run -d --name llmdeck-smoke -p 18090:8090 -e DGXM_SEED=0 -e DGXM_PASSWORD= llmdeck-smoke
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:18090/api/meta >/dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:18090/api/meta | grep -q '"frameworks"'
           docker exec llmdeck-smoke docker --version
