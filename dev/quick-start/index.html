@@ -858,6 +858,11 @@ cp<span class="w"> </span>.env.example<span class="w"> </span>.env
 <p>The initial login is <code>admin</code> / <code>admin</code> (<code>DGXM_PASSWORD</code> in <code>.env</code>). Then:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
+<p>Run <code>docker compose</code> as your normal user (not with <code>sudo</code>), so <code>${HOME}</code> resolves to your user's
+home directory rather than <code>/root</code>. <code>~/models</code> is mounted read-write so weight downloads and copies
+work inside Docker; if your weights live elsewhere (e.g. <code>/data/models</code>), mount that folder at the
+<strong>same path</strong> on both sides in <code>docker-compose.yml</code> (<code>- /data/models:/data/models</code>) and set
+<code>DGXM_MODEL_DIR=/data/models</code> in <code>.env</code>.</p>
 <p>Add <code>--build</code> to build the image yourself. The base file runs on any host; on NVIDIA hosts add
 <code>-f docker-compose.nvidia.yml</code> for GPU readings in the Hosts graph, and for Tailscale mode
 <code>-f docker-compose.tailscale.yml</code> (mounts the host's Tailscale binary and socket).</p>
