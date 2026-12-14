@@ -132,9 +132,11 @@ and [SECURITY.md](SECURITY.md).
 ## What's new in 0.9.0
 
 A **Console** tab (the new start page) with live decode/prefill speed, time to first token, a memory
-map per machine and the latest `/v1` requests; a **Usage** tab with requests, tokens, speed and an
-optional "same on a paid API" cost per model and client; a **magazine-style Recipes page** with every
-example in the library and **Start** that fetches missing weights; and a new dark theme.
+map per machine and the latest `/v1` requests; a **Usage** tab with requests, tokens by model and by
+client, speed, and an optional "same on a paid API" cost in total and per client; a **magazine-style
+Recipes page** whose catalog shows the example recipes you have not added yet (a fresh install starts
+with every example model in its library), and **Start** that fetches missing weights; and a new dark
+theme.
 
 **Upgrade notes:** the initial login is now `admin` / `admin` (you set your own password at the first
 login), the Images tab and the import's script check (`POST /api/recipes/import/check`) are gone, and
