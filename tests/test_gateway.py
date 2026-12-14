@@ -372,3 +372,47 @@ def test_idle_timeout_does_not_unload_manually_started_model(client, engine, mon
         assert stopped == []
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("exc", [RuntimeError("transport reset"), "cancelled"])
+def test_failing_upstream_close_still_releases_inflight(client, engine, exc):
+    """A client disconnect cancels the body while the upstream is closed: the recipe must not stay busy."""
+    import asyncio
+    created, _ = engine
+    gw = client.app.state.gateway
+    real_send = gw.http.send
+
+    async def send(*args, **kwargs):
+        resp = await real_send(*args, **kwargs)
+
+        async def bad_close():
+            raise asyncio.CancelledError() if exc == "cancelled" else exc
+
+        resp.aclose = bad_close
+        return resp
+
+    gw.http.send = send
+
+    async def run():
+        out = await gw.forward(created, "POST", "chat/completions", "", {}, b'{"model":"qwen3-8b"}')
+        assert gw.inflight == {created["id"]: 1}
+        it = out.body_iterator
+        await it.__anext__()
+        await it.aclose()
+
+    if exc == "cancelled":
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(run())
+    else:
+        asyncio.run(run())
+    assert gw.inflight == {}
+
+
+def test_overlapping_switches_keep_each_others_eviction_protection(client, engine):
+    gw = client.app.state.gateway
+    gw._protect({1, 2})  # switch A stops 1 and 2
+    gw._protect({2, 3})  # switch B, on the same host, stops 2 and 3
+    gw._unprotect({1, 2})  # A finishes first
+    assert 2 in gw._evicting and 3 in gw._evicting and 1 not in gw._evicting
+    gw._unprotect({2, 3})
+    assert gw._evicting == {}

@@ -79,7 +79,10 @@ class Gateway:
         self.idle_timeout = idle_timeout
         self.response_ids = ResponseIds()
         self.inflight: dict[int, int] = {}  # recipe id -> requests being answered right now
-        self._evicting: set[int] = set()  # recipe ids being stopped by an autoload switch or idle unload
+        # recipe ids being stopped by an autoload switch or idle unload -> how many of those protect it.
+        # Counted, because two switches on one host overlap in the recipes they stop: the first to finish
+        # must not lift the protection the other still needs. Only ids with a count > 0 are keys.
+        self._evicting: dict[int, int] = {}
         self._autoloaded: set[int] = set()  # recipe ids started by gateway autoload (eligible for idle unload)
         self._idle_timers: dict[int, asyncio.Task] = {}
         self._loading: dict[int, asyncio.Lock] = {}
@@ -92,6 +95,18 @@ class Gateway:
             task.cancel()
         self._idle_timers.clear()
         await self.http.aclose()
+
+    def _protect(self, ids) -> None:
+        for i in ids:
+            self._evicting[i] = self._evicting.get(i, 0) + 1
+
+    def _unprotect(self, ids) -> None:
+        for i in ids:
+            left = self._evicting.get(i, 0) - 1
+            if left > 0:
+                self._evicting[i] = left
+            else:
+                self._evicting.pop(i, None)
 
     def _cancel_idle(self, recipe_id: int) -> None:
         task = self._idle_timers.pop(recipe_id, None)
@@ -116,13 +131,13 @@ class Gateway:
                 # Past this point the stop must not be cancelled half-way (e.g. by _cancel_idle in _load).
                 if self._idle_timers.get(recipe_id) is asyncio.current_task():
                     self._idle_timers.pop(recipe_id, None)
-                self._evicting.add(recipe_id)
+                self._protect([recipe_id])
                 try:
                     await self.manager.stop(recipe_id, "gateway:idle")
                 except Exception:
                     log.exception("idle unload failed for recipe %s", recipe_id)
                 finally:
-                    self._evicting.discard(recipe_id)
+                    self._unprotect([recipe_id])
                     self._autoloaded.discard(recipe_id)
             except asyncio.CancelledError:
                 raise
@@ -235,7 +250,7 @@ class Gateway:
                                             "answering requests", kind="server_error", headers=retry,
                                        code="model_busy")
                 evicting = {r["id"] for r in others}
-                self._evicting.update(evicting)
+                self._protect(evicting)
                 for oid in evicting:
                     self._cancel_idle(oid)
                     self._autoloaded.discard(oid)
@@ -246,7 +261,7 @@ class Gateway:
                     return None, error(503, f"Could not start '{recipe['name']}': {getattr(e, 'message', e)}",
                                        kind="server_error", headers=retry, code="model_start_failed")
                 finally:
-                    self._evicting.difference_update(evicting)
+                    self._unprotect(evicting)
             while time.monotonic() < deadline:
                 current = (await self.manager._statuses([recipe])).get(recipe["id"], {}).get("status")
                 if current == "ready":
@@ -329,12 +344,18 @@ class Gateway:
                                 pending_id = False
                         yield chunk
                 finally:  # also when the client disconnected: close the upstream so the engine stops generating
-                    await upstream.aclose()
+                    # Bookkeeping first: on a client disconnect this generator is cancelled, and the await
+                    # below can raise (CancelledError, a reset transport). A skipped _done would leave the
+                    # recipe counted as busy for good: never idle-unloaded, and every switch refused.
                     self._done(rid)
                     if meter is not None:
                         stats = meter.result(bool(track.get("stream")))
                         self.record({**{k: v for k, v in track.items() if k != "started"}, **stats,
                                      "status": upstream.status_code})
+                    try:
+                        await upstream.aclose()
+                    except Exception:
+                        log.warning("could not close the upstream response of recipe %s", rid, exc_info=True)
 
             if "text/event-stream" in upstream.headers.get("content-type", ""):
                 out_headers = {**NEVER_BUFFER, **out_headers}
