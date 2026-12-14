@@ -148,12 +148,15 @@ and [SECURITY.md](SECURITY.md).
 
 ## What's new in 0.9.2
 
-Better **Docker & catalog onboarding**: catalog cards now list hardware, image and `.env` prerequisites,
-and **Start** shows a **Before you start** checklist for missing weights (with pre-filled Hugging Face
-repo IDs and a shortcut to **Search hosts**), missing `.env` secrets, local-only images, and native-only
-recipes inside Docker. The Docker image now ships `hf` (`huggingface_hub`) with `~/models` mounted
-read-write, fresh Docker installs skip native-only recipes, and the `--network host` port mismatch in
-`qwen38-flash-next-tensorfold.yaml` is fixed.
+Better **Docker & catalog onboarding**, **accurate Benchmarks & Live metrics**, and **Tortoise recipes**:
+catalog cards list hardware, image and `.env` prerequisites; **Start** shows a **Before you start**
+checklist (with pre-filled Hugging Face repo IDs and a **Search hosts** shortcut); the Docker image ships
+`hf` (`huggingface_hub`) with `~/models` mounted read-write; and `install.sh` adds `~/.local/bin` to
+systemd `PATH` and fixes `./data` ownership after Docker runs. Benchmarks now let you pick the **API**
+(`Auto` / `Responses` / `Chat`) and **Reasoning** effort, auto-detect served model names via `/v1/models`,
+and match Live Playground's decode-window throughput (with `stream_options.include_usage` and aggregate
+`prefill_tps`). Includes a new native `qwen38-flash-next-tortoise.yaml` recipe and updated
+`qwen4-35b-a3b-tortoise.yaml` with DFlash2.
 
 ## What's new in 0.9.1
 
