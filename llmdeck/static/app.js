@@ -773,7 +773,12 @@ const view = { search: "", tags: [], sort: "name", group: "", host: "", kind: ""
 try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || "{}")); } catch { /* storage unavailable */ }
 if (typeof view.group === "boolean") view.group = view.group ? "tag" : "";  // older saved views
 if (!["magazine", "cards", "list"].includes(view.layout)) view.layout = "magazine";  // older "rows"/"tiles" toggles
-if (!view.mag) { view.mag = 1; if (view.layout === "cards") view.layout = "magazine"; }  // the magazine became the default once
+// The magazine became the default page: once, switch to it and drop filters saved by older versions
+// (a forgotten filter would otherwise hide it and most recipes).
+if ((view.mag || 0) < 2) {
+  if (view.layout !== "list") view.layout = "magazine";
+  Object.assign(view, { mag: 2, host: "", engine: "", tags: [], status: "", group: "", kind: "" });
+}
 if (!Array.isArray(view.order)) view.order = [];
 const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* ignore */ } };
 
@@ -1383,8 +1388,8 @@ function renderRecipes() {
     ? `<div class="grid">${pinned.map(cardHtml).join("")}</div>`
     : "";
   // Magazine: the default page. Any search, filter or grouping shows the plain card grid instead.
-  if (view.layout === "magazine" && typeof magazineHtml === "function" && !view.search && !view.status && !view.host
-      && !view.kind && !view.engine && !view.tags.length && !view.group) {
+  const magFilters = view.search || view.status || view.host || view.engine || view.tags.length || view.group;
+  if (view.layout === "magazine" && typeof magazineHtml === "function" && !magFilters && view.kind !== "agent") {
     servingSec.innerHTML = "";
     if (pinnedSection) pinnedSection.classList.add("hidden");
     $("#recipes").innerHTML = magazineHtml(list);
@@ -1411,10 +1416,15 @@ function renderRecipes() {
     lib.length - running.length ? `${lib.length - running.length} not running` : ""].filter(Boolean).join(" · ");
   const libHead = lib.length ? `<div class="dash-sec-head"><h2>Model library</h2><span class="cnt">${counts}</span>
     <span class="hint">${view.sort === "manual" ? "drag cards to reorder" : "click a card for details · ⋯ for actions"}</span></div>` : "";
+  if (view.layout === "magazine" && magFilters) {
+    html = `<div class="mag-off">Filtered: showing ${list.length} of ${state.recipes.length} recipes as cards.
+      <button type="button" class="btn small primary" data-mag-reset>Clear filters, show the magazine</button></div>` + html;
+  }
   $("#recipes").innerHTML = html + (lib.length
     ? libHead + (view.group ? groupedHtml(lib) : plainCardsHtml(lib))
     : (list.length ? "" : `<div class="empty">No recipe matches the current filter.</div>`))
-    + (typeof catalogHtml === "function" && !view.search && !view.status && view.layout === "cards" ? catalogHtml() : "");
+    + (typeof catalogHtml === "function" && !view.search && !view.status
+      && (view.layout === "cards" || (view.layout === "magazine" && view.kind === "agent")) ? catalogHtml() : "");
   if (drawerId != null) renderDrawer();
 }
 
@@ -1604,7 +1614,8 @@ $("#saved-views").addEventListener("click", (ev) => {
   if (!b) return;
   const v = savedViews[Number(b.dataset.sv)];
   if (!v) return;
-  Object.assign(view, JSON.parse(JSON.stringify(v.view)));
+  const mag = view.mag;  // a view saved by an older version must not undo the one-time migration
+  Object.assign(view, JSON.parse(JSON.stringify(v.view)), { mag });
   state.bulk.clear();
   saveView();
   $("#recipe-search").value = view.search;

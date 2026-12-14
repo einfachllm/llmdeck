@@ -14,7 +14,7 @@ async function loadCatalog() {
 // Examples not in the library (by name): shown under it, one click to add (and start).
 function catalogHtml() {
   const have = new Set(state.recipes.map((r) => r.name.toLowerCase()));
-  const rest = catalogEntries.filter((e) => !have.has(e.name.toLowerCase()));
+  const rest = catalogEntries.filter((e) => !have.has(e.name.toLowerCase()) && (!view.kind || e.kind === view.kind));
   if (!rest.length) return "";
   return `<div class="dash-sec-head catalog-head"><h2>Catalog</h2><span class="cnt">${rest.length} ready-made recipe${rest.length === 1 ? "" : "s"} not in your library</span></div>
     <div class="grid catalog-grid">${rest.map((e) => `
