@@ -79,10 +79,24 @@ names, volumes and extra Docker flags - but **no secret values**: a bare `HF_TOK
 the `.env` of the machine that runs it. Use `weights:` instead of fixed paths, and the same file works on
 every machine that has the model.
 
+## The Recipes page
+
+The Recipes page reads like a magazine. At the top is a cover: the model that is running, with its
+address, live tok/s and Stop / Restart / Logs, or, when nothing runs, the smallest model that fits now
+("Start here"). Beside it a short list of sections jumps down the page:
+
+- **Same model, several engines**: recipes that serve the same model on one machine, side by side, each
+  with a memory bar and one word on its state (**Ready**, **⬇ Needs weights**, **Too big**, **Running**).
+- **More models**, **The big ones** (sorted by memory), **Examples** you have not added yet, and **Agents**.
+
+Searching, filtering or grouping switches to the plain card grid; **View options** also has the card
+and list layouts.
+
 ## Importable example recipes
 
-**They are already in the app.** A fresh install starts with every example model in its library, and the
-**Catalog** under the library lists the ones you don't have (yet), with **＋ Add** and **▶ Add & start**. Press
+**They are already in the app.** A fresh install starts with every example model in its library. The ones
+you don't have (yet) appear on the Recipes page as dashed **Example** cards, with **▶ Start** (adds the
+recipe and starts it) and **＋ Add**. Press
 **Start** on a model whose weights are not on that machine yet and LLMDeck offers to get them: download
 from Hugging Face (you enter the model id once; it is remembered), copy from another machine that has them,
 or point to the folder. With *Start the model when the weights are there* ticked, it starts by itself once

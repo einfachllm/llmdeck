@@ -7,8 +7,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Recipes page as a magazine.** A cover with the running model (or the one to start with), a list of
+  sections, then the library sorted into them: the same model on several engines side by side, the big
+  ones, examples not added yet, agents. Each card shows a memory bar and whether its weights are there.
+  Search, filters and grouping fall back to the card grid; card and list views stay under View options.
 - **Recipe catalog in the app.** A fresh install starts with every example model in its library (not just
-  one), and a **Catalog** section under the library adds the rest with **＋ Add** / **▶ Add & start**
+  one), and the examples you don't have appear as cards with **▶ Start** (add and start) / **＋ Add**
   (`GET /api/catalog`, `POST /api/catalog/{file}`). The examples ship inside the package (`llmdeck/seed/`).
 - **Start gets missing weights.** When a model's weights are not on its machine, **Start** offers to
   download them from Hugging Face, copy them from a machine that has them, or set the folder, and starts

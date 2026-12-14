@@ -1,7 +1,7 @@
 # Importable recipes
 
 These recipes are built into LLMDeck: a fresh install has every example model in its library, and the
-**Catalog** under the library adds the others. You can also paste them in yourself: click **＋ Add recipe**, paste
+others appear on the Recipes page as **Example** cards that add (and start) them in one click. You can also paste them in yourself: click **＋ Add recipe**, paste
 a whole file from this folder, review the draft (name, port, paths) and create.
 
 Two formats are accepted:

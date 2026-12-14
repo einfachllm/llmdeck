@@ -58,7 +58,7 @@ function jobItemState(j, i) {
 function afterJob(j) {
   loadRecipes();
   if (j.kind === "download" || j.kind === "copy") startWaitingFor(j);
-  if (j.kind === "download" || j.kind === "copy") afterWeightsChange();
+  if (j.kind === "download" || j.kind === "copy") { afterWeightsChange(); loadWeightStates(); }
 }
 
 function showJob(job) {
