@@ -22,7 +22,7 @@ RECIPE_FILE_KEYS = frozenset({
     "name", "description", "runtime", "framework", "image", "model", "container_name",
     "host_port", "container_port", "port", "command", "args", "env", "volumes", "docker_args",
     "gpus", "health_path", "est_memory_gb", "tags", "color", "pinned", "kind", "weights",
-    "weights_id",
+    "weights_id", "weights_sources", "requires",
 })
 
 

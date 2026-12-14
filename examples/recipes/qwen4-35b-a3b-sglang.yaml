@@ -11,6 +11,8 @@ image: lmsysorg/sglang:qwen4
 weights:
   - Qwen4-35B-A3B-NVFP4
   - Qwen4-35B-A3B-Dflash2
+weights_sources:
+  Qwen4-35B-A3B-Dflash2: RadixArk/Qwen4-35B-A3B-Dflash2
 model: /models/Qwen4-35B-A3B-NVFP4
 command: python3 -m sglang.launch_server --model-path {model} --host {bind_host} --port {port}
 volumes: |-

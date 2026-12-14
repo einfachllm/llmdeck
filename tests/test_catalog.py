@@ -36,3 +36,46 @@ def test_weights_check_before_start(client, tmp_path):
     folder.mkdir()
     (folder / "config.json").write_text("{}")
     assert client.get(f"/api/recipes/{recipe['id']}/weights").json()[0]["state"] == "present"
+
+
+def test_catalog_populates_weight_sources_and_requires(client):
+    entries = {e["name"]: e for e in client.get("/api/catalog").json()}
+    assert entries["inkling-2-mini"]["weights_sources"]["Inkling-2-Mini"] == "thinkingmachines/Inkling-2-Mini"
+    assert entries["inkling-2-mini"]["requires"]
+    client.post(f"/api/catalog/{entries['inkling-2-mini']['file']}")
+    weights = {w["name"]: w for w in client.get("/api/weights?check=false").json()["weights"]}
+    assert weights["Inkling-2-Mini"]["source"] == "thinkingmachines/Inkling-2-Mini"
+
+
+def test_preflight_reports_missing_secrets_local_image_and_native_in_docker(client, monkeypatch):
+    entries = {e["name"]: e for e in client.get("/api/catalog").json()}
+    # 1. Agent recipe missing required env vars in .env
+    for k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USERS", "EINFACHLLM_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    agent = client.post(f"/api/catalog/{entries['hermes-agent-docker']['file']}").json()
+    pf_agent = client.get(f"/api/recipes/{agent['id']}/preflight").json()
+    assert "TELEGRAM_BOT_TOKEN" in pf_agent["missing_env"]
+    assert not pf_agent["native_in_docker"]
+
+    # 2. Local-only Docker image (no registry prefix, not present locally)
+    tf = client.post(f"/api/catalog/{entries['qwen38-27b-tensorfold']['file']}").json()
+    pf_tf = client.get(f"/api/recipes/{tf['id']}/preflight").json()
+    assert pf_tf["local_image_only"] is True
+
+    # 3. Native process recipe when LLMDeck runs inside Docker
+    monkeypatch.setattr(catalog, "in_docker", lambda: True)
+    tortoise = client.post(f"/api/catalog/{entries['qwen4-35b-a3b-tortoise']['file']}").json()
+    pf_native = client.get(f"/api/recipes/{tortoise['id']}/preflight").json()
+    assert pf_native["native_in_docker"] is True
+    assert pf_native["in_docker"] is True
+
+
+def test_seed_skips_native_recipes_inside_docker(tmp_path, monkeypatch):
+    from llmdeck.db import Database
+
+    monkeypatch.setattr(catalog, "in_docker", lambda: True)
+    db = Database(tmp_path / "docker.db")
+    catalog.seed(db)
+    names = {r["name"] for r in db.list_recipes()}
+    assert "qwen3.8-mtp" in names
+    assert "qwen4-35b-a3b-tortoise" not in names

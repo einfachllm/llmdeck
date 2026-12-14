@@ -56,6 +56,12 @@ This page sets up the manager on one machine and starts a first model. For more 
     docker compose up -d
     ```
 
+    Run `docker compose` as your normal user (not with `sudo`), so `${HOME}` resolves to your user's
+    home directory rather than `/root`. `~/models` is mounted read-write so weight downloads and copies
+    work inside Docker; if your weights live elsewhere (e.g. `/data/models`), mount that folder at the
+    **same path** on both sides in `docker-compose.yml` (`- /data/models:/data/models`) and set
+    `DGXM_MODEL_DIR=/data/models` in `.env`.
+
     Add `--build` to build the image yourself. The base file runs on any host; on NVIDIA hosts add
     `-f docker-compose.nvidia.yml` for GPU readings in the Hosts graph, and for Tailscale mode
     `-f docker-compose.tailscale.yml` (mounts the host's Tailscale binary and socket).

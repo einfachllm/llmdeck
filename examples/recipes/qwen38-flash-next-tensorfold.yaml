@@ -65,8 +65,12 @@ docker_args: |
   --ulimit memlock=-1
   --ulimit stack=67108864
 host_port: 8081
-container_port: 8888
+container_port: 8081
 container_name: qwen-flash-next
 est_memory_gb: 107
+weights_sources:
+  Qwen3.8-Flash-Next-FP4-Local: nvidia/Qwen3.8-Flash-Next-FP4-Local
+requires:
+  - NVIDIA DGX Spark (GB10, ~107 GB unified memory)
 tags: dgx-spark,tensorfold,vision
 color: purple

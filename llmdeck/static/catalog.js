@@ -20,10 +20,11 @@ function catalogHtml() {
     <div class="grid catalog-grid">${rest.map((e) => `
       <article class="card lib-card catalog-card" data-engine="${engineOf(e)}">
         <div class="card-head"><div class="card-title">${esc(e.name)}</div>
-          ${e.kind === "agent" ? `<span class="badge agent">Agent</span>` : engineBadge({ framework: e.framework, runtime: e.framework.startsWith("process") ? "process" : "docker" })}</div>
+          ${e.kind === "agent" ? `<span class="badge agent">Agent</span>` : engineBadge({ framework: e.framework, runtime: e.runtime || (e.framework.startsWith("process") ? "process" : "docker") })}</div>
         <div class="card-desc" title="${esc(e.description)}">${esc(e.description || e.weights.join(", "))}</div>
         <div class="card-facts">${e.weights.length ? `<span title="Weights it uses">⛁ ${esc(e.weights[0])}${e.weights.length > 1 ? ` +${e.weights.length - 1}` : ""}</span>` : ""}
           ${e.host_port ? `<span title="Port">:<b>${esc(String(e.host_port))}</b></span>` : ""}</div>
+        ${e.requires?.length ? `<ul class="catalog-req">${e.requires.map((req) => `<li>${esc(req)}</li>`).join("")}</ul>` : ""}
         <div class="card-actions admin-only">${e.kind === "model" ? `<button class="btn small go" data-cat="${esc(e.file)}" data-cat-start="1">▶ Add &amp; start</button>` : ""}
           <button class="btn small${e.kind === "model" ? " ghost" : ""}" data-cat="${esc(e.file)}">＋ Add</button></div>
       </article>`).join("")}</div>`;
@@ -51,13 +52,15 @@ $("#recipes").addEventListener("click", async (ev) => {
 
 const pendingStarts = new Map();  // weight id -> recipe id waiting for it
 
-async function startRecipe(r) {
-  const ids = r.weights_ids?.length ? r.weights_ids : r.weights_id ? [r.weights_id] : [];
-  if (ids.length) {
-    let check = [];
-    try { check = await api(`/api/recipes/${r.id}/weights`); } catch { /* the start reports it */ }
-    const missing = check.filter((w) => w.state === "missing" || w.state === "unset");
-    if (missing.length) { openGetWeights(r, missing); return; }
+async function startRecipe(r, skipPreflight = false) {
+  if (!skipPreflight) {
+    let pf = null;
+    try { pf = await api(`/api/recipes/${r.id}/preflight`); } catch { /* fall back to direct start */ }
+    if (pf) {
+      const missing = (pf.weights || []).filter((w) => w.state === "missing" || w.state === "unset");
+      const hasIssues = missing.length || pf.native_in_docker || pf.local_image_only || (pf.missing_env && pf.missing_env.length);
+      if (hasIssues) { openGetWeights(r, missing, pf); return; }
+    }
   }
   const res = await runAction(r.id, `/api/recipes/${r.id}/start`, null, await startBusyLabel(r));
   if (res instanceof Error && /memory/i.test(res.message) && confirm(`${blurHostText(res.message)}\n\nStart anyway?`)) {
@@ -67,12 +70,33 @@ async function startRecipe(r) {
 
 let getWeightsFor = null;
 
-function openGetWeights(r, missing) {
-  getWeightsFor = { recipe: r, missing };
+function openGetWeights(r, missing, pf = {}) {
+  getWeightsFor = { recipe: r, missing, pf };
   const host = maskAddr(hostName(r.host_id));
-  $("#getw-title").textContent = `Get the weights for “${recipeTitle(r)}”`;
-  $("#getw-hint").innerHTML = `${missing.length === 1 ? "This model's files are" : "These model files are"} not on <b>${esc(host)}</b> yet.
-    Get them here; with the box below ticked, the model starts by itself as soon as they are there.`;
+  const otherIssues = pf.native_in_docker || pf.local_image_only || (pf.missing_env && pf.missing_env.length);
+  $("#getw-title").textContent = otherIssues
+    ? `Before you start “${recipeTitle(r)}”`
+    : `Get the weights for “${recipeTitle(r)}”`;
+  $("#getw-hint").innerHTML = otherIssues
+    ? `Check these setup requirements on <b>${esc(host)}</b> before starting this recipe.`
+    : `${missing.length === 1 ? "This model's files are" : "These model files are"} not on <b>${esc(host)}</b> yet.
+      Get them here; with the box below ticked, the model starts by itself as soon as they are there.`;
+
+  const checks = [];
+  if (pf.native_in_docker) {
+    checks.push(`<div class="getw-check bad"><b>Native process recipe</b> — runs a binary directly on the host and cannot start inside the LLMDeck Docker container. Install LLMDeck natively (<code>./install.sh</code>) or move this recipe to a native host.</div>`);
+  }
+  if (pf.local_image_only) {
+    checks.push(`<div class="getw-check warn"><b>Local Docker image required</b> — <code>${esc(pf.image || "")}</code> is not on <b>${esc(host)}</b> and has no registry prefix. Build the image locally first (see the recipe notes).</div>`);
+  }
+  if (pf.missing_env && pf.missing_env.length) {
+    checks.push(`<div class="getw-check warn"><b>Missing secrets in <code>.env</code></b> — set ${pf.missing_env.map((k) => `<code>${esc(k)}</code>`).join(", ")} in LLMDeck's <code>.env</code> and restart LLMDeck.</div>`);
+  }
+  if (pf.in_docker && missing.length) {
+    checks.push(`<div class="getw-check info"><b>Running in Docker?</b> Weights under <code>~/models</code> are checked automatically. If your models live elsewhere (e.g. <code>/data/models</code>), mount that folder at the same path in <code>docker-compose.yml</code> and click <b>Search hosts</b> in the Weights tab.</div>`);
+  }
+  $("#getw-checks").innerHTML = checks.join("");
+
   $("#getw-list").innerHTML = missing.map((w, i) => `<div class="getw-row">
       <div><b class="mono">${esc(w.name)}</b>
         <div class="muted">${w.state === "unset" ? `No folder set for ${esc(host)}` : `Not found at <code>${esc(w.location || w.path || "")}</code>`}</div></div>
@@ -81,9 +105,25 @@ function openGetWeights(r, missing) {
         <button type="button" class="btn small${w.present_on.length ? "" : " primary"}" data-getw="download" data-i="${i}">⬇ Download from Hugging Face</button>
         <button type="button" class="btn small ghost" data-getw="path" data-i="${i}" title="The files are there under another folder: set it in the Weights tab">Set folder…</button>
       </div></div>`).join("");
-  $("#getw-autostart").checked = true;
+
+  const showAuto = missing.length > 0 && !pf.native_in_docker;
+  $("#getw-autostart-wrap").hidden = !showAuto;
+  $("#getw-autostart").checked = showAuto;
+  $("#btn-getw-scan").hidden = !missing.length;
+  $("#btn-getw-anyway").hidden = Boolean(pf.native_in_docker || missing.length);
   $("#dlg-getweights").showModal();
 }
+
+$("#btn-getw-scan").addEventListener("click", () => {
+  $("#dlg-getweights").close();
+  $('.tab[data-tab="models"]').click();
+});
+
+$("#btn-getw-anyway").addEventListener("click", () => {
+  const r = getWeightsFor?.recipe;
+  $("#dlg-getweights").close();
+  if (r) startRecipe(r, true);
+});
 
 $("#getw-list").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-getw]");

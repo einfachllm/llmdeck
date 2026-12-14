@@ -29,6 +29,12 @@ services:
       # - /etc/timezone:/etc/timezone:ro
       # The script importer runs starter scripts with the host HOME so their preflight checks
       # (model dir, drafters under ~/models) see the real files. Read-only; nothing is written here.
+      # Run `docker compose` as your normal user (not `sudo`), otherwise ${HOME} becomes /root.
       - ${HOME}:${HOME}:ro
+      # Model weights folder: mounted read-write on top of the read-only $HOME mount so
+      # Weights -> Download / Copy work inside Docker. If your weights live outside ~/models
+      # (e.g. /data/models), add a mount with the SAME path on both sides (`- /data/models:/data/models`)
+      # and set DGXM_MODEL_DIR=/data/models in .env.
+      - ${HOME}/models:${HOME}/models
     # NVIDIA GPU readings: docker-compose.nvidia.yml. Tailscale mode: docker-compose.tailscale.yml.
     # Combine: docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d

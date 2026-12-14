@@ -524,14 +524,20 @@
     </form>
   </dialog>
 
-  <!-- Start found the weights missing: get them, then start -->
+  <!-- Start found missing weights or setup prerequisites: show checklist before starting -->
   <dialog id="dlg-getweights" class="dialog" aria-labelledby="getw-title">
     <form method="dialog">
-      <div class="dialog-head"><h3 id="getw-title">Get the weights</h3><button type="button" class="x" data-close>&times;</button></div>
+      <div class="dialog-head"><h3 id="getw-title">Before you start</h3><button type="button" class="x" data-close>&times;</button></div>
       <p class="hint" id="getw-hint"></p>
+      <div id="getw-checks" class="getw-checks"></div>
       <div id="getw-list" class="getw-list"></div>
-      <label class="transfer-once"><input type="checkbox" id="getw-autostart" checked> Start the model when the weights are there</label>
-      <div class="dialog-foot"><span class="actions-gap"></span><button type="button" class="btn ghost" data-close>Cancel</button></div>
+      <label class="transfer-once" id="getw-autostart-wrap"><input type="checkbox" id="getw-autostart" checked> Start the model when the weights are there</label>
+      <div class="dialog-foot">
+        <button type="button" class="btn ghost" id="btn-getw-scan" hidden>Search hosts for weights…</button>
+        <span class="actions-gap"></span>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="button" class="btn primary" id="btn-getw-anyway" hidden>Start anyway</button>
+      </div>
     </form>
   </dialog>
 

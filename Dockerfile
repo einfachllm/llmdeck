@@ -11,7 +11,8 @@ COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
 
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# huggingface_hub ships the `hf` CLI so "Download from Hugging Face" works inside Docker too.
+RUN pip install --no-cache-dir -r requirements.txt huggingface_hub
 COPY llmdeck ./llmdeck
 COPY examples ./examples
 COPY LICENSE NOTICE ./

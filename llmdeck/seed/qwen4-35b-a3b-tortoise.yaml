@@ -14,5 +14,8 @@ args: |-
 host_port: 8089
 health_path: /health
 est_memory_gb: 42
+requires:
+  - Native Linux install only (cannot run inside Docker)
+  - Install qwen4-engine binary in PATH
 tags: qwen4,tortoise,nvfp4,native
 color: teal
