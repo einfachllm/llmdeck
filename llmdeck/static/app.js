@@ -592,10 +592,7 @@ $("#topology").addEventListener("click", async (ev) => {
     if (!r) return;
     const act = ract.dataset.tact;
     if (act === "start") {
-      const res = await runAction(id, `/api/recipes/${id}/start`, null, await startBusyLabel(r));
-      if (res instanceof Error && /memory/i.test(res.message) && confirm(`${blurHostText(res.message)}\n\nStart anyway?`)) {
-        await runAction(id, `/api/recipes/${id}/start?force=true`, null, "Starting…");
-      }
+      await startRecipe(r);
     } else if (act === "stop") {
       await runAction(id, `/api/recipes/${id}/stop`, null, "Stopping…");
     } else if (act === "logs") {
@@ -772,10 +769,11 @@ async function loadRecipes() {
 /* ---------------- recipe list: filter, sort, group ---------------- */
 
 const VIEW_KEY = "dgxm.recipeView";
-const view = { search: "", tags: [], sort: "name", group: "", host: "", kind: "", status: "", layout: "cards", order: [], collapsed: {} };
+const view = { search: "", tags: [], sort: "name", group: "", host: "", kind: "", status: "", layout: "magazine", order: [], collapsed: {}, mag: 0 };
 try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || "{}")); } catch { /* storage unavailable */ }
 if (typeof view.group === "boolean") view.group = view.group ? "tag" : "";  // older saved views
-if (!["cards", "list"].includes(view.layout)) view.layout = "cards";  // older "rows"/"tiles" toggles
+if (!["magazine", "cards", "list"].includes(view.layout)) view.layout = "magazine";  // older "rows"/"tiles" toggles
+if (!view.mag) { view.mag = 1; if (view.layout === "cards") view.layout = "magazine"; }  // the magazine became the default once
 if (!Array.isArray(view.order)) view.order = [];
 const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* ignore */ } };
 
@@ -784,7 +782,7 @@ const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(vie
 const VIEW_OPTS_KEY = "dgxm.viewOpts";
 let viewOptsOpen = false;
 try { viewOptsOpen = localStorage.getItem(VIEW_OPTS_KEY) === "1"; } catch { /* storage unavailable */ }
-const viewOptsChanged = () => Boolean(view.group || (view.sort && view.sort !== "name") || view.layout === "list"
+const viewOptsChanged = () => Boolean(view.group || (view.sort && view.sort !== "name") || view.layout === "list" || view.layout === "cards"
   || view.host || view.engine || view.tags.length);
 
 /* Plain-language help: one "next step" tip at a time, each dismissible for good. */
@@ -1384,6 +1382,15 @@ function renderRecipes() {
   $("#pinned-list").innerHTML = pinned.length
     ? `<div class="grid">${pinned.map(cardHtml).join("")}</div>`
     : "";
+  // Magazine: the default page. Any search, filter or grouping shows the plain card grid instead.
+  if (view.layout === "magazine" && typeof magazineHtml === "function" && !view.search && !view.status && !view.host
+      && !view.kind && !view.engine && !view.tags.length && !view.group) {
+    servingSec.innerHTML = "";
+    if (pinnedSection) pinnedSection.classList.add("hidden");
+    $("#recipes").innerHTML = magazineHtml(list);
+    if (drawerId != null) renderDrawer();
+    return;
+  }
   // List view: one dense, sortable table with bulk selection instead of cards.
   if (view.layout === "list") {
     servingSec.innerHTML = "";
@@ -1406,7 +1413,8 @@ function renderRecipes() {
     <span class="hint">${view.sort === "manual" ? "drag cards to reorder" : "click a card for details · ⋯ for actions"}</span></div>` : "";
   $("#recipes").innerHTML = html + (lib.length
     ? libHead + (view.group ? groupedHtml(lib) : plainCardsHtml(lib))
-    : (list.length ? "" : `<div class="empty">No recipe matches the current filter.</div>`));
+    : (list.length ? "" : `<div class="empty">No recipe matches the current filter.</div>`))
+    + (typeof catalogHtml === "function" && !view.search && !view.status && view.layout === "cards" ? catalogHtml() : "");
   if (drawerId != null) renderDrawer();
 }
 
@@ -1702,10 +1710,7 @@ async function handleRecipeCardsClick(ev) {
     if (!r) return;
     const act = btn.dataset.act;
     if (act === "start") {
-      const res = await runAction(id, `/api/recipes/${id}/start`, null, await startBusyLabel(r));
-      if (res instanceof Error && /memory/i.test(res.message) && confirm(`${blurHostText(res.message)}\n\nStart anyway?`)) {
-        await runAction(id, `/api/recipes/${id}/start?force=true`, null, "Starting…");
-      }
+      await startRecipe(r);
     } else if (act === "stop") {
       const ok = await runAction(id, `/api/recipes/${id}/stop`, null, "Stopping…", { silent: true });
       if (ok === true) toast(`Stopped “${recipeTitle(r)}”`, "ok", {

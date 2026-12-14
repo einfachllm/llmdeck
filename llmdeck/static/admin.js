@@ -234,6 +234,8 @@ async function boot() {
   await loadStartTimes();
   try { state.schedules = await api("/api/schedules"); } catch { /* the strip then shows no next run */ }
   await loadRecipes();
+  loadCatalog();
+  loadWeightStates();
   // A fresh install has nothing to show on the Console yet: start where the first recipe is added.
   if (!state.recipes.length && state.tab === "console") $('.tab[data-tab="recipes"]').click();
   loadDashActivity();

@@ -47,22 +47,22 @@ def test_clear_events(tmp_path):
     assert db.list_events() == []
 
 
-def test_seed_examples_adds_the_qwen38_example(tmp_path):
+def test_seed_examples_adds_every_example_model(tmp_path):
     from llmdeck.main import seed_examples
 
     db = Database(tmp_path / "m.db")
     seed_examples(db)
-    recipes = db.list_recipes()
-    assert [r["name"] for r in recipes] == ["qwen3.8-mtp"]
-    assert recipes[0]["framework"] == "vllm"
-    assert recipes[0]["host_id"] == db.local_host_id()
-    # The example points at a registered weights entry, created without a path on a fresh install.
-    weights = db.list_weights()
-    assert [w["name"] for w in weights] == ["Qwen3.8-27B-NVFP4"]
-    assert recipes[0]["weights_id"] == weights[0]["id"]
+    recipes = {r["name"]: r for r in db.list_recipes()}
+    assert "qwen3.8-mtp" in recipes and "inkling-2-mini" in recipes and "hermes-agent-docker" not in recipes
+    mtp = recipes["qwen3.8-mtp"]
+    assert mtp["framework"] == "vllm" and mtp["host_id"] == db.local_host_id()
+    # The examples point at registered weights entries, created without a path on a fresh install.
+    weights = {w["name"]: w for w in db.list_weights()}
+    assert mtp["weights_id"] == weights["Qwen3.8-27B-NVFP4"]["id"]
+    assert all(not w["locations"] for w in weights.values())
     # Idempotent: a second call on a non-empty database adds nothing.
     seed_examples(db)
-    assert len(db.list_recipes()) == 1
+    assert len(db.list_recipes()) == len(recipes)
 
 
 def test_list_events_filters_by_source(tmp_path):

@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, auth, config
+from . import __version__, auth, catalog, config
 from .agent import create_agent_app
 from .db import Database
 from .docker import Docker
@@ -28,9 +28,9 @@ from .health import HealthMonitor
 from .manager import ActionError, Manager
 from .playground import run as run_playground
 from .processes import ProcessRunner
-from .recipefile import RecipeFileError, parse_recipe_file, recipe_from_file
 from .routes import auth as auth_routes
 from .routes import benchmarks as benchmark_routes
+from .routes import catalog as catalog_routes
 from .routes import hosts as host_routes
 from .routes import recipes as recipe_routes
 from .routes import schedules as schedule_routes
@@ -81,41 +81,9 @@ class UIStaticFiles(StaticFiles):
         response.headers.update(NO_CACHE)
         return response
 
-SEED_EXAMPLE = Path(__file__).resolve().parent.parent / "examples/recipes/qwen38-mtp.yaml"
-# A pip install ships no examples/ folder: the same file travels inside the package (package-data in
-# pyproject.toml). tests/test_packaging.py keeps the two copies byte-identical.
-SEED_FALLBACK = Path(__file__).resolve().parent / "seed" / "qwen38-mtp.yaml"
-
-
 def seed_examples(db: Database) -> None:
-    """On a fresh database, add the qwen3.8-mtp example recipe: from examples/recipes in a checkout,
-    from the packaged copy in llmdeck/seed in a pip install."""
-    if db.list_recipes():
-        return
-    try:
-        text = SEED_EXAMPLE.read_text()
-    except OSError:
-        try:
-            text = SEED_FALLBACK.read_text()
-        except OSError:
-            return
-    try:
-        data = parse_recipe_file(text)
-    except RecipeFileError:
-        return
-    if data is None:
-        return
-    raw = data.get("weights")
-    # `weights:` may name one entry or a list (model + drafter); register each, never str(list).
-    names = [str(n).strip() for n in (raw if isinstance(raw, (list, tuple)) else [raw]) if str(n or "").strip()]
-    existing = {str(w["name"]).lower() for w in db.list_weights()}
-    for name in names:
-        if name.lower() not in existing:
-            db.create_weight(name, "", {})
-            existing.add(name.lower())
-    recipe, _ = recipe_from_file(data, db.list_weights())
-    recipe["host_id"] = db.local_host_id()
-    db.create_recipe(recipe)
+    """On a fresh database, put every example model of the catalog into the library (see catalog.py)."""
+    catalog.seed(db)
 
 
 def _served_name(recipe: dict) -> str:
@@ -404,7 +372,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     )
 
     for module in (auth_routes, system_routes, host_routes, weight_routes,
-                   recipe_routes, benchmark_routes, schedule_routes, usage_routes):
+                   recipe_routes, benchmark_routes, schedule_routes, usage_routes, catalog_routes):
         module.register(app, ctx)
 
     # ---- UI ------------------------------------------------------------

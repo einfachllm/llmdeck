@@ -828,6 +828,10 @@ class Database:
             self._conn.commit()
             return wid
 
+    def set_weight_source(self, weight_id: int, source: str) -> None:
+        """Remember where an entry comes from (its Hugging Face repo id), e.g. after downloading it."""
+        self._execute("UPDATE weights SET source = ? WHERE id = ?", (source, weight_id))
+
     def update_weight(self, weight_id: int, name: str, source: str, locations: dict[int, str]) -> None:
         self._require_free_name(name, skip_id=weight_id)
         self._require_free_paths(locations, skip_id=weight_id)

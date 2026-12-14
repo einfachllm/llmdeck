@@ -29,7 +29,7 @@ llmdeck = "llmdeck.main:run"
 packages = ["llmdeck", "llmdeck.routes"]
 
 [tool.setuptools.package-data]
-# seed/*: the example a fresh install starts with, for pip installs without the repo's examples/ folder.
+# seed/*: the example recipes (catalog), for pip installs without the repo's examples/ folder.
 llmdeck = ["static/*", "seed/*"]
 
 [tool.setuptools.dynamic]

@@ -79,9 +79,30 @@ names, volumes and extra Docker flags - but **no secret values**: a bare `HF_TOK
 the `.env` of the machine that runs it. Use `weights:` instead of fixed paths, and the same file works on
 every machine that has the model.
 
+## The Recipes page
+
+The Recipes page reads like a magazine. At the top is a cover: the model that is running, with its
+address, live tok/s and Stop / Restart / Logs, or, when nothing runs, the smallest model that fits now
+("Start here"). Beside it a short list of sections jumps down the page:
+
+- **Same model, several engines**: recipes that serve the same model on one machine, side by side, each
+  with a memory bar and one word on its state (**Ready**, **⬇ Needs weights**, **Too big**, **Running**).
+- **More models**, **The big ones** (sorted by memory), **Examples** you have not added yet, and **Agents**.
+
+Searching, filtering or grouping switches to the plain card grid; **View options** also has the card
+and list layouts.
+
 ## Importable example recipes
 
-Ready-made recipes you paste into the manager instead of typing fields: click **＋ Add recipe**, paste a whole file from [`examples/recipes`](https://github.com/einfachllm/llmdeck/tree/main/examples/recipes), review the draft (name, port, paths) and create.
+**They are already in the app.** A fresh install starts with every example model in its library. The ones
+you don't have (yet) appear on the Recipes page as dashed **Example** cards, with **▶ Start** (adds the
+recipe and starts it) and **＋ Add**. Press
+**Start** on a model whose weights are not on that machine yet and LLMDeck offers to get them: download
+from Hugging Face (you enter the model id once; it is remembered), copy from another machine that has them,
+or point to the folder. With *Start the model when the weights are there* ticked, it starts by itself once
+the files have arrived.
+
+You can also paste them into the manager instead of typing fields: click **＋ Add recipe**, paste a whole file from [`examples/recipes`](https://github.com/einfachllm/llmdeck/tree/main/examples/recipes), review the draft (name, port, paths) and create.
 
 Two formats are accepted:
 
@@ -92,7 +113,7 @@ The current examples:
 
 | File | Engine | What it is |
 |---|---|---|
-| [`qwen38-mtp.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-mtp.yaml) | vLLM | Qwen3.8-27B-NVFP4 with the model's own MTP drafts - the small compact recipe, and the one a fresh install starts with. |
+| [`qwen38-mtp.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-mtp.yaml) | vLLM | Qwen3.8-27B-NVFP4 with the model's own MTP drafts - the small compact recipe. |
 | [`qwen38-dflash.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-dflash.yaml) | vLLM | Qwen3.8-27B-NVFP4 with the DFlash2 drafter: speculative decoding, model and drafter from one registered folder. |
 | [`qwen38-dflash-docker.sh`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-dflash-docker.sh) | vLLM | The same recipe as a **starter script**: a plain `docker run`, and the fields the manager reads out of it. |
 | [`qwen38-sglang.yaml`](https://github.com/einfachllm/llmdeck/blob/main/examples/recipes/qwen38-sglang.yaml) | SGLang | The same model and drafter on SGLang's official image, **same port** - **Switch to** swaps the engine. |
