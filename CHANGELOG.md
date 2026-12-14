@@ -37,6 +37,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **New dark theme:** graphite with a teal accent, replacing the warm dark palette. The light theme is
   unchanged.
 
+### Fixed
+- **Empty Console (and other tabs) after an update.** The browser could keep old scripts from before the
+  update and run them against the new page, which stopped the app at start-up. The UI's files are now
+  sent with `Cache-Control: no-cache`, so the browser checks for a newer copy on every load.
+
 ## [0.8.0] - 2026-12-11
 
 ### Added
