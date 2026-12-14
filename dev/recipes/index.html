@@ -1031,8 +1031,9 @@ docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </sp
 <span class="w">  </span>lmsysorg/sglang:spark<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>python3<span class="w"> </span>-m<span class="w"> </span>sglang.launch_server<span class="w"> </span>--model-path<span class="w"> </span>RecursiveSI/flint<span class="w"> </span>--port<span class="w"> </span><span class="m">30000</span>
 </code></pre></div>
-<p>The script is checked for risky lines first, then run with bash in a restricted mode in which only a
-fake <code>docker</code> (that records the command) and read-only text tools really run. Nothing is started.</p>
+<p>A single command like this one is read as it is. A longer script runs with bash in a restricted mode
+in which only a fake <code>docker</code> (that records the command) and read-only text tools really run; nothing
+checks it first, so paste only scripts you trust. Nothing is started.</p>
 </div>
 </div>
 </div>
