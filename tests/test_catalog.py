@@ -19,7 +19,8 @@ def test_catalog_lists_the_examples_and_adds_one(client):
 
 
 def test_two_examples_with_one_container_name_both_fit(client):
-    files = [e["file"] for e in catalog.entries() if e["name"].startswith("qwen38-flash-next")]
+    files = [e["file"] for e in catalog.entries()
+             if e["name"] in ("qwen38-flash-next-fp4", "qwen38-flash-next-tensorfold")]
     assert len(files) == 2
     made = [client.post(f"/api/catalog/{f}").json() for f in files]
     assert made[0]["container_name"] != made[1]["container_name"]

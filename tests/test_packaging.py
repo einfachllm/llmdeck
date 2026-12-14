@@ -18,7 +18,7 @@ from llmdeck.db import Database
 ROOT = Path(__file__).resolve().parent.parent
 PUBLISHED = ROOT / "examples" / "recipes"
 PACKAGED = ROOT / "llmdeck" / "seed"
-EXAMPLE_MODELS = 10  # the example .yaml files that are models (the agent stays in the catalog)
+EXAMPLE_MODELS = 11  # the example .yaml files that are models (the agent stays in the catalog)
 
 
 def test_the_packaged_catalog_is_the_published_examples():

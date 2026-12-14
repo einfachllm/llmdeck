@@ -31,6 +31,7 @@ folder.
 | [`qwen38-tensorfold.yaml`](qwen38-tensorfold.yaml) | TensorFold | The same model and drafter in TensorFold's CUDA image on a DGX Spark: 262k window, 2 streams, fp8 KV, DFlash2. |
 | [`qwen38-flash-next-fp4-b12x.yaml`](qwen38-flash-next-fp4-b12x.yaml) | vLLM | Qwen3.8-Flash-Next-FP4 on an NVIDIA DGX Spark (GB10, SM121): b12x image, tuned flags, caches, tool calling. |
 | [`qwen38-flash-next-tensorfold.yaml`](qwen38-flash-next-tensorfold.yaml) | TensorFold | The same Flash-Next weights on TensorFold's Zig engine in MiaAI-Lab's starter image: 262k window, 5 streams, fp8 KV, MTP drafts, image and video in. |
+| [`qwen38-flash-next-tortoise.yaml`](qwen38-flash-next-tortoise.yaml) | Custom (native) | Qwen3.8-Flash-Next-NVFP4 served natively by Tortoise (`tortoise`) on DGX Spark (GB10): MTP-3 + suffix drafting, fp8 dense/lm-head, 64k context, 4 slots. |
 | [`nemotron-3.5-super-vl.yaml`](nemotron-3.5-super-vl.yaml) | vLLM | Nemotron-3.5-Super-VL with a draft model for speculative decoding; model and drafter as two registered entries, each mounted with `{weights:Name}`. |
 | [`inkling-2-mini.yaml`](inkling-2-mini.yaml) | vLLM | Thinking Machines Inkling 2 Mini (26B MoE, multimodal) on a DGX Spark: vLLM nightly, DSpark speculative decoding, reasoning + tool parser, 262k window. |
 | [`qwen4-35b-a3b-sglang.yaml`](qwen4-35b-a3b-sglang.yaml) | SGLang | Qwen4-35B-A3B-NVFP4 with the DFlash2 drafter: fp8 indexer, flashinfer linear-attention backends, DFLASH speculative decoding, reasoning + tool parsers. |
