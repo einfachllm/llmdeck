@@ -128,19 +128,22 @@ function familyName(ids, fallback) {
 }
 
 // Recipes that load the same weights are one model, whatever engine or drafter they use.
+// The weights a recipe serves: the entry its model path names, else its primary (first) entry. Some
+// recipes list a drafter first, so the order alone is not enough.
+function servedWeight(r) {
+  const ids = magWeightIds(r);
+  const model = r.model || "";
+  const named = ids.map((id) => state.weights.find((x) => x.id === id)).filter((w) => w && model.includes(w.name))
+    .sort((x, y) => y.name.length - x.name.length)[0];
+  return named ? named.id : ids[0] ?? null;
+}
+
+// Recipes that serve the same weights are one model, whatever engine or drafter they use. A shared
+// drafter alone does not join two models.
 function modelFamilies(models) {
-  const parent = new Map(models.map((r) => [r.id, r.id]));
-  const find = (x) => (parent.get(x) === x ? x : find(parent.get(x)));
-  const byWeight = new Map();
-  for (const r of models) {
-    for (const w of magWeightIds(r)) {
-      if (byWeight.has(w)) parent.set(find(r.id), find(byWeight.get(w)));
-      else byWeight.set(w, r.id);
-    }
-  }
   const groups = new Map();
   for (const r of models) {
-    const k = find(r.id);
+    const k = servedWeight(r) ?? `recipe-${r.id}`;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(r);
   }
@@ -168,11 +171,7 @@ function magazineHtml(list) {
 
   const sections = [];
   for (const fam of multi) {
-    // Name it after the weights most of its recipes load (the model, not a drafter only some use).
-    const uses = new Map();
-    fam.flatMap(magWeightIds).forEach((w) => uses.set(w, (uses.get(w) || 0) + 1));
-    const main = [...uses].sort((a, b) => b[1] - a[1]).map(([w]) => w);
-    const name = familyName(main, servedName(fam[0]));
+    const name = familyName([servedWeight(fam[0])], servedName(fam[0]));
     const ports = new Set(fam.map((r) => `${r.host_id}:${r.host_port}`));
     sections.push({ title: esc(name), count: fam.length,
       head: `${esc(name)}<span class="mg-sub">${fam.length} setups${ports.size === 1 ? " · one port" : ""}</span>`,
@@ -212,7 +211,7 @@ $("#recipes").addEventListener("click", (ev) => {
 // "Clear filters, show the magazine" on the filtered card grid.
 $("#recipes").addEventListener("click", (ev) => {
   if (!ev.target.closest("[data-mag-reset]")) return;
-  Object.assign(view, { search: "", status: "", host: "", engine: "", tags: [], group: "" });
+  Object.assign(view, { search: "", status: "", host: "", engine: "", tags: [], group: "", kind: "" });
   $("#recipe-search").value = "";
   saveView();
   renderRecipes();

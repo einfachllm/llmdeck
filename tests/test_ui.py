@@ -333,3 +333,24 @@ def test_needs_weights_matches_hub_rule(app_js):
     ];
     console.log(JSON.stringify(out));"""
     assert run_node(script) == [True, True, False, False, False]
+
+
+@pytest.mark.skipif(NODE is None, reason="node not installed")
+def test_magazine_groups_by_served_weights_not_shared_drafter():
+    """Recipes join a model section by the weights they serve; a drafter listed first or shared does not."""
+    js = (STATIC / "magazine.js").read_text(encoding="utf-8")
+    start = js.index("const magWeightIds")
+    helpers = js[start:js.index("\n", start)] + "\n" + js[js.index("function servedWeight"):js.index("function magazineHtml")]
+    out = run_node("""
+const state = { weights: [{ id: 1, name: "A-27B" }, { id: 2, name: "B-35B" }, { id: 9, name: "Draft" }] };
+const estFootprint = (r) => r.gb;
+""" + helpers + """
+const models = [
+  { id: 1, gb: 50, model: "/A-27B", weights_ids: [9, 1] },   // drafter listed first
+  { id: 2, gb: 20, model: "/model", weights_ids: [1] },
+  { id: 3, gb: 40, model: "/B-35B", weights_ids: [9, 2] },   // other model, same drafter
+  { id: 4, gb: 10, model: "/x", weights_ids: [] },
+];
+console.log(JSON.stringify(modelFamilies(models).map((g) => g.map((r) => r.id))));
+""")
+    assert sorted(out) == sorted([[2, 1], [3], [4]])

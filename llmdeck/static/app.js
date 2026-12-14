@@ -1423,7 +1423,8 @@ function renderRecipes() {
   $("#recipes").innerHTML = html + (lib.length
     ? libHead + (view.group ? groupedHtml(lib) : plainCardsHtml(lib))
     : (list.length ? "" : `<div class="empty">No recipe matches the current filter.</div>`))
-    + (typeof catalogHtml === "function" && !view.search && !view.status && view.layout === "cards" ? catalogHtml() : "");
+    + (typeof catalogHtml === "function" && !view.search && !view.status
+      && (view.layout === "cards" || (view.layout === "magazine" && view.kind === "agent")) ? catalogHtml() : "");
   if (drawerId != null) renderDrawer();
 }
 
@@ -1613,7 +1614,8 @@ $("#saved-views").addEventListener("click", (ev) => {
   if (!b) return;
   const v = savedViews[Number(b.dataset.sv)];
   if (!v) return;
-  Object.assign(view, JSON.parse(JSON.stringify(v.view)));
+  const mag = view.mag;  // a view saved by an older version must not undo the one-time migration
+  Object.assign(view, JSON.parse(JSON.stringify(v.view)), { mag });
   state.bulk.clear();
   saveView();
   $("#recipe-search").value = view.search;
