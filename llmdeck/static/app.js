@@ -1567,14 +1567,6 @@ $("#status-filter").addEventListener("click", (ev) => {
   saveView();
   renderRecipes();
 });
-$("#recipes").addEventListener("click", (ev) => {
-  if (!ev.target.closest("[data-mag-reset]")) return;
-  Object.assign(view, { search: "", status: "", host: "", engine: "", tags: [], group: "" });
-  const box = $("#recipe-search");
-  if (box) box.value = "";
-  saveView();
-  renderRecipes();
-});
 $("#layout-seg").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-layout]");
   if (!b) return;

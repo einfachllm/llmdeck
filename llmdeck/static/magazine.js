@@ -204,3 +204,12 @@ $("#recipes").addEventListener("click", (ev) => {
   const target = go.dataset.mgGo === "cover" ? $(".mg-cover") : $(`#mg-sec-${go.dataset.mgGo}`);
   target?.scrollIntoView({ behavior: "smooth", block: "start" });
 });
+
+// "Clear filters, show the magazine" on the filtered card grid.
+$("#recipes").addEventListener("click", (ev) => {
+  if (!ev.target.closest("[data-mag-reset]")) return;
+  Object.assign(view, { search: "", status: "", host: "", engine: "", tags: [], group: "" });
+  $("#recipe-search").value = "";
+  saveView();
+  renderRecipes();
+});
