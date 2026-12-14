@@ -18,6 +18,9 @@ Options:
                              up by hand first (e.g. run prompts in Live, pick two benchmarks to compare)
     --editor-recipe NAME     the recipe shown in the editor shot (default: the first running one)
     --chromium PATH          use this Chromium/Chrome binary instead of Playwright's own
+    --warmup SECONDS         keep the Console open this long first, so its 5-minute speed charts fill
+                             (e.g. 300 while requests run)
+    --no-blur                show host names and addresses as they are
 
 The pictures are 1600 px wide at 2x (3200 px), light theme, like the earlier ones.
 """
@@ -76,12 +79,51 @@ def shoot_recipe_editor(page: Page, path: Path, args) -> None:
     close_dialogs(page)
 
 
+LIVE_PROMPT = "Explain speculative decoding to a new teammate in five short paragraphs."
+
+
+def shoot_live(page: Page, path: Path, args) -> None:
+    """The Live tab during a run: 8 agents streaming from the first serving model (if there is one)."""
+    open_tab(page, "live")
+    if not args.pause and page.is_enabled("#btn-live-run"):
+        page.fill("#live-prompts", LIVE_PROMPT)
+        page.fill("#live-agents", "8")
+        page.fill("#live-maxtokens", "512")
+        page.click("#btn-live-run")
+        page.wait_for_timeout(5000)  # mid-run: cards streaming, speed chart filled
+    ready(page, args, "a run in the Live tab")
+    page.screenshot(path=str(path))
+    if page.is_visible("#btn-live-stop") and page.is_enabled("#btn-live-stop"):
+        page.click("#btn-live-stop")
+
+
+def shoot_benchmarks(page: Page, path: Path, args) -> None:
+    """Saved results, the comparison of the two latest runs of one recipe (older one = A) and its history."""
+    open_tab(page, "benchmarks")
+    if not args.pause:
+        pair = page.evaluate("""() => {
+            const byRecipe = {};
+            for (const b of bench.runs) (byRecipe[b.recipe_id] ||= []).push(b);
+            const runs = Object.values(byRecipe).find((r) => r.length >= 2);
+            return runs ? [runs[1].id, runs[0].id, runs[0].recipe_id] : null;
+        }""")
+        if pair:
+            for run_id in pair[:2]:
+                page.check(f'[data-pick="{run_id}"]')
+            page.click("#btn-bench-compare")
+            page.select_option("#hist-recipe", str(pair[2]))
+            page.wait_for_timeout(1500)
+            page.evaluate("window.scrollTo(0, 0)")
+    ready(page, args, "the Benchmarks tab")
+    page.screenshot(path=str(path), full_page=True)
+
+
 SHOTS = {
     "console": shoot_tab("console"),
     "recipes": shoot_tab("recipes"),
     "usage": shoot_tab("usage"),
-    "live-playground": shoot_tab("live"),
-    "benchmarks": shoot_tab("benchmarks"),
+    "live-playground": shoot_live,
+    "benchmarks": shoot_benchmarks,
     "schedules": shoot_tab("schedules"),
     "hosts": shoot_tab("hosts"),
     "weights": shoot_tab("models"),
@@ -123,6 +165,8 @@ def main() -> None:
     ap.add_argument("--pause", action="store_true")
     ap.add_argument("--editor-recipe", default="")
     ap.add_argument("--chromium", default="")
+    ap.add_argument("--warmup", type=int, default=0)
+    ap.add_argument("--no-blur", action="store_true")
     args = ap.parse_args()
 
     names = [n.strip() for n in args.only.split(",") if n.strip()] or list(SHOTS)
@@ -134,12 +178,17 @@ def main() -> None:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=not args.pause, executable_path=args.chromium or None)
         ctx = browser.new_context(viewport=VIEWPORT, device_scale_factor=2)
-        # Light theme and blurred host names before the first paint.
-        ctx.add_init_script("try { localStorage.setItem('llm.theme', 'light'); localStorage.setItem('llm.blur', '1'); } catch {}")
+        # Light theme and (unless --no-blur) blurred host names before the first paint.
+        blur = "0" if args.no_blur else "1"
+        ctx.add_init_script(f"try {{ localStorage.setItem('llm.theme', 'light'); localStorage.setItem('llm.blur', '{blur}'); }} catch {{}}")
         page = ctx.new_page()
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         log_in(page, args)
+        if args.warmup:
+            print(f"Warming up the Console charts for {args.warmup} s...")
+            open_tab(page, "console")
+            page.wait_for_timeout(args.warmup * 1000)
         for name in names:
             path = OUT / f"{name}-light.png"
             print(f"{name:16} -> {path.relative_to(ROOT)}")
