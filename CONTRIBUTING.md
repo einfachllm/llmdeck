@@ -94,7 +94,10 @@ as described in section 5 of the license.
 ## Releases (maintainers)
 
 1. Move the `## [Unreleased]` entries in `CHANGELOG.md` to a new `## [X.Y.Z] - YYYY-MM-DD` section.
-2. Set `__version__ = "X.Y.Z"` in `llmdeck/__init__.py`; merge this into `main`.
+2. Set `__version__ = "X.Y.Z"` in `llmdeck/__init__.py`. If the UI changed, retake the README and
+   docs screenshots on a real setup: `python tools/docs_screenshots.py --url http://<hub>:8090
+   --password '<password>'` (see the script for options), and the README tour GIF with
+   `python tools/docs_animation.py` (same options, needs ffmpeg). Merge this into `main`.
 3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. After tagging: run the *Docker latest* workflow on `main` by hand (*Actions → Docker latest →
    Run workflow*) so `:latest` — and with it Compose users (`docker compose pull`) — get the release.

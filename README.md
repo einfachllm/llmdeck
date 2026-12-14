@@ -11,7 +11,7 @@ that Linux box under the desk. Save each working setup once as a **recipe** for 
 MLX or any other engine. Then start, stop or **switch** models with one click, from any browser on your
 network, including your phone.
 
-![Recipes dashboard: host memory and the model library](docs/screenshots/recipes-light.png)
+![A 30-second tour: Console, 8 agents in Live, comparing two benchmarks, Usage and the recipes](docs/screenshots/tour.gif)
 
 ## Try it in 30 seconds
 
@@ -66,6 +66,10 @@ All built-in engines serve an OpenAI-compatible API, so your apps don't care whi
 
 ## See it
 
+| Console: live speed, memory and the latest requests | Usage: tokens, speed and cost by model and client |
+|---|---|
+| ![Console](docs/screenshots/console-light.png) | ![Usage](docs/screenshots/usage-light.png) |
+
 | Live playground: 4-col grid, Responses API & chaining | Saved benchmarks, comparison & recipe history |
 |---|---|
 | ![Live playground](docs/screenshots/live-playground-light.png) | ![Benchmarks and recipe history](docs/screenshots/benchmarks-light.png) |
@@ -81,9 +85,9 @@ All built-in engines serve an OpenAI-compatible API, so your apps don't care whi
 |---|---|
 | ![Add a recipe](docs/screenshots/add-recipe-light.png) | ![Recipe editor](docs/screenshots/recipe-editor-light.png) |
 
-| Schedules & timeline | |
+| Recipes: host memory and the model library | Schedules & timeline |
 |---|---|
-| ![Schedules](docs/screenshots/schedules-light.png) | |
+| ![Recipes](docs/screenshots/recipes-light.png) | ![Schedules](docs/screenshots/schedules-light.png) |
 
 The **🙈 Blur** toggle hides host names and IPs, which is handy for screen shares.
 </details>

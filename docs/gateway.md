@@ -39,6 +39,10 @@ the engine reports in its `usage` object, the time to the first byte of the answ
 The prompt and the answer are never stored. Rows are deleted after `DGXM_RETENTION_DAYS` (90 by default).
 The **Usage** and **Console** tabs show them.
 
+![Console: live decode and prefill speed, memory per machine and the latest /v1 requests](screenshots/console-light.png)
+
+![Usage: requests, tokens and time to first token by model and client](screenshots/usage-light.png)
+
 **Name your app** with an `X-Client` header so it gets its own row in the Usage tab:
 
 ```bash
