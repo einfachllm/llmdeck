@@ -75,12 +75,14 @@ def summarize(done: dict) -> tuple[dict, list[dict]]:
     tps = [r["tps"] for r in ok if r.get("tps") is not None]
     tokens = sum(r.get("tokens") or 0 for r in ok)
     elapsed = done.get("elapsed") or 0
+    total_tps = done.get("total_tps")
     summary = {
         "agents": len(rows),
         "errors": len(rows) - len(ok),
         "tokens": tokens,
         "elapsed": elapsed,
-        "throughput_tps": round(tokens / elapsed, 1) if elapsed else None,
+        # Use Playground's decode-window total_tps so Live and Benchmarks report the exact same throughput.
+        "throughput_tps": total_tps if total_tps is not None else (round(tokens / elapsed, 1) if elapsed else None),
         "avg_tps": round(statistics.fmean(tps), 1) if tps else None,
         "min_tps": round(min(tps), 1) if tps else None,
         "ttft_avg": round(statistics.fmean(ttfts), 3) if ttfts else None,

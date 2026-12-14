@@ -202,6 +202,9 @@ def test_percentile_and_summary():
     s, rows = bench.summarize(done)
     assert (s["agents"], s["errors"], s["tokens"], s["throughput_tps"]) == (3, 1, 200, 100.0)
     assert s["avg_tps"] == 45.0 and s["ttft_avg"] == 0.3 and len(rows) == 3
+    # When Playground supplies decode-window total_tps, Benchmarks reports the exact same figure.
+    s2, _ = bench.summarize({**done, "total_tps": 115.4})
+    assert s2["throughput_tps"] == 115.4
 
 
 def test_members_may_benchmark_but_not_restore(client):
