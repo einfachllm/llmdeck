@@ -7,6 +7,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Fixed
+- **Recipes: an old saved filter no longer hides the magazine page.** Filters saved by older versions are cleared once, and while a filter is on the page says so, with a button that clears it.
 - **Gateway: a model no longer stays "busy" for good after a client disconnects mid-answer.** If closing
   the engine connection failed, the request was never counted as finished: the model was never
   idle-unloaded, every autoload switch on its machine was refused with `model_busy`, and the request was

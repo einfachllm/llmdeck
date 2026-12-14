@@ -1454,3 +1454,5 @@ td.num { text-align: right; }
   .mg-num { grid-row: auto; font-size: 28px; margin-bottom: 4px; }
   .mg-strip .mg-hint { margin-left: 0; }
 }
+.mag-off { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 14px;
+  border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--panel); font-size: 13px; }
