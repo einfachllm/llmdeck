@@ -74,6 +74,7 @@
           <label class="wide">Prompt <textarea id="edit" rows="3"></textarea></label>
         </div>
         <div class="ends"></div>
+        <p id="agents" class="foot" role="status" hidden><span></span><button type="button" id="install" class="main">Install</button></p>
         <div class="grid">
           <label>Temperature <input name="temperature" type="number" min="0" step="0.1" placeholder="server default" /></label>
           <label>Max tokens <input name="maxTokens" type="number" min="1" step="1" placeholder="server default" /></label>
@@ -135,6 +136,10 @@
       <fieldset>
         <legend></legend>
         <label class="wide">Recipe <select name="recipe"><option value="">None</option></select></label>
+        <label class="wide" title="Works in a sandbox on the machine of LLMDeck, with the recipe as its model. For a second and third agent the recipe can stay empty: they then use the first model"
+          >Coding agent
+          <select name="agent"><option value="">None, the model alone</option></select></label
+        >
         <label>Name on screen <input name="label" placeholder="name of the recipe" /></label>
         <label>Note on screen <input name="note" placeholder="engine" /></label>
         <label>Recipe by <input name="credit" placeholder="@name on X, optional" spellcheck="false" /></label>

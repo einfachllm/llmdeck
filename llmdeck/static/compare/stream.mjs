@@ -31,6 +31,19 @@ export async function listRecipes() {
   return (await response.json()).filter(({ kind }) => kind !== "agent");
 }
 
+/** Whether coding agents can run, and which there are. */
+export async function agentsState() {
+  const response = await fetch("/api/compare/agents");
+  if (!response.ok) throw await failure(response);
+  return response.json();
+}
+
+/** Starts to install them; agentsState() tells how it goes. */
+export async function installAgents() {
+  const response = await post("/api/compare/agents/install", {});
+  if (!response.ok) throw await failure(response);
+}
+
 /** Resolves once the recipe is ready to answer; LLMDeck stops what else runs on its
  * host for that. */
 export async function load(recipe, signal) {

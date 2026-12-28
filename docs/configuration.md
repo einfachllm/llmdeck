@@ -27,6 +27,7 @@ hub mode otherwise).
 | `DGXM_GATEWAY_AUTOLOAD` | off | `1` = a request for a model that is not running switches to it and waits. |
 | `DGXM_GATEWAY_LOAD_TIMEOUT` | `600` | Seconds a request waits for a model it started. |
 | `DGXM_GATEWAY_IDLE_TIMEOUT` | `0` | Seconds of inactivity before an auto-loaded model is stopped (`0` = never). Models started manually or by schedules are not stopped. |
+| `DGXM_AGENT_TIMEOUT` | `1800` | Seconds a [coding agent](compare.md#coding-agents) on the Compare page may work on a task before it is stopped. |
 
 ## Modes: hub and agent
 

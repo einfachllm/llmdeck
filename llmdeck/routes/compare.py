@@ -8,14 +8,15 @@ import json
 import time
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 
-from ..schemas import ComparisonIn
+from ..gateway import NEVER_BUFFER
+from ..schemas import AgentRunIn, ComparisonIn
 from .deps import AppContext
 
 
 def register(app: FastAPI, ctx: AppContext) -> None:
-    db, gateway = ctx.db, ctx.gateway
+    db, gateway, agents = ctx.db, ctx.gateway, ctx.coding_agents
 
     @app.post("/api/compare/{recipe_id}/load")
     async def load(recipe_id: int, request: Request):
@@ -52,6 +53,33 @@ def register(app: FastAPI, ctx: AppContext) -> None:
         if version:
             response.headers["X-Recipe-Version"] = str(version["version"])
         return response
+
+    @app.get("/api/compare/agents")
+    async def agents_state():
+        return await agents.state()
+
+    @app.post("/api/compare/agents/install", status_code=202)
+    async def install_agents():
+        """Build the image the agents run in, on the hub (admin). Progress: GET /api/compare/agents."""
+        agents.install()
+        return {"installing": True}
+
+    @app.post("/api/compare/{recipe_id}/agent")
+    async def run_agent(recipe_id: int, body: AgentRunIn):
+        """A coding agent does the task in a sandbox on the hub, with this recipe as its model. Streams what
+        happens as one JSON object per line; closing the connection stops the agent."""
+        recipe, endpoint, served = await ctx.ready_model_target(recipe_id)
+        state = await agents.state()
+        if not state["docker"]:
+            raise HTTPException(409, "Coding agents run in Docker, which does not answer on the machine of the hub")
+        if not state["installed"]:
+            raise HTTPException(409, "The coding agents are not installed yet. An admin can do that in the settings")
+        if agents.full:
+            raise HTTPException(429, "Too many coding agents are running already")
+        version = db.get_running_version(recipe_id) or db.latest_version(recipe_id)
+        headers = {**NEVER_BUFFER, **({"X-Recipe-Version": str(version["version"])} if version else {})}
+        return StreamingResponse(agents.run(recipe, endpoint, served or recipe.get("model") or recipe["name"], body.agent,
+                                            body.prompt, body.options), media_type="application/x-ndjson", headers=headers)
 
     @app.get("/api/comparisons")
     async def list_comparisons(limit: int = 100):

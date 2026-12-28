@@ -66,6 +66,8 @@ docker compose up -d
 
 - **🏁 Compare models on a real task.** Up to three recipes build the same small app, side by side and live.
   LLMDeck loads them one after another, tests what they built, keeps the results and can record a video.
+- **🧰 Compare coding agents on your own model.** Claude Code, OpenCode, Kilo Code, Pi and oh-my-pi do the same
+  task with the same recipe, each locked into a container without network or access to your files.
 
 ## Works with your engines
 

@@ -63,7 +63,7 @@ silicon, or any Linux box – from any browser on your network.
 
 -   **[Compare models](compare.md)**
 
-    Up to three recipes on the same task, side by side, with tests and a video.
+    Up to three recipes on the same task, side by side, with tests and a video. Also for coding agents.
 
 -   **[Weights](weights.md)**
 
