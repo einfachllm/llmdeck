@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Live and Benchmarks: tok/s of long answers.** Past 20,000 characters the clock stopped while the token
+  count went on, so a long answer such as a whole web page showed several times its real speed. Benchmarks
+  saved from such answers are too high; run them again before comparing.
+
 ## [0.9.2] - 2026-12-14
 
 ### Added

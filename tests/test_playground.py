@@ -659,3 +659,19 @@ def test_summary_prefill_tps_is_aggregate_across_concurrent_agents():
     summary = playground._summary(rows, 100.0, states)
     assert summary["prompt_tokens"] == 800
     assert summary["prefill_tps"] == 1600.0  # 800 / 0.5s aggregate, not 200.0 per-agent average
+
+
+def test_tps_of_an_answer_longer_than_the_kept_text():
+    """Only the kept text is capped: the clock has to run to the last token, or tok/s is several times too high."""
+    s = playground.RunState(0, "p")
+    s.started = 100.0
+    piece = "x" * (playground.MAX_OUTPUT_CHARS // 10)
+    for i in range(41):  # four times the cap, evenly spread over 40 s
+        s.add(piece, 101.0 + i)
+    s.sample(141.0)
+    assert s.tps < s.tokens / 39  # the live number, too
+    s.usage_tokens = 4000
+    s.finish(141.5)
+    assert s.tps == 100.0
+    assert len(s.snapshot()["output"]) == playground.MAX_OUTPUT_CHARS
+    assert playground._summary([s.snapshot()], 100.0, [s])["total_tps"] == 100.0
