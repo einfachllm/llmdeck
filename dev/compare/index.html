@@ -508,6 +508,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#coding-agents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coding agents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-numbers-mean" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -797,6 +808,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#coding-agents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coding agents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-numbers-mean" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -925,6 +947,32 @@ JavaScript. Leave enough <strong>Max tokens</strong> for it: about 8,000, or 12,
 <p>A page a model writes runs in a sandbox without network access and cannot reach the dashboard. The tests
 run inside that page, so they find mistakes, but a page made to cheat could fool them. If its code never
 ends, Chrome and Edge keep the dashboard responsive; other browsers may stall until you close the tab.</p>
+<h2 id="coding-agents">Coding agents<a class="headerlink" href="#coding-agents" title="Permanent link">&para;</a></h2>
+<p>Instead of a model alone, a coding agent can do the task: <strong>Claude Code</strong>, <strong>OpenCode</strong>, <strong>Kilo Code</strong>, <strong>Pi</strong>
+or <strong>oh-my-pi</strong>. Pick one under <strong>Coding agent</strong> in Settings. For a second and third agent the recipe can stay
+empty: they then use the first model, so that only the agents differ. An agent and a model alone can be
+compared too.</p>
+<p>An admin installs them once, with the <strong>Install</strong> button that appears there. It builds a Docker image on the
+machine of the hub (about 1.2 GB to download, 5 GB on disk) with fixed versions of the agents, which are kept
+with every result. The agents need no account; none of your own plugins, rules or logins are used.</p>
+<p><strong>What an agent can reach.</strong> Agents run commands without asking, so each run gets a container of its own, which
+is deleted afterwards. It has no network, no folder of the host, no Docker socket and none of the hub's
+environment, runs as an unprivileged user on a read-only image, and is limited to 4 GB of memory, 4 CPUs and 30
+minutes (<a href="../configuration/"><code>DGXM_AGENT_TIMEOUT</code></a>). LLMDeck hands its requests to the engine of the chosen
+recipe and to nothing else. So an agent cannot install packages or look anything up. A container shares the
+kernel with its machine: like every container it is no protection against a hole in the kernel itself.</p>
+<p><strong>The model has to be able to call tools</strong>, and the engine has to be started for it: vLLM needs
+<code>--enable-auto-tool-choice</code> and the <code>--tool-call-parser</code> of the model, older versions of llama.cpp need <code>--jinja</code>. Agents also need
+room: their instructions alone take from about 1,500 tokens (Pi) to about 20,000 (Claude Code), so a context of
+64k or more is a good choice. The agents are told how much fits.</p>
+<p><strong>Claude Code</strong> speaks another API than the engines, so LLMDeck translates. Anthropic does not support Claude Code
+with other models than Claude; it works with the version LLMDeck installs.</p>
+<p>With <strong>Show: Live page</strong> the agent is asked to save one <code>index.html</code>, which you see growing and which is tested
+at the end. All agents get the same prompt, temperature, <strong>Max tokens</strong> (for each call) and reasoning. The big
+number is the <strong>total time</strong>, from the agent's first request to the last thing that came of it; how long its
+program takes to start is not part of it. <strong>tokens</strong> adds up all its calls, <strong>model calls</strong> counts them. In the
+timeline an agent is also waiting while it runs a command. The tasks <em>Checked with tests</em> are not checked for
+agents.</p>
 <h2 id="what-the-numbers-mean">What the numbers mean<a class="headerlink" href="#what-the-numbers-mean" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -983,6 +1031,18 @@ machine, open it through an SSH tunnel and use <code>http://localhost:8090</code
 <tr>
 <td><code>POST /api/compare/{recipe_id}/chat</code></td>
 <td>a chat completion of exactly this recipe</td>
+</tr>
+<tr>
+<td><code>POST /api/compare/{recipe_id}/agent</code></td>
+<td>a coding agent does a task with this recipe; streams JSON lines</td>
+</tr>
+<tr>
+<td><code>GET /api/compare/agents</code></td>
+<td>the coding agents, and whether they are installed</td>
+</tr>
+<tr>
+<td><code>POST /api/compare/agents/install</code></td>
+<td>install them (admin)</td>
 </tr>
 <tr>
 <td><code>GET /api/comparisons</code> / <code>POST /api/comparisons</code></td>
