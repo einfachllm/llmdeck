@@ -6,7 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Compare: up to three recipes on the same task.** A new page shows the models side by side while they
+  write, tests what came out (small apps, JavaScript functions, any web page) and keeps the results with the
+  recipe versions that ran. LLMDeck loads the models one after another; loading and a warm-up request are in
+  none of the figures. A run can be recorded as a video.
+  See [Compare models](docs/compare.md).
+
 ### Fixed
+- The fonts were missing from a `pip install` of the package.
 - **Live and Benchmarks: tok/s of long answers.** Past 20,000 characters the clock stopped while the token
   count went on, so a long answer such as a whole web page showed several times its real speed. Benchmarks
   saved from such answers are too high; run them again before comparing.

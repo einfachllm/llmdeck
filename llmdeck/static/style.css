@@ -1151,6 +1151,7 @@ span.hf { cursor: default; padding: 0 7px; }
 .brand .logo-text b { font-size: 15px; font-family: "Space Grotesk", "Inter", sans-serif; letter-spacing: .01em; }
 .tabs { flex-direction: row; gap: 0; flex: 1; justify-content: center; }
 .tab {
+  text-decoration: none;
   width: auto; text-align: center; padding: 8px 16px; border-radius: 0;
   font-size: 13px; font-weight: 600; letter-spacing: .02em;
   border-bottom: 2px solid transparent; margin-bottom: -11px; padding-bottom: 19px;

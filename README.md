@@ -64,6 +64,9 @@ docker compose up -d
   multi-turn chaining, reasoning effort), save benchmark runs tied to **numbered recipe versions**, and
   compare changes side by side with diffs and one-click restore.
 
+- **🏁 Compare models on a real task.** Up to three recipes build the same small app, side by side and live.
+  LLMDeck loads them one after another, tests what they built, keeps the results and can record a video.
+
 ## Works with your engines
 
 | Engine | Runs as | Good for |
@@ -140,6 +143,7 @@ and [SECURITY.md](SECURITY.md).
 [Live playground](https://einfachllm.github.io/llmdeck/stable/live/) ·
 [OpenAI gateway](https://einfachllm.github.io/llmdeck/stable/gateway/) ·
 [Benchmarks & history](https://einfachllm.github.io/llmdeck/stable/benchmarks/) ·
+[Compare models](https://einfachllm.github.io/llmdeck/stable/compare/) ·
 [Weights](https://einfachllm.github.io/llmdeck/stable/weights/) ·
 [Several machines](https://einfachllm.github.io/llmdeck/stable/several-machines/) ·
 [Schedules](https://einfachllm.github.io/llmdeck/stable/schedules/) ·

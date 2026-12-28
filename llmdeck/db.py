@@ -175,6 +175,18 @@ CREATE TABLE IF NOT EXISTS benchmarks (
 );
 CREATE INDEX IF NOT EXISTS benchmarks_recipe ON benchmarks (recipe_id, id);
 
+-- Finished comparisons (Compare page): the task, the settings and what came of it for each model.
+-- The models' answers are not kept.
+CREATE TABLE IF NOT EXISTS comparisons (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    task        TEXT NOT NULL DEFAULT '',
+    prompt      TEXT NOT NULL DEFAULT '',
+    settings    TEXT NOT NULL DEFAULT '{}',
+    entries     TEXT NOT NULL DEFAULT '[]',
+    created_by  TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL
+);
+
 -- Background jobs (pull / download / copy / restart) as JSON, so a hub restart can pick up
 -- unfinished ones: the agents keep their transfers running, the hub follows them again.
 CREATE TABLE IF NOT EXISTS jobs (
@@ -593,6 +605,29 @@ class Database:
 
     def delete_benchmark(self, benchmark_id: int) -> None:
         self._execute("DELETE FROM benchmarks WHERE id = ?", (benchmark_id,))
+
+    # ---- comparisons ---------------------------------------------------
+
+    @staticmethod
+    def _comparison_out(row: dict) -> dict:
+        return {**row, "settings": json.loads(row["settings"]), "entries": json.loads(row["entries"])}
+
+    def add_comparison(self, task: str, prompt: str, settings: dict, entries: list, by: str = "") -> int:
+        return self._execute(
+            "INSERT INTO comparisons (task, prompt, settings, entries, created_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (task, prompt, json.dumps(settings), json.dumps(entries), by[:80], now_iso()))
+
+    def list_comparisons(self, limit: int = 100) -> list[dict]:
+        rows = self._query("SELECT * FROM comparisons ORDER BY id DESC LIMIT ?", (limit,))
+        return [self._comparison_out(r) for r in rows]
+
+    def get_comparison(self, comparison_id: int) -> Optional[dict]:
+        rows = self._query("SELECT * FROM comparisons WHERE id = ?", (comparison_id,))
+        return self._comparison_out(rows[0]) if rows else None
+
+    def delete_comparison(self, comparison_id: int) -> None:
+        self._execute("DELETE FROM comparisons WHERE id = ?", (comparison_id,))
 
     def delete_recipe(self, recipe_id: int) -> None:
         self._execute("DELETE FROM recipe_versions WHERE recipe_id = ?", (recipe_id,))

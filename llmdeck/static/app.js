@@ -84,7 +84,7 @@ function setNav(open) {
 }
 function closeNav() { setNav(false); }
 
-$$(".tab").forEach((btn) => btn.addEventListener("click", () => {
+$$("button.tab").forEach((btn) => btn.addEventListener("click", () => {
   state.tab = btn.dataset.tab;
   $$(".tab").forEach((b) => b.classList.toggle("active", b === btn));
   $$(".panel").forEach((p) => p.classList.toggle("hidden", p.id !== `tab-${state.tab}`));

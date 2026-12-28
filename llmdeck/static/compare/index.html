@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Compare · LLMDeck</title>
+    <link rel="icon" href="/static/icon-192.png" />
+    <link rel="stylesheet" href="/static/fonts.css" />
+    <link rel="stylesheet" href="/static/compare/style.css" />
+    <script type="module" src="/static/compare/app.mjs"></script>
+  </head>
+  <body>
+    <p id="headline" hidden></p>
+    <form id="bar">
+      <a id="brand" href="/" title="Back to the dashboard"><span aria-hidden="true">← </span>LLMDeck</a>
+      <select id="pick" aria-label="Task" hidden></select>
+      <textarea id="prompt" rows="1" aria-label="Prompt" placeholder="Write a prompt…"></textarea>
+      <nav id="parts" aria-label="Parts" hidden><button type="button" value="setup">Setup</button><button type="button" value="build">Build</button><button type="button" value="results">Results</button></nav>
+      <span id="soon" role="status" hidden></span>
+      <span class="tools">
+        <button type="button" id="copy" hidden>Copy results</button>
+        <button type="button" id="history">Past results</button>
+        <button type="button" id="record" title="Everything in one full-screen frame. Esc to leave.">Record view</button>
+        <button type="button" id="open">Settings</button>
+      </span>
+      <span id="pace" hidden></span>
+      <button type="button" id="rec" aria-label="Record a video" aria-pressed="false" title="Record a run: starts it, and saves the video when it is done"></button>
+      <button id="run" class="main">Run</button>
+    </form>
+    <section id="setup" aria-label="Setup" hidden></section>
+    <section id="results" aria-label="Results" hidden></section>
+    <div id="turn" role="status" hidden><p></p></div>
+    <main id="stage"></main>
+    <section id="timeline" aria-label="Timeline" hidden></section>
+    <p id="terms"></p>
+
+    <template id="lane">
+      <section class="lane">
+        <div class="head">
+          <div class="who">
+            <p class="note"><span class="where"></span><span class="recipe"></span></p>
+            <h2 class="name"></h2>
+          </div>
+          <p class="speed"><span class="num"></span><span class="unit"><span class="per">tok/s</span><small></small></span></p>
+          <span class="state" hidden></span>
+        </div>
+        <dl class="facts"></dl>
+        <div class="body">
+          <div class="page" hidden></div>
+          <div class="text" tabindex="0" role="region"></div>
+          <figure class="chart">
+            <div class="bars" role="img"></div>
+            <figcaption></figcaption>
+          </figure>
+          <div class="windows" hidden></div>
+        </div>
+      </section>
+    </template>
+
+    <template id="window">
+      <section class="window">
+        <p class="top"><span class="title"></span><b class="rate"></b><span class="state"></span><button type="button" class="zoom"></button></p>
+        <div class="page" hidden></div>
+        <div class="text" tabindex="0" role="region"></div>
+      </section>
+    </template>
+
+    <dialog id="settings" aria-label="Settings">
+      <form method="dialog">
+        <div class="ask">
+          <label>Task <select id="task"><option value="">Your own prompt</option><optgroup label="Engineering"></optgroup><optgroup label="Live page"></optgroup><optgroup label="Apps with tests"></optgroup><optgroup label="Checked with tests"></optgroup></select></label>
+          <label class="check"><input id="hide" type="checkbox" /> Hide the prompt on screen</label>
+          <label class="wide">Headline on screen <input id="headlineEdit" placeholder="Same prompt, same hardware. Which is faster?" /></label>
+          <label class="wide">Prompt <textarea id="edit" rows="3"></textarea></label>
+        </div>
+        <div class="ends"></div>
+        <div class="grid">
+          <label>Temperature <input name="temperature" type="number" min="0" step="0.1" placeholder="server default" /></label>
+          <label>Max tokens <input name="maxTokens" type="number" min="1" step="1" placeholder="server default" /></label>
+          <label
+            >Show
+            <select name="view">
+              <option value="text">Text</option>
+              <option value="page">Live page</option>
+            </select></label
+          >
+          <label title="Three models always use the dashboard"
+            >Layout
+            <select name="layout">
+              <option value="bands">Stacked</option>
+              <option value="columns">Side by side</option>
+              <option value="dashboard">Dashboard</option>
+            </select></label
+          >
+          <label title="Four in total: with two models, at most 2 each. Always 1 on the dashboard"
+            >Streams per model
+            <select name="streams">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="4">4</option>
+            </select></label
+          >
+          <label title="One after another: LLMDeck switches to each model and waits for it, so only one at a time has to fit. All at once: start them on the dashboard first"
+            >Run the models
+            <select name="order">
+              <option value="turns">One after another</option>
+              <option value="together">All at once</option>
+            </select></label
+          >
+          <label
+            >Format
+            <select name="format">
+              <option value="wide">Wide, 16:9</option>
+              <option value="tall">Tall, 4:5 for phones</option>
+            </select></label
+          >
+          <label
+            >Video speed
+            <select name="videoSpeed">
+              <option value="1">1×, real time</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+              <option value="8">8×</option>
+            </select></label
+          >
+        </div>
+        <p class="foot"><span>These settings stay in this browser. Finished comparisons are kept in LLMDeck.</span> <button class="main">Done</button></p>
+      </form>
+    </dialog>
+    <dialog id="past" aria-label="Past results">
+      <div class="list"></div>
+      <form method="dialog" class="foot"><span>The models' answers are not kept.</span><button class="main">Close</button></form>
+    </dialog>
+    <template id="end">
+      <fieldset>
+        <legend></legend>
+        <label class="wide">Recipe <select name="recipe"><option value="">None</option></select></label>
+        <label>Name on screen <input name="label" placeholder="name of the recipe" /></label>
+        <label>Note on screen <input name="note" placeholder="engine" /></label>
+        <label>Recipe by <input name="credit" placeholder="@name on X, optional" spellcheck="false" /></label>
+        <label title="Models know different levels, and some quietly replace one they do not know. See the model's card."
+          >Reasoning
+          <select name="reasoning">
+            <option value="">Server default</option>
+            <option value="none">Off</option>
+            <option value="on">On, no level</option>
+            <option value="minimal">Minimal</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="xhigh">Extra high (xhigh)</option>
+            <option value="max">Max</option>
+          </select></label
+        >
+      </fieldset>
+    </template>
+  </body>
+</html>
