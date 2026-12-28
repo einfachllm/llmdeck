@@ -52,6 +52,13 @@ LLMDeck is built to **run arbitrary containers and processes** on the machines i
   untrusted source as code you are about to run. A single plain command (one `docker run …` or one
   server started by its path) is only split into fields, never run. To take over a recipe without running
   anything, paste it as a **JSON/YAML recipe file**: those are parsed (`yaml.safe_load`), never executed.
+- **Coding agents (Compare page)** run commands a model came up with, and members may start them. Each run is a
+  container with `--network none`, no mounts, no environment of the hub, a read-only image, an unprivileged
+  user, `--cap-drop ALL`, `no-new-privileges` and limits on memory, CPUs, processes and time. Its only channel
+  is stdin/stdout, on which the hub accepts requests for the chosen recipe's chat completions (fields are
+  allow-listed, images only embedded and never by address) and the finished page, which the browser shows in a
+  sandboxed frame. The image is built from npm packages when an admin asks for it. Ways out of this sandbox
+  **are** vulnerabilities; it is still a container, so it relies on the host's kernel.
 - Agents are trusted by the hub: a compromised agent can send misleading status data to the dashboard.
 
 What the hub does to protect the dashboard:

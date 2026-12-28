@@ -49,6 +49,7 @@ MEMBER_WRITES = {
     ("POST", "/api/recipes/{recipe_id}/benchmarks"),
     ("POST", "/api/compare/{recipe_id}/load"),
     ("POST", "/api/compare/{recipe_id}/chat"),
+    ("POST", "/api/compare/{recipe_id}/agent"),
     ("POST", "/api/comparisons"),
     ("POST", "/api/jobs/restart"),
     ("POST", "/api/system/stop-all"),

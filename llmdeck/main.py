@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import __version__, auth, catalog, config
 from .agent import create_agent_app
+from .coding_agents import CodingAgents
 from .db import Database
 from .docker import Docker
 from .gateway import MAX_BODY_BYTES, Gateway, error as gateway_error
@@ -236,6 +237,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         config_error("DGXM_API_KEY must be at least 16 characters (openssl rand -hex 24)")
     gateway = Gateway(db, manager, _served_name, _model_endpoint, config.GATEWAY_AUTOLOAD,
                       config.GATEWAY_LOAD_TIMEOUT, remote_transport, config.GATEWAY_IDLE_TIMEOUT)
+    coding_agents = CodingAgents(gateway)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -246,6 +248,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         yield
         await health.stop()
         await scheduler.stop()
+        await coding_agents.close()
         await gateway.close()
 
     auth.bootstrap(db, config.AUTH_USER, config.AUTH_PASSWORD)
@@ -262,6 +265,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     app.state.db, app.state.manager, app.state.scheduler = db, manager, scheduler
     app.state.health = health
     app.state.gateway = gateway
+    app.state.coding_agents = coding_agents
     app.state.metrics = Sink()
 
     throttle = LoginThrottle()
@@ -361,6 +365,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
         scheduler=scheduler,
         health=health,
         gateway=gateway,
+        coding_agents=coding_agents,
         throttle=throttle,
         basic_cache=basic_cache,
         metrics=app.state.metrics,

@@ -39,6 +39,9 @@ GATEWAY_LOAD_TIMEOUT = float(os.environ.get("DGXM_GATEWAY_LOAD_TIMEOUT", "600"))
 # Unload (stop) a model that the gateway auto-loaded after this many idle seconds (0 = never).
 GATEWAY_IDLE_TIMEOUT = float(os.environ.get("DGXM_GATEWAY_IDLE_TIMEOUT", "0"))
 
+# How long a coding agent on the Compare page may work on a task, in seconds.
+AGENT_TIMEOUT = float(os.environ.get("DGXM_AGENT_TIMEOUT", "1800"))
+
 # Address model ports are published on: `docker run -p <ip>:<port>:...` and {bind_host} in commands of
 # native / host-network recipes. Empty = all interfaces; "tailscale" = this machine's Tailscale IPv4.
 PUBLISH_IP = os.environ.get("DGXM_PUBLISH_IP", "").strip()

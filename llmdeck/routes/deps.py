@@ -9,6 +9,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import Response
 
 from .. import config
+from ..coding_agents import CodingAgents
 from ..db import Database
 from ..gateway import Gateway
 from ..health import HealthMonitor
@@ -24,6 +25,7 @@ class AppContext:
     scheduler: Scheduler
     health: HealthMonitor
     gateway: Gateway
+    coding_agents: CodingAgents
     throttle: Any
     basic_cache: dict
     metrics: Sink

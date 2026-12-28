@@ -1,14 +1,15 @@
+import { addVersion, PAGE_RULE, pageOf, runAgent, savedPage } from "./agent.mjs";
 import { appTasks, pageTests } from "./apps.mjs";
 import { checkPage } from "./apptest.mjs";
 import { check } from "./check.mjs";
 import { openFrame } from "./frame.mjs";
 import { showHistory, saveComparison } from "./history.mjs";
 import { CODE, checkedTasks } from "./checked.mjs";
-import { bucketSize, buckets, measure, newPieces, together } from "./measure.mjs";
+import { bucketSize, buckets, estimateTokens, measure, newPieces, together } from "./measure.mjs";
 import { findPage, hasContent } from "./page.mjs";
 import { drawResults, drawSetup } from "./parts.mjs";
 import { record } from "./recorder.mjs";
-import { listRecipes, load, reasoningFields, stream, warmUp } from "./stream.mjs";
+import { agentsState, installAgents, listRecipes, load, reasoningFields, stream, warmUp } from "./stream.mjs";
 import { DRAWING, pageTasks, RULES, tasks } from "./tasks.mjs";
 import { phases, timeAxis } from "./timeline.mjs";
 
@@ -40,7 +41,7 @@ const settings = {
   format: "wide", // or "tall"
   videoSpeed: "1",
   ...saved,
-  ends: [0, 1, 2].map((i) => ({ recipe: "", label: "", note: "", credit: "", reasoning: "", ...saved.ends?.[i] })),
+  ends: [0, 1, 2].map((i) => ({ recipe: "", agent: "", label: "", note: "", credit: "", reasoning: "", ...saved.ends?.[i] })),
 };
 function save() {
   try {
@@ -51,13 +52,23 @@ function save() {
 }
 let recipes = []; // the models LLMDeck knows
 let engines = {}; // framework: name
+let role = "member"; // of who is logged in
+let sandbox = { docker: false, installed: false, installing: false, agents: [] }; // of the coding agents
+const agentOf = (id) => sandbox.agents.find((agent) => agent.id === id);
 const recipeOf = (id) => recipes.find((recipe) => String(recipe.id) === String(id));
-const targets = () => settings.ends.filter((end) => recipeOf(end.recipe)).map((end) => ({ ...end, ...recipeNames(recipeOf(end.recipe)) }));
+const targets = () =>
+  settings.ends.flatMap((end) => {
+    // Agents are compared on the same model: without a recipe, one uses the first model.
+    const recipe = recipeOf(end.recipe) ?? (end.agent ? recipeOf(settings.ends[0].recipe) : undefined);
+    return recipe ? [{ ...end, recipe: recipe.id, ...recipeNames(recipe) }] : [];
+  });
+/** With an agent on screen the time decides: its tok/s would count its tools as well. */
+const timed = () => runs.some((run) => run.target.agent);
 const recipeNames = ({ name, framework }) => ({ model: name, engine: engines[framework] ?? framework });
 
 /** How many streams each of `count` models gets. Four in all: a browser keeps at
  * most six connections to one host, and Live page needs some of them. */
-const streamsEach = (count) => (inParts(count) ? 1 : Math.min(Number(settings.streams), count > 1 ? 2 : 4));
+const streamsEach = (count) => (inParts(count) || targets().some(({ agent }) => agent) ? 1 : Math.min(Number(settings.streams), count > 1 ? 2 : 4));
 /** The dashboard has room for three models and is always used for them. */
 const inParts = (count) => count > 2 || settings.layout === "dashboard";
 const levelOf = ({ reasoning }) => ({ "": "server default", none: "off" })[reasoning] ?? reasoning;
@@ -79,6 +90,7 @@ function describeTerms() {
 }
 
 // ---- State. A run: { target, model, status, pieces, now, result, error, verdict }
+// An agent's run also has { log, versions, calls, steps, tokens, estimated }: see work().
 // `loadMs` is how long LLMDeck took to load the model, `version` that of its recipe.
 let runs = []; // the streams of one model share its target and stand together
 let terms = ""; // of the runs on screen
@@ -114,6 +126,8 @@ function reset() {
  * checked `task` or the tests of a `page`. */
 function proofOf(prompt) {
   const task = checkedTasks.find(([, text]) => text === prompt);
+  // An agent leaves files, not one answer with the function in it.
+  if (task && targets().some(({ agent }) => agent)) return null;
   if (task) return { titles: task[3]().map(([title]) => title), task };
   const app = appTasks.find(([, text]) => text === prompt);
   const page = app?.[2] ?? (settings.view === "page" && inParts(targets().length) ? pageTests : null);
@@ -126,9 +140,9 @@ async function judge(run, { titles, task, page }, box) {
   run.verdict = { pending: true, outcomes: outcomes(task ? "running" : "waiting") };
   render();
   const content = run.result.content ?? "";
-  const html = page && findPage(content, true)?.html;
+  const html = page && (run.versions ? savedPage(run.versions) : findPage(content, true)?.html);
   try {
-    if (page && !html) throw new Error("The answer has no web page.");
+    if (page && !html) throw new Error(run.versions ? "The agent has not saved a page." : "The answer has no web page.");
     run.verdict = task
       ? await check(content, task)
       : await checkPage(html, page, {
@@ -146,6 +160,53 @@ async function judge(run, { titles, task, page }, box) {
   }
   if (run.result.cutOff && run.verdict.failures.length) run.verdict.failures.unshift("The answer was cut off by the token limit. Raise Max tokens in the settings.");
   render();
+}
+
+/** Runs the agent of a run on its task. Its clock starts when it first asks the model and stops with the last
+ * thing that came of it: how long its program takes to start and to end says nothing about its work, and in the
+ * sandbox some wait there for servers they cannot reach. */
+async function work(run, { prompt, options, signal }) {
+  Object.assign(run, { began: null, log: [], versions: [], calls: 0, steps: [], tokens: 0 });
+  let waiting = true; // for the first text of a call
+  let counted = 0; // tokens of the calls that are complete
+  let open = 0; // an estimate for those that are running
+  let last = 0;
+  try {
+    await runAgent({
+      recipe: run.target.recipe,
+      agent: run.target.agent,
+      prompt: settings.view === "page" || proof?.page ? prompt + PAGE_RULE : prompt,
+      options,
+      signal,
+      onVersion: (version) => (run.version = version),
+      onEvent(event) {
+        run.began ??= performance.now();
+        const at = (last = performance.now() - run.began);
+        if (event.call) {
+          run.calls++;
+          waiting = true;
+        } else if (event.usage) {
+          counted += event.usage.tokensOut;
+          open = 0;
+        } else if (event.text) {
+          const tokens = estimateTokens(event.text);
+          open += tokens;
+          run.pieces.push({ at, ...event, tokens });
+          // Between two calls the agent works on its own, such as running a command.
+          if (waiting) run.steps.push({ at, kind: "waiting" });
+          waiting = false;
+          run.steps.push({ at, kind: event.kind });
+          const latest = run.log.at(-1);
+          if (latest?.kind === event.kind) latest.text += event.text;
+          else run.log.push({ ...event });
+        } else addVersion(run.versions, event);
+        run.tokens = counted + open;
+        run.estimated = open > 0;
+      },
+    });
+  } finally {
+    run.now = last;
+  }
 }
 
 /** What else would be stopped to load the models, and whether that is fine. */
@@ -213,7 +274,8 @@ async function compare() {
     if (run.status !== "running") return;
     try {
       const body = { ...options, ...reasoningFields(run.target.reasoning) };
-      await stream({
+      if (run.target.agent) await work(run, { prompt, options: body, signal });
+      else await stream({
         recipe: run.target.recipe,
         signal,
         body: { messages: [{ role: "user", content: prompt }], ...body },
@@ -231,7 +293,7 @@ async function compare() {
       fail(run, error);
     }
     // A finished run ends at its last text: closing the stream is not decoding.
-    run.now = run.status === "finished" && run.pieces.length ? run.pieces.at(-1).at : elapsed(run);
+    if (!run.target.agent) run.now = run.status === "finished" && run.pieces.length ? run.pieces.at(-1).at : elapsed(run);
     if (tests && !parted && run.status === "finished") judging.push(judge(run, tests));
   };
   // A tick without new text still moves the clock, so a stall shows.
@@ -277,20 +339,24 @@ async function keep() {
     const [run] = group;
     const speed = group.length > 1 ? together(group) : measure(run.pieces, run.now, run.result);
     const began = group.some(({ pieces }) => pieces.length);
+    const { agent } = run.target;
     return {
       recipe_id: Number(run.target.recipe),
       version: run.version ?? null,
       name: nameOf(run).slice(0, 200),
       note: noteOf(run).slice(0, 200),
       reasoning: run.target.reasoning,
+      agent,
+      agent_version: agentOf(agent)?.version ?? "",
+      calls: agent ? (run.calls ?? 0) : null,
       status: run.status,
       error: (run.error ?? "").slice(0, 500),
-      tps: speed.average,
-      ttft: began ? seconds(group.length > 1 ? slowestStart(group) : speed.waitingMs) : null,
+      tps: agent ? null : speed.average,
+      ttft: began && !agent ? seconds(group.length > 1 ? slowestStart(group) : speed.waitingMs) : null,
       elapsed: began ? seconds(group.length > 1 ? speed.now : run.now) : null,
       load_seconds: seconds(run.loadMs),
-      tokens: began ? speed.tokens : null,
-      estimated: speed.estimated,
+      tokens: began ? (agent ? run.tokens : speed.tokens) : null,
+      estimated: agent ? Boolean(run.estimated) : speed.estimated,
       tests: (run.verdict?.outcomes ?? []).map(({ title, state, problem }) => ({ title, passed: state === "passed", problem: (problem ?? "").slice(0, 500) })),
     };
   });
@@ -305,7 +371,7 @@ const taskOf = (prompt) => [...tasks, ...pageTasks, ...appTasks, ...checkedTasks
 
 /** A task's prompt without the rules that all tasks of its kind share. */
 const brief = (prompt) => [RULES, DRAWING, CODE].reduce((text, rules) => text.replace(rules, ""), prompt);
-const noteOf = (run) => run.target.note.trim() || run.target.engine;
+const noteOf = (run) => run.target.note.trim() || (run.target.agent ? run.model : run.target.engine);
 const entryOf = (run) => ({ name: nameOf(run), note: noteOf(run) });
 
 /** Shows the setup or the results instead of the build. */
@@ -330,6 +396,7 @@ function showPart(shown, speeds) {
       entries: runs.map((run) => ({
         ...entryOf(run),
         details: [
+          ...(timed() ? [["Coding agent", agentName(run) ? `${agentName(run)} ${agentOf(run.target.agent)?.version ?? ""}` : "none"]] : []),
           ["Recipe", run.model],
           ["Reasoning", levelOf(run.target)],
         ],
@@ -345,9 +412,13 @@ function showPart(shown, speeds) {
         outcomes: run.verdict?.outcomes,
         figures: [
           ["Time", run.status === "finished" ? time(run.now) : run.status],
-          ["tok/s", about(speeds[i], one(speeds[i].average))],
-          ["TTFT", run.pieces.length ? time(speeds[i].waitingMs) : "—"],
-          ["Tokens", about(speeds[i], String(speeds[i].tokens))],
+          ...(timed()
+            ? [["Model calls", String(run.calls ?? 1)]]
+            : [
+                ["tok/s", about(speeds[i], one(speeds[i].average))],
+                ["TTFT", run.pieces.length ? time(speeds[i].waitingMs) : "—"],
+              ]),
+          ["Tokens", run.target.agent ? about(run, String(run.tokens ?? 0)) : about(speeds[i], String(speeds[i].tokens))],
           ...(runs.some(({ loadMs }) => loadMs) ? [["Loading, not counted", time(run.loadMs)]] : []),
         ],
       })),
@@ -357,7 +428,14 @@ function showPart(shown, speeds) {
 // ---- Rendering
 const one = (value) => (value == null ? "—" : value.toFixed(1));
 const time = (value) => (value == null ? "—" : value < 1000 ? `${Math.round(value)} ms` : `${one(value / 1000)} s`);
-const nameOf = (run) => run.target.label.trim() || run.model;
+/** A total time for the big number: `[figure, unit]`. */
+const clock = (ms) => {
+  if (ms < 99_950) return [one(ms / 1000), "s"];
+  const seconds = Math.round(ms / 1000);
+  return [`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`, "min"];
+};
+const agentName = (run) => agentOf(run.target.agent)?.name ?? run.target.agent;
+const nameOf = (run) => run.target.label.trim() || agentName(run) || run.model;
 const node = (tag, className, text) => {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -379,6 +457,7 @@ function fit(name) {
 }
 
 function flowing(run) {
+  if (run.log) return run.log.map(({ kind, text }) => node("span", kind === "reasoning" ? "think" : "", text));
   const { reasoning, content } = run.result;
   return [reasoning && node("span", "think", content ? `${reasoning}\n\n` : reasoning), content && node("span", "", content)].filter(Boolean);
 }
@@ -403,9 +482,11 @@ function lines(run, slice, box) {
 /** Passes what is new of the run's page on to its frame. Whether to show it. */
 function feedPage(run) {
   const over = run.status !== "running";
-  const found = findPage(run.result.content ?? "", over);
+  const found = run.versions ? pageOf(run.versions) : findPage(run.result.content ?? "", over);
   if (!found) return false;
-  const page = (run.page ??= { html: "", ended: false, shown: false, write: null });
+  // Every version of an agent's page starts afresh.
+  if (run.page && run.page.version !== found.version) run.page = null;
+  const page = (run.page ??= { html: "", ended: false, shown: false, write: null, version: found.version });
   const more = found.html.slice(page.html.length);
   if (more) {
     page.html += more;
@@ -445,7 +526,7 @@ function showTimeline(root) {
   const rows = runs.map((run) => {
     const track = node("div", `track ${run.status}`);
     track.append(
-      ...phases(run.pieces, run.now).map(({ kind, from, to }) => {
+      ...phases(run.steps ?? run.pieces, run.now).map(({ kind, from, to }) => {
         const bar = node("i", kind);
         bar.style.width = share(to - from);
         return bar;
@@ -469,7 +550,8 @@ function showTimeline(root) {
 /** What a run is doing, in a word: `[text, class]`. */
 function stateOf(run) {
   if (run.verdict) return run.verdict.pending ? ["Testing", ""] : [`${run.verdict.passed} of ${run.verdict.total} passed`, solved(run) ? "good" : ""];
-  if (run.status === "running") return [PHASES[run.pieces.at(-1)?.kind ?? "waiting"], ""];
+  if (run.status === "running" && !run.began) return ["Starting", ""];
+  if (run.status === "running") return [PHASES[(run.steps ?? run.pieces).at(-1)?.kind ?? "waiting"], ""];
   return { idle: ["Ready", "calm"], queued: ["Queued", "calm"], loading: ["Loading", ""], finished: ["Done", "good"], stopped: ["Stopped", "calm"], failed: ["Failed", "bad"] }[run.status];
 }
 
@@ -538,11 +620,24 @@ function factsOf(group, speed) {
     else if (judged.length) facts.push(["solved", `${judged.filter(solved).length} of ${group.length}`, mark(group.every(solved))]);
     return facts;
   }
+  if (run?.target.agent) {
+    const facts = [
+      ["tokens", began ? about(run, String(run.tokens ?? 0)) : "—"],
+      ["model calls", began ? String(run.calls ?? 0) : "—"],
+    ];
+    if (settings.view === "page" && began && !live) {
+      const saved = savedPage(run.versions ?? []) !== null;
+      facts.push(["page", saved ? "✓" : "✗", mark(saved)]);
+    }
+    if (run.verdict) facts.push(run.verdict.pending ? ["tests", "running"] : ["tests", testsOf(run), mark(solved(run))]);
+    if (run.status === "stopped" || run.status === "failed") facts.push(["", run.status]);
+    return facts;
+  }
   const facts = [
     ["TTFT", run?.pieces.length ? time(speed.waitingMs) : "—"],
     ["peak", began ? about(speed, one(speed.peak?.rate)) : "—"],
     ["tokens", began ? about(speed, String(speed.tokens)) : "—"],
-    ["time", began ? time(run.now) : "—"],
+    timed() ? ["tok/s", began ? about(speed, one(speed.average)) : "—"] : ["time", began ? time(run.now) : "—"],
   ];
   if (live && settings.format !== "tall") facts.push(["now", about(speed, one(speed.live))]);
   if (run?.verdict?.pending) facts.push(["tests", "running"]);
@@ -593,18 +688,20 @@ function render() {
     // The average from the first token on, live as well: it settles instead of
     // jumping, and the number at the end is the one that was on screen.
     const value = speed?.average;
-    const resting = value == null; // nothing measured: idle, waiting or failed
+    const [figure, unit] = timed() ? clock(run?.now ?? 0) : [one(value), "tok/s"];
+    const resting = timed() ? !run?.now : value == null; // nothing measured: idle, waiting or failed
     lane.classList.toggle("running", group.some(({ status }) => status === "running"));
     lane.classList.toggle("rest", resting && !countdown);
     lane.classList.toggle("count", countdown !== null);
     put($(".name", lane), run ? nameOf(run) : "No model yet");
     put($(".where", lane), run ? noteOf(run) : "Choose a recipe in the settings");
     put($(".recipe", lane), run ? run.target.credit.trim() : "");
-    put($(".num", lane), countdown !== null ? String(countdown) : resting ? "0.0" : one(value));
-    put($(".unit small", lane), resting ? "" : about(speed, group.length > 1 ? `${group.length} streams` : "average"));
+    put($(".num", lane), countdown !== null ? String(countdown) : resting ? "0.0" : figure);
+    put($(".per", lane), unit);
+    put($(".unit small", lane), resting ? "" : timed() ? "total time" : about(speed, group.length > 1 ? `${group.length} streams` : "average"));
     fit($(".name", lane));
     $(".facts", lane).replaceChildren(
-      ...(parted ? [["tok/s", resting ? "—" : about(speed, one(value))], ...factsOf(group, speed).filter(([label]) => !BESIDE.includes(label))] : factsOf(group, speed)).map(([label, figure, kind]) => {
+      ...(parted ? [timed() ? ["total time", resting ? "—" : `${figure} ${unit}`] : ["tok/s", resting ? "—" : about(speed, one(value))], ...factsOf(group, speed).filter(([label]) => !BESIDE.includes(label))] : factsOf(group, speed)).map(([label, figure, kind]) => {
         const pair = node("div");
         pair.append(node("dt", "", label), node("dd", kind, figure));
         return pair;
@@ -681,7 +778,8 @@ function summary() {
     const several = group.length > 1;
     const speed = several ? together(group) : measure(run.pieces, run.now, run.result);
     const credit = run.target.credit.trim();
-    const note = [run.target.note.trim(), credit && `recipe ${credit}`].filter(Boolean).join(", ");
+    const { agent } = run.target;
+    const note = [agent && `${agentOf(agent)?.version ?? ""} with ${run.model}`.trim(), run.target.note.trim(), credit && `recipe ${credit}`].filter(Boolean).join(", ");
     const figures = several
       ? [
           `${about(speed, one(speed.average))} tok/s with ${group.length} streams`,
@@ -690,6 +788,8 @@ function summary() {
         ]
       : [`${about(speed, one(speed.average))} tok/s`, `peak ${about(speed, one(speed.peak?.rate))}`, `TTFT ${time(speed.waitingMs)}`];
     figures.push(`${about(speed, String(speed.tokens))} tokens`);
+    if (timed()) figures.unshift(clock(run.now).join(" "));
+    if (agent) figures.splice(1, Infinity, `${about(run, String(run.tokens ?? 0))} tokens`, `${run.calls} model calls`);
     if (run.verdict)
       figures.push(several ? `${group.filter(solved).length} of ${group.length} solved the task` : `${run.verdict.passed} of ${run.verdict.total} tests passed`);
     return `${nameOf(run)}${note ? ` (${note})` : ""}: ${figures.join(", ")}`;
@@ -910,6 +1010,42 @@ for (const button of $("#parts").children)
 $("#open").addEventListener("click", () => dialog.showModal());
 $("#history").addEventListener("click", () => showHistory($("#past")));
 
+/** Shows whether the coding agents can be used, and offers to install them. */
+function drawSandbox() {
+  const { docker, installed, installing, progress, error } = sandbox;
+  const wanted = settings.ends.some(({ agent }) => agent);
+  $("#agents").hidden = installed || (!wanted && !installing && !error);
+  const admin = role === "admin";
+  $("#install").hidden = !docker || installing || !admin;
+  put(
+    $("#agents span"),
+    !docker
+      ? "Coding agents run in a sandbox made with Docker, and Docker does not answer on the machine of LLMDeck."
+      : installing
+        ? `Installing the coding agents. This takes a few minutes. ${progress.slice(0, 90)}`
+        : error
+          ? `The coding agents could not be installed. ${error}`
+          : `The coding agents are not installed yet${admin ? ": a download of about 1.2 GB, which takes about 5 GB of disk space" : ". Ask an admin to do it here"}.`,
+  );
+}
+async function watchInstall() {
+  do {
+    await wait(2000);
+    sandbox = await agentsState().catch(() => sandbox);
+    drawSandbox();
+  } while (sandbox.installing);
+}
+$("#install").addEventListener("click", async () => {
+  try {
+    await installAgents();
+    sandbox = { ...sandbox, installing: true, progress: "", error: "" };
+    drawSandbox();
+    void watchInstall();
+  } catch ({ message }) {
+    alert(message);
+  }
+});
+
 /** Asks LLMDeck for its recipes again, for their status. */
 async function refresh() {
   recipes = await listRecipes();
@@ -920,10 +1056,16 @@ function drawEnds() {
       const fields = $("#end").content.cloneNode(true);
       $("legend", fields).textContent = ["Model", "Second model (optional)", "Third model (optional)"][i];
       $("[name=recipe]", fields).append(...recipes.map(({ id, name, status }) => new Option(status === "ready" ? `${name} (running)` : name, id)));
+      $("[name=agent]", fields).append(...sandbox.agents.map(({ id, name, version }) => new Option(`${name} ${version}`, id)));
+      const none = $("[name=recipe] option", fields);
+      const hint = () => (none.textContent = i && end.agent ? "Same as the first model" : "None");
+      hint();
       for (const input of fields.querySelectorAll("input, select")) {
         input.value = end[input.name];
         input.addEventListener("input", () => {
           end[input.name] = input.value;
+          hint();
+          drawSandbox();
           save();
           reset();
         });
@@ -959,11 +1101,15 @@ for (const input of dialog.querySelectorAll(".grid input, .grid select")) {
 addEventListener("resize", render);
 document.fonts.ready.then(render);
 try {
-  const [, meta] = await Promise.all([refresh(), fetch("/api/meta").then((response) => response.json())]);
+  const [, meta, me] = await Promise.all([refresh(), ...["/api/meta", "/api/auth/me"].map((url) => fetch(url).then((response) => response.json()))]);
+  role = me.role;
+  sandbox = await agentsState();
   engines = Object.fromEntries(Object.entries(meta.frameworks).map(([id, { label }]) => [id, label]));
 } catch (error) {
   alert(`The recipes could not be loaded: ${error.message}`);
 }
 drawEnds();
+drawSandbox();
+if (sandbox.installing) void watchInstall();
 reset();
 if (!runs.length) dialog.showModal();

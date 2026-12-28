@@ -12,6 +12,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   recipe versions that ran. LLMDeck loads the models one after another; loading and a warm-up request are in
   none of the figures. A run can be recorded as a video.
   See [Compare models](docs/compare.md).
+- **Compare coding agents.** Claude Code, OpenCode, Kilo Code, Pi and oh-my-pi can do a comparison's task with a
+  recipe as their model. Each runs in a throw-away container without network, host folders or privileges and
+  reaches only that model. An admin installs them once on the Compare page; this needs Docker on the hub.
+  `DGXM_AGENT_TIMEOUT` limits a run (default 30 minutes).
 
 ### Fixed
 - The fonts were missing from a `pip install` of the package.

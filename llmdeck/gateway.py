@@ -373,6 +373,14 @@ class Gateway:
             if not handed_off:
                 self._done(rid)
 
+    def hold(self, recipe_id: int) -> None:
+        """Counts a recipe as busy until `release`: for someone who asks it again and again, with pauses."""
+        self._cancel_idle(recipe_id)
+        self.inflight[recipe_id] = self.inflight.get(recipe_id, 0) + 1
+
+    def release(self, recipe_id: int) -> None:
+        self._done(recipe_id)
+
     def _done(self, recipe_id: int) -> None:
         left = self.inflight.get(recipe_id, 1) - 1
         if left > 0:

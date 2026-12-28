@@ -30,7 +30,7 @@ packages = ["llmdeck", "llmdeck.routes"]
 
 [tool.setuptools.package-data]
 # seed/*: the example recipes (catalog), for pip installs without the repo's examples/ folder.
-llmdeck = ["static/*", "static/compare/*", "static/fonts/*", "seed/*"]
+llmdeck = ["static/*", "static/compare/*", "static/fonts/*", "seed/*", "sandbox/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "llmdeck.__version__" }

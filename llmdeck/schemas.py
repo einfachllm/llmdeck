@@ -298,6 +298,12 @@ class BenchmarkIn(BaseModel):
     reasoning_effort: Optional[Literal["", "off", "low", "medium", "high"]] = None
 
 
+class AgentRunIn(BaseModel):
+    agent: Literal["claude", "opencode", "kilo", "pi", "omp"]
+    prompt: str = Field(min_length=1, max_length=21000)  # a comparison's prompt and where to save the page
+    options: dict[str, Any] = {}  # what all agents run with, see coding_agents.OPTIONS
+
+
 class ComparisonTestIn(BaseModel):
     title: str = Field(max_length=200)
     passed: bool
@@ -310,6 +316,9 @@ class ComparisonEntryIn(BaseModel):
     name: str = Field(default="", max_length=200)
     note: str = Field(default="", max_length=200)
     reasoning: str = Field(default="", max_length=20)
+    agent: Literal["", "claude", "opencode", "kilo", "pi", "omp"] = ""  # the coding agent that did the task
+    agent_version: str = Field(default="", max_length=40)
+    calls: Optional[int] = Field(default=None, ge=0)  # how often the agent asked the model
     status: Literal["finished", "failed", "skipped", "stopped"]
     error: str = Field(default="", max_length=500)
     tps: Optional[float] = Field(default=None, ge=0)

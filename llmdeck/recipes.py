@@ -508,6 +508,17 @@ def has_flag(args: str, names: tuple[str, ...]) -> bool:
     return _flag_line((args or "").splitlines(), names) is not None
 
 
+def flag_value(args: str, names: tuple[str, ...]) -> Optional[str]:
+    """The value of the first of `names` in a multi-line args text, or None."""
+    found = _flag_line((args or "").splitlines(), names)
+    if not found:
+        return None
+    _, tokens, j = found
+    if "=" in tokens[j]:
+        return tokens[j].split("=", 1)[1]
+    return tokens[j + 1] if j + 1 < len(tokens) else None
+
+
 def set_flag(args: str, names: tuple[str, ...], value: str, add_as: Optional[str]) -> tuple[str, bool]:
     """Args with the value of the first of `names` replaced, or `add_as value` appended when none is
     there (and add_as is given). Returns (args, changed)."""

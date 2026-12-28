@@ -41,6 +41,39 @@ A page a model writes runs in a sandbox without network access and cannot reach 
 run inside that page, so they find mistakes, but a page made to cheat could fool them. If its code never
 ends, Chrome and Edge keep the dashboard responsive; other browsers may stall until you close the tab.
 
+## Coding agents
+
+Instead of a model alone, a coding agent can do the task: **Claude Code**, **OpenCode**, **Kilo Code**, **Pi**
+or **oh-my-pi**. Pick one under **Coding agent** in Settings. For a second and third agent the recipe can stay
+empty: they then use the first model, so that only the agents differ. An agent and a model alone can be
+compared too.
+
+An admin installs them once, with the **Install** button that appears there. It builds a Docker image on the
+machine of the hub (about 1.2 GB to download, 5 GB on disk) with fixed versions of the agents, which are kept
+with every result. The agents need no account; none of your own plugins, rules or logins are used.
+
+**What an agent can reach.** Agents run commands without asking, so each run gets a container of its own, which
+is deleted afterwards. It has no network, no folder of the host, no Docker socket and none of the hub's
+environment, runs as an unprivileged user on a read-only image, and is limited to 4 GB of memory, 4 CPUs and 30
+minutes ([`DGXM_AGENT_TIMEOUT`](configuration.md)). LLMDeck hands its requests to the engine of the chosen
+recipe and to nothing else. So an agent cannot install packages or look anything up. A container shares the
+kernel with its machine: like every container it is no protection against a hole in the kernel itself.
+
+**The model has to be able to call tools**, and the engine has to be started for it: vLLM needs
+`--enable-auto-tool-choice` and the `--tool-call-parser` of the model, older versions of llama.cpp need `--jinja`. Agents also need
+room: their instructions alone take from about 1,500 tokens (Pi) to about 20,000 (Claude Code), so a context of
+64k or more is a good choice. The agents are told how much fits.
+
+**Claude Code** speaks another API than the engines, so LLMDeck translates. Anthropic does not support Claude Code
+with other models than Claude; it works with the version LLMDeck installs.
+
+With **Show: Live page** the agent is asked to save one `index.html`, which you see growing and which is tested
+at the end. All agents get the same prompt, temperature, **Max tokens** (for each call) and reasoning. The big
+number is the **total time**, from the agent's first request to the last thing that came of it; how long its
+program takes to start is not part of it. **tokens** adds up all its calls, **model calls** counts them. In the
+timeline an agent is also waiting while it runs a command. The tasks *Checked with tests* are not checked for
+agents.
+
 ## What the numbers mean
 
 | | |
@@ -79,5 +112,8 @@ ssh -L 8090:localhost:8090 <machine>
 |---|---|
 | `POST /api/compare/{recipe_id}/load` | switch to the recipe unless it is ready; answers when it is |
 | `POST /api/compare/{recipe_id}/chat` | a chat completion of exactly this recipe |
+| `POST /api/compare/{recipe_id}/agent` | a coding agent does a task with this recipe; streams JSON lines |
+| `GET /api/compare/agents` | the coding agents, and whether they are installed |
+| `POST /api/compare/agents/install` | install them (admin) |
 | `GET /api/comparisons` / `POST /api/comparisons` | kept comparisons, newest first / keep one |
 | `DELETE /api/comparisons/{id}` | delete one (admin) |

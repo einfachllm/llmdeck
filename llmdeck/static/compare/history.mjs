@@ -17,19 +17,22 @@ async function ask(url, options) {
 export const saveComparison = (body) =>
   ask("/api/comparisons", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-const HEAD = ["Model", "Recipe", "Host", "tok/s", "TTFT", "Time", "Tokens", "Loading", "Tests"];
+const HEAD = ["Name", "Agent", "Recipe", "Host", "tok/s", "TTFT", "Time", "Tokens", "Calls", "Loading", "Tests"];
+const AGENTS = { claude: "Claude Code", opencode: "OpenCode", kilo: "Kilo Code", pi: "Pi", omp: "oh-my-pi" }; // also of past results, whatever is installed
 function rowOf(entry) {
   const passed = entry.tests.filter((test) => test.passed).length;
   const tests = node("td", "", entry.status !== "finished" ? entry.status : entry.tests.length ? `${passed} of ${entry.tests.length}` : "—");
   tests.title = entry.error || entry.tests.filter((test) => !test.passed).map(({ title, problem }) => `${title}: ${problem}`).join("\n");
   const cells = [
     entry.name,
+    entry.agent ? `${AGENTS[entry.agent] ?? entry.agent} ${entry.agent_version}` : "—",
     `${entry.recipe_name}${entry.version ? ` v${entry.version}` : ""}`,
     entry.host_name,
     entry.tps == null ? "—" : `${entry.estimated ? "≈ " : ""}${entry.tps.toFixed(1)}`,
     seconds(entry.ttft),
     seconds(entry.elapsed),
     entry.tokens ?? "—",
+    entry.calls ?? "—",
     seconds(entry.load_seconds),
   ];
   return node("tr", "", ...cells.map((text) => node("td", "", String(text))), tests);
