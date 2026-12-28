@@ -94,15 +94,15 @@ class RunState:
         if self.first_token_at is None:
             self.first_token_at = now
             self.ttft = round(now - self.started, 3) if self.started is not None else None
-        room = MAX_OUTPUT_CHARS - self.chars
-        if room <= 0:
-            return
-        text = text[:room]
-        (self.reasoning if reasoning else self.output).append(text)
-        self.chars += len(text)
+        # Every piece counts, also those past MAX_OUTPUT_CHARS: a clock that stops at the cap while `usage`
+        # reports all tokens would show a long answer several times too fast.
         # tok/s covers both thinking and answer tokens - that is what the engine actually produces.
         self.tokens += token_count(text)
         self._last_token_at = now
+        text = text[:max(0, MAX_OUTPUT_CHARS - self.chars)]  # only the text kept for the browser is capped
+        if text:
+            (self.reasoning if reasoning else self.output).append(text)
+            self.chars += len(text)
 
     def sample(self, now: float) -> None:
         """Cumulative tok/s: tokens produced so far / time since the first token.

@@ -31,6 +31,7 @@ from .processes import ProcessRunner
 from .routes import auth as auth_routes
 from .routes import benchmarks as benchmark_routes
 from .routes import catalog as catalog_routes
+from .routes import compare as compare_routes
 from .routes import hosts as host_routes
 from .routes import recipes as recipe_routes
 from .routes import schedules as schedule_routes
@@ -313,14 +314,14 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
                 request.state.user, request.state.role = user, user["role"]
                 if user["must_change_password"] and not (
                         path in auth.PASSWORD_CHANGE_PATHS or path.startswith("/static/")):
-                    if path == "/" and request.method == "GET":
+                    if path in ("/", "/compare") and request.method == "GET":
                         return secured(RedirectResponse("/login", status_code=303))
                     return secured(JSONResponse(
                         {"detail": "Choose your own password first: log in on the dashboard's login page"},
                         status_code=403))
             elif not (path in ("/login", "/api/auth/me") or path.startswith("/static/")
                       or (path == "/api/auth/login" and request.method == "POST")):
-                if path == "/" and request.method == "GET":
+                if path in ("/", "/compare") and request.method == "GET":
                     return secured(RedirectResponse("/login", status_code=303))
                 headers = ({"WWW-Authenticate": 'Basic realm="LLMDeck"'}
                            if attempted and "sec-fetch-mode" not in request.headers else None)
@@ -375,7 +376,7 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     )
 
     for module in (auth_routes, system_routes, host_routes, weight_routes,
-                   recipe_routes, benchmark_routes, schedule_routes, usage_routes, catalog_routes):
+                   recipe_routes, benchmark_routes, compare_routes, schedule_routes, usage_routes, catalog_routes):
         module.register(app, ctx)
 
     # ---- UI ------------------------------------------------------------
@@ -385,6 +386,10 @@ def create_app(db: Optional[Database] = None, docker: Optional[Docker] = None,
     @app.get("/", include_in_schema=False)
     async def index():
         return FileResponse(STATIC_DIR / "index.html", headers=NO_CACHE)
+
+    @app.get("/compare", include_in_schema=False)
+    async def compare_page():
+        return FileResponse(STATIC_DIR / "compare" / "index.html", headers=NO_CACHE)
 
     @app.get("/login", include_in_schema=False)
     async def login_page(request: Request):

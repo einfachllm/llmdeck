@@ -298,6 +298,38 @@ class BenchmarkIn(BaseModel):
     reasoning_effort: Optional[Literal["", "off", "low", "medium", "high"]] = None
 
 
+class ComparisonTestIn(BaseModel):
+    title: str = Field(max_length=200)
+    passed: bool
+    problem: str = Field(default="", max_length=500)
+
+
+class ComparisonEntryIn(BaseModel):
+    recipe_id: int
+    version: Optional[int] = None  # the recipe version that ran (X-Recipe-Version of the answer)
+    name: str = Field(default="", max_length=200)
+    note: str = Field(default="", max_length=200)
+    reasoning: str = Field(default="", max_length=20)
+    status: Literal["finished", "failed", "skipped", "stopped"]
+    error: str = Field(default="", max_length=500)
+    tps: Optional[float] = Field(default=None, ge=0)
+    ttft: Optional[float] = Field(default=None, ge=0)  # seconds, as are the next two
+    elapsed: Optional[float] = Field(default=None, ge=0)
+    load_seconds: Optional[float] = Field(default=None, ge=0)
+    tokens: Optional[int] = Field(default=None, ge=0)
+    estimated: bool = False
+    tests: list[ComparisonTestIn] = Field(default=[], max_length=50)
+
+
+class ComparisonIn(BaseModel):
+    task: str = Field(default="", max_length=200)
+    prompt: str = Field(min_length=1, max_length=20000)
+    temperature: Optional[float] = None
+    max_tokens: Optional[int] = Field(default=None, ge=1)
+    order: Literal["turns", "together"] = "turns"
+    entries: list[ComparisonEntryIn] = Field(min_length=1, max_length=4)
+
+
 class NoteIn(BaseModel):
     note: str = Field(default="", max_length=300)
 

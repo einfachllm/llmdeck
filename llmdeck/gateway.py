@@ -221,11 +221,12 @@ class Gateway:
         if not self.autoload:
             return None, error(503, f"The model '{model}' is not running. Start it in the dashboard.",
                                kind="server_error", headers={"Retry-After": "30"}, code="model_not_running")
-        return await self._load(candidates[0], statuses.get(candidates[0]["id"], {}).get("status"))
+        return await self.load(candidates[0])
 
-    async def _load(self, recipe: dict, status: Optional[str]) -> tuple[Optional[dict], Optional[Response]]:
+    async def load(self, recipe: dict, source: str = "gateway") -> tuple[Optional[dict], Optional[Response]]:
         """Switch to a model that is not running and wait for it. One switch per recipe, however many
-        requests wait; never over a model on the same host that is answering requests right now."""
+        requests wait; never over a model on the same host that is answering requests right now.
+        `source` is who asked for it; only what the gateway itself starts is unloaded when idle."""
         lock = self._loading.setdefault(recipe["id"], asyncio.Lock())
         retry = {"Retry-After": "30"}
         deadline = time.monotonic() + self.load_timeout
@@ -255,8 +256,9 @@ class Gateway:
                     self._cancel_idle(oid)
                     self._autoloaded.discard(oid)
                 try:
-                    await self.manager.switch(recipe["id"], "gateway")
-                    self._autoloaded.add(recipe["id"])
+                    await self.manager.switch(recipe["id"], source)
+                    if source == "gateway":
+                        self._autoloaded.add(recipe["id"])
                 except Exception as e:  # ActionError and anything the executor raises
                     return None, error(503, f"Could not start '{recipe['name']}': {getattr(e, 'message', e)}",
                                        kind="server_error", headers=retry, code="model_start_failed")

@@ -61,6 +61,10 @@ silicon, or any Linux box – from any browser on your network.
 
     Track numbered recipe versions, save benchmark runs and compare changes side by side.
 
+-   **[Compare models](compare.md)**
+
+    Up to three recipes on the same task, side by side, with tests and a video.
+
 -   **[Weights](weights.md)**
 
     Find, download and copy model weights to every machine.
