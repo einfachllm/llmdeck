@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://einfachllm.github.io/llmdeck/dev/weights/">
       
       
-        <link rel="prev" href="../benchmarks/">
+        <link rel="prev" href="../compare/">
       
       
         <link rel="next" href="../several-machines/">
@@ -407,6 +407,33 @@
     
   
     Benchmarks & history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compare/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compare models
   
 
     
@@ -934,8 +961,7 @@ right away whether the weights are on the selected host, and a start is refused 
 they are not.</p>
 <p><strong>A model and its drafter:</strong> the recommended way is two entries, one per folder, mounted with
 <code>{weights:Name}</code> as above (<code>nemotron-3.5-super-vl.yaml</code>). Alternatively, recipes like <code>qwen38-dflash.yaml</code>
-mount <strong>one</strong> folder and read the model <em>and</em> the drafter from subfolders of it (<code>model:
-/models/Qwen3.8-27B-NVFP4</code>, drafter <code>/models/Qwen3.8-27B-DFlash2</code>). That entry must then be the <strong>parent</strong>
+mount <strong>one</strong> folder and read the model <em>and</em> the drafter from subfolders of it (<code>model: /models/Qwen3.8-27B-NVFP4</code>, drafter <code>/models/Qwen3.8-27B-DFlash2</code>). That entry must then be the <strong>parent</strong>
 folder that contains both - not the model folder itself. "Search hosts" registers model folders, so a parent
 like <code>Qwen3.8-Models</code> is typed in once (e.g. <code>~/models</code>, or <code>~/models/qwen38</code> with the two folders inside).
 Picking the model's own entry instead mounts it one level too deep: the engine looks for
@@ -1055,7 +1081,7 @@ refuse to start with a clear message instead of failing halfway.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../benchmarks/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Benchmarks &amp; history">
+          <a href="../compare/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Compare models">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1065,7 +1091,7 @@ refuse to start with a clear message instead of failing halfway.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Benchmarks & history
+                Compare models
               </div>
             </div>
           </a>
