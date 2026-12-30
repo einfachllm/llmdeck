@@ -23,7 +23,7 @@ This page sets up the manager on one machine and starts a first model. For more 
     ./install.sh
     ```
 
-    The installer prints a generated password and stores it in `.env` in this folder.
+    The installer prints the address to open. Settings are stored in `.env` in this folder.
 
 === "macOS"
 
@@ -37,7 +37,7 @@ This page sets up the manager on one machine and starts a first model. For more 
     ./install-macos.sh
     ```
 
-    The installer prints a generated password and stores it in `.env`.
+    The installer prints the address to open. Settings are stored in `.env` in this folder.
 
 === "Docker Compose"
 
@@ -48,6 +48,7 @@ This page sets up the manager on one machine and starts a first model. For more 
     git clone https://github.com/einfachllm/llmdeck.git
     cd llmdeck
     cp .env.example .env
+    mkdir -p ~/models      # otherwise Docker creates it, owned by root
     ```
 
     The initial login is `admin` / `admin` (`DGXM_PASSWORD` in `.env`). Then:
@@ -118,5 +119,49 @@ curl http://<machine>:<port>/v1/models
 - Get model weights onto the machine (download, or register what is already there): [Weights](weights.md).
 - Move recipes between machines or managers, and the example recipes: [Recipes](recipes.md).
 - Run models on more than one machine: [Several machines](several-machines.md).
-- Upgrading, uninstalling, schedules and all settings are described in the
-  [README](https://github.com/einfachllm/llmdeck#readme).
+- Start and stop models at set times: [Schedules](schedules.md).
+- All settings: [Configuration](configuration.md).
+
+## Upgrade
+
+Run this in the `llmdeck` folder. Recipes, users and settings (`data/` and `.env`) are kept, and running
+models keep running.
+
+=== "Linux"
+
+    ```bash
+    git pull
+    ./install.sh
+    ```
+
+=== "macOS"
+
+    ```bash
+    git pull
+    ./install-macos.sh
+    ```
+
+=== "Docker Compose"
+
+    ```bash
+    git pull
+    docker compose pull
+    docker compose up -d
+    ```
+
+    If you start with extra files such as `-f docker-compose.nvidia.yml`, use the same `-f` options here.
+
+With several machines, upgrade the hub and every agent to the same version; the **Hosts** tab shows the
+version of each one. What changed: [Changelog](https://github.com/einfachllm/llmdeck/blob/main/CHANGELOG.md).
+
+**Backup:** stop the manager, copy `data/` and `.env`, then upgrade.
+
+**A certain version, or back to an older one:** with Docker, set `LLMDECK_VERSION=0.9.2` in `.env` and run
+the last two commands again. On Linux and macOS, run `git checkout v0.9.2` and the installer again;
+`git checkout main` returns to the newest code. Going back, restore the backup if the older version does
+not work with the current data.
+
+## Uninstall
+
+Run `./uninstall.sh` (macOS: `./uninstall-macos.sh`), or `docker compose down` with Docker. Your data and
+settings stay on disk; the uninstall scripts delete them too with `--purge`.

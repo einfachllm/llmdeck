@@ -1,13 +1,18 @@
 name: Docker latest
 
-# Manual only (Actions -> Docker latest -> Run workflow): builds the image from main for
-# linux/amd64 + linux/arm64, smoke-tests it and publishes ghcr.io/<owner>/<repo>:latest (plus a sha-… tag).
+# Manual only (Actions -> Docker latest -> Run workflow): points ghcr.io/<owner>/<repo>:latest at a version
+# that is already released. Releases move :latest themselves (release.yml); use this to undo a bad release.
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version for :latest, e.g. 0.9.2"
+        required: true
+        type: string
 
 permissions:
-  contents: read
+  packages: write
 
 concurrency:
   group: docker-latest
@@ -18,49 +23,27 @@ env:
 
 jobs:
   docker:
-    name: Build and publish :latest
+    name: Move :latest
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     steps:
-      - name: Only from the default branch
-        if: github.ref_name != github.event.repository.default_branch
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          echo "::error::Run this workflow on ${{ github.event.repository.default_branch }}, not ${{ github.ref_name }}"
-          exit 1
-      - uses: actions/checkout@v7
-      - uses: docker/setup-qemu-action@v4
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Enter a released version such as 0.9.2 (without v)"
+            exit 1
+          fi
       - uses: docker/setup-buildx-action@v4
-      - name: Smoke test the image
-        run: |
-          docker buildx build --load -t llmdeck-smoke .
-          docker run -d --name llmdeck-smoke -p 18090:8090 -e DGXM_SEED=0 -e DGXM_PASSWORD= llmdeck-smoke
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:18090/api/meta >/dev/null && break; sleep 1; done
-          curl -sf http://127.0.0.1:18090/api/meta | grep -q '"frameworks"'
-          docker exec llmdeck-smoke docker --version
-          docker rm -f llmdeck-smoke
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Image tags
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.IMAGE }}
-          flavor: latest=false
-          tags: |
-            type=raw,value=latest
-            type=sha,format=short
-      # DGX Spark is arm64, most laptops/servers amd64.
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      # Copies the multi-arch manifest: same image, no rebuild.
+      - name: Point :latest at the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$VERSION"
+          docker buildx imagetools inspect "$IMAGE:latest"

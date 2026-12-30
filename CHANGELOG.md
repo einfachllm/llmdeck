@@ -17,7 +17,18 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   reaches only that model. An admin installs them once on the Compare page; this needs Docker on the hub.
   `DGXM_AGENT_TIMEOUT` limits a run (default 30 minutes).
 
+### Changed
+- **Every release moves the Docker image `:latest`.** The *Docker latest* workflow no longer builds `main`;
+  it points `:latest` at a released version you enter.
+- `LLMDECK_VERSION` in `.env` pins the version Docker Compose runs.
+
+### Documentation
+- How to upgrade, go back to an older version and uninstall (README and quick start). The quick start no
+  longer mentions a generated password: the first login is `admin` / `admin`.
+
 ### Fixed
+- **Docker: a fresh install failed and an upgrade stopped at 0.8.0**, because `:latest` had not been moved
+  since that release.
 - The fonts were missing from a `pip install` of the package.
 - **Live and Benchmarks: tok/s of long answers.** Past 20,000 characters the clock stopped while the token
   count went on, so a long answer such as a whole web page showed several times its real speed. Benchmarks
