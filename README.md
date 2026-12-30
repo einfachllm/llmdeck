@@ -35,8 +35,20 @@ docker compose up -d
 ```
 
 - NVIDIA GPU readings: add `-f docker-compose.nvidia.yml`; Tailscale mode: `-f docker-compose.tailscale.yml`
-- Upgrade: `docker compose pull && docker compose up -d`
-- Pin a version: `image: ghcr.io/einfachllm/llmdeck:0.9.1` in `docker-compose.yml`
+- Pin a version: `LLMDECK_VERSION=0.9.2` in `.env` (default: `latest`, the newest release)
+
+## Upgrade
+
+Run this in the `llmdeck` folder. Recipes, users and settings (`data/` and `.env`) are kept.
+
+| Installed with | Upgrade |
+| --- | --- |
+| `install.sh` (Linux) | `git pull && ./install.sh` |
+| `install-macos.sh` | `git pull && ./install-macos.sh` |
+| Docker Compose | `git pull && docker compose pull && docker compose up -d` |
+
+With several machines, upgrade the hub and every agent. Backup and going back to an older version:
+[Quick start](docs/quick-start.md#upgrade).
 
 ## Why you'll like it
 
@@ -188,7 +200,7 @@ itself. Full history: [CHANGELOG.md](CHANGELOG.md).
 ## Releases
 
 Download from [Releases](https://github.com/einfachllm/llmdeck/releases). To publish one: set
-`__version__`, then `git tag vX.Y.Z && git push origin vX.Y.Z`, then run *Actions → Docker latest*. See
+`__version__`, then `git tag vX.Y.Z && git push origin vX.Y.Z`. This also moves the Docker image `:latest`. See
 [CONTRIBUTING.md](CONTRIBUTING.md#releases-maintainers).
 
 ## Contributing

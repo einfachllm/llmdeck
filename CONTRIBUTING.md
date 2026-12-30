@@ -50,8 +50,8 @@ Tests use a fake docker client (`tests/conftest.py`), so they run anywhere.
 ### CI
 
 [`ci.yml`](.github/workflows/ci.yml) runs on pushes to `main` and on pull requests: Ruff, ShellCheck,
-the tests on Python 3.10-3.13 (and macOS) and a Python package build. It does not build the Docker image;
-[`docker.yml`](.github/workflows/docker.yml) does that only when started by hand and publishes `:latest`.
+the tests on Python 3.10-3.13 (and macOS) and a Python package build. Docker images are published by
+[`release.yml`](.github/workflows/release.yml) when a version is tagged.
 
 ## Pull requests
 
@@ -100,10 +100,11 @@ as described in section 5 of the license.
    --password '<password>'` (see the script for options), and the README tour GIF with
    `python tools/docs_animation.py` (same options, needs ffmpeg). Merge this into `main`.
 3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. After tagging: run the *Docker latest* workflow on `main` by hand (*Actions → Docker latest →
-   Run workflow*) so `:latest` — and with it Compose users (`docker compose pull`) — get the release.
 
 The [release workflow](.github/workflows/release.yml) checks that the tag matches `__version__`, runs
-the tests, publishes `ghcr.io/einfachllm/llmdeck:X.Y.Z` and `:X.Y`, and creates a
+the tests, publishes `ghcr.io/einfachllm/llmdeck:X.Y.Z` and `:X.Y` and `:latest`, and creates a
 GitHub Release with the wheel, the sdist and the changelog section. Tags like `vX.Y.Z-rc.1` become
-pre-releases and do not move `:X.Y`.
+pre-releases and do not move `:X.Y` or `:latest`.
+
+To point `:latest` at another released version, e.g. to undo a bad release, run *Actions → Docker latest →
+Run workflow* and enter that version.
