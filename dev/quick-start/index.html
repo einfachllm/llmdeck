@@ -405,6 +405,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#uninstall" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uninstall
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -818,6 +840,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#uninstall" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uninstall
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -863,7 +907,7 @@
 <span class="nb">cd</span><span class="w"> </span>llmdeck
 ./install.sh
 </code></pre></div>
-<p>The installer prints a generated password and stores it in <code>.env</code> in this folder.</p>
+<p>The installer prints the address to open. Settings are stored in <code>.env</code> in this folder.</p>
 </div>
 <div class="tabbed-block">
 <p>Installs a launchd agent. Docker on a Mac cannot use the GPU, so use the native presets - <strong>MLX</strong>
@@ -873,7 +917,7 @@ is for any other binary. For importing start scripts, also run <code>brew instal
 <span class="nb">cd</span><span class="w"> </span>llmdeck
 ./install-macos.sh
 </code></pre></div>
-<p>The installer prints a generated password and stores it in <code>.env</code>.</p>
+<p>The installer prints the address to open. Settings are stored in <code>.env</code> in this folder.</p>
 </div>
 <div class="tabbed-block">
 <p>Linux only, and only for Docker recipes. Uses the image <code>ghcr.io/einfachllm/llmdeck:latest</code>
@@ -881,6 +925,7 @@ is for any other binary. For importing start scripts, also run <code>brew instal
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/einfachllm/llmdeck.git
 <span class="nb">cd</span><span class="w"> </span>llmdeck
 cp<span class="w"> </span>.env.example<span class="w"> </span>.env
+mkdir<span class="w"> </span>-p<span class="w"> </span>~/models<span class="w">      </span><span class="c1"># otherwise Docker creates it, owned by root</span>
 </code></pre></div>
 <p>The initial login is <code>admin</code> / <code>admin</code> (<code>DGXM_PASSWORD</code> in <code>.env</code>). Then:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
@@ -941,9 +986,43 @@ the editor, <strong>Recipe file…</strong> exports a recipe as YAML.</p>
 <li>Get model weights onto the machine (download, or register what is already there): <a href="../weights/">Weights</a>.</li>
 <li>Move recipes between machines or managers, and the example recipes: <a href="../recipes/">Recipes</a>.</li>
 <li>Run models on more than one machine: <a href="../several-machines/">Several machines</a>.</li>
-<li>Upgrading, uninstalling, schedules and all settings are described in the
-  <a href="https://github.com/einfachllm/llmdeck#readme">README</a>.</li>
+<li>Start and stop models at set times: <a href="../schedules/">Schedules</a>.</li>
+<li>All settings: <a href="../configuration/">Configuration</a>.</li>
 </ul>
+<h2 id="upgrade">Upgrade<a class="headerlink" href="#upgrade" title="Permanent link">&para;</a></h2>
+<p>Run this in the <code>llmdeck</code> folder. Recipes, users and settings (<code>data/</code> and <code>.env</code>) are kept, and running
+models keep running.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Linux</label><label for="__tabbed_2_2">macOS</label><label for="__tabbed_2_3">Docker Compose</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>pull
+./install.sh
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>pull
+./install-macos.sh
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>pull
+docker<span class="w"> </span>compose<span class="w"> </span>pull
+docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<p>If you start with extra files such as <code>-f docker-compose.nvidia.yml</code>, use the same <code>-f</code> options here.</p>
+</div>
+</div>
+</div>
+<p>With several machines, upgrade the hub and every agent to the same version; the <strong>Hosts</strong> tab shows the
+version of each one. What changed: <a href="https://github.com/einfachllm/llmdeck/blob/main/CHANGELOG.md">Changelog</a>.</p>
+<p><strong>Backup:</strong> stop the manager, copy <code>data/</code> and <code>.env</code>, then upgrade.</p>
+<p><strong>A certain version, or back to an older one:</strong> with Docker, set <code>LLMDECK_VERSION=0.9.2</code> in <code>.env</code> and run
+the last two commands again. On Linux and macOS, run <code>git checkout v0.9.2</code> and the installer again;
+<code>git checkout main</code> returns to the newest code. Going back, restore the backup if the older version does
+not work with the current data.</p>
+<h2 id="uninstall">Uninstall<a class="headerlink" href="#uninstall" title="Permanent link">&para;</a></h2>
+<p>Run <code>./uninstall.sh</code> (macOS: <code>./uninstall-macos.sh</code>), or <code>docker compose down</code> with Docker. Your data and
+settings stay on disk; the uninstall scripts delete them too with <code>--purge</code>.</p>
 
 
 
