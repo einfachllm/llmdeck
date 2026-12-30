@@ -164,6 +164,15 @@ and [SECURITY.md](SECURITY.md).
 [Health findings](https://einfachllm.github.io/llmdeck/stable/health/) ·
 [Configuration](https://einfachllm.github.io/llmdeck/stable/configuration/)
 
+## What's new in 0.10.0
+
+A **Compare** page: up to three recipes do the same task side by side, LLMDeck tests what they built and
+keeps the results, and a run can be recorded as a video. It also compares **coding agents** (Claude Code,
+OpenCode, Kilo Code, Pi and oh-my-pi) on your own model, each in a container without network or access to
+your files. **Docker works again out of the box**: `:latest` now moves with every release, and
+[Upgrade](#upgrade) lists the commands for Linux, macOS and Docker. Live and Benchmarks showed too many
+tok/s for answers over 20,000 characters; run such benchmarks again before comparing.
+
 ## What's new in 0.9.2
 
 Better **Docker & catalog onboarding**, **accurate Benchmarks & Live metrics**, and **Tortoise recipes**:
